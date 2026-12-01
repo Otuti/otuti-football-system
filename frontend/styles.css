@@ -24,7 +24,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sidebar{background:linear-gradient(180deg,#071d3b,#041329);color:#fff;display:flex;flex-direction:column;padding:18px 13px 14px;min-height:100vh}
 
 .brand{display:flex;align-items:center;gap:11px;padding:3px 5px 17px;border-bottom:1px solid #29415e}
-.crest{width:61px;height:61px;object-fit:contain;border-radius:50%;background:#fff;border:2px solid var(--red);flex-shrink:0}
+.crest{width:61px;height:61px;object-fit:contain;border-radius:50%;background:transparent;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.25));flex-shrink:0}
 .brand strong{display:block;font-size:13px;letter-spacing:.35px}
 .brand small{display:block;font-size:9px;line-height:1.4;color:#b9cce1;margin-top:5px;letter-spacing:.55px}
 
@@ -44,7 +44,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .role-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;background:var(--red);color:#fff;margin-top:4px}
 .role-badge.admin{background:#c91525}
 .role-badge.treasurer{background:#138b58}
-.role-badge.coach{background:#0d6efd}
+.role-badge.coach,.role-badge.manager{background:#0d6efd}
 .role-badge.secretary{background:#8540f5}
 .role-badge.viewer{background:#6c757d}
 .logout-btn{background:transparent;border:1px solid #3d5677;color:#c0d2e8;border-radius:5px;padding:5px 8px;font-size:11px;transition:.15s}
@@ -135,6 +135,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .btn{border:0;border-radius:6px;background:var(--navy);color:#fff;padding:9px 13px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.15s}
 .btn:hover{filter:brightness(1.12)}
 .btn.red{background:var(--red)}
+.btn.blue{background:#0284c7;color:#fff}
 .btn.green{background:var(--green)}
 .btn.light{background:#edf2f8;color:var(--navy);border:1px solid #dce4ee}
 .btn.danger{background:#fff1f1;color:#b4232d;border:1px solid #ffd2d2}
@@ -198,7 +199,7 @@ tbody tr:last-child td{border-bottom:0}
 #loginScreen{position:fixed;inset:0;background:linear-gradient(135deg,#071d3b 0%,#0c2a4d 50%,#031022 100%);z-index:90;display:grid;place-items:center;padding:20px;overflow-y:auto}
 .login-box{background:#fff;border-radius:14px;padding:34px 32px;width:min(490px,100%);box-shadow:0 25px 80px rgba(0,0,0,.45);border-top:5px solid var(--red)}
 .login-header{text-align:center;margin-bottom:24px}
-.login-crest{width:82px;height:82px;border-radius:50%;border:3px solid var(--red);margin:0 auto 12px;display:block;background:#fff;object-fit:contain}
+.login-crest{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:block;background:transparent;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.18))}
 .login-header h2{color:var(--navy);margin:0 0 5px;font-size:20px;letter-spacing:.8px;font-weight:800}
 .login-header p{color:var(--muted);font-size:11px;margin:0;letter-spacing:.5px}
 .login-form{display:grid;gap:15px}

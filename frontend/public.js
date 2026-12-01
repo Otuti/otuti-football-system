@@ -12,6 +12,40 @@
  */
 
 const PUBLIC_CONTENT_KEY = 'daystar_public_content';
+const PUBLIC_API_BASE = (typeof window !== 'undefined' && window.DAYSTAR_API_BASE) || (
+  typeof window !== 'undefined' && window.location.protocol.startsWith('http') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+    ? `${window.location.origin}/api`
+    : 'http://localhost:8000/api'
+);
+const LOCAL_PORTAL_DB_KEY = 'daystar_fc_db_v2';
+const SUPPORTER_QUEUE_KEY = 'daystar_supporter_registrations';
+const CONTACT_INQUIRIES_KEY = 'daystar_contact_inquiries';
+let countdownTimerId = null;
+
+function safeUrl(url, fallback = 'assets/daystar-crest.svg') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+function showPublicToast(message, type = 'info') {
+  let root = document.getElementById('publicToastRoot');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'publicToastRoot';
+    root.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:9999;display:grid;gap:8px;max-width:360px;';
+    document.body.appendChild(root);
+  }
+  const el = document.createElement('div');
+  const bg = type === 'success' ? '#15803d' : type === 'error' ? '#b91c1c' : '#071d3b';
+  el.style.cssText = `background:${bg};color:#fff;padding:12px 16px;border-radius:8px;font-size:12.5px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,0.22);border-left:4px solid #f2c94c;`;
+  el.textContent = message;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
 
 const DEFAULT_PUBLIC_CONTENT = {
   stories: [
@@ -162,7 +196,7 @@ const DEFAULT_PUBLIC_CONTENT = {
   matchCenter: {
     competition: 'West Nile Regional League · Matchday 15',
     homeTeam: 'Daystar United',
-    homeCrest: 'assets/daystar-logo.jpg',
+    homeCrest: 'assets/daystar-logo.png',
     awayTeam: 'Arua Hill Youth',
     awayAbbr: 'AHY',
     venue: 'Alua Primary School Playground',
@@ -180,13 +214,13 @@ const DEFAULT_PUBLIC_CONTENT = {
   },
 
   fixtures: [
-    { date: 'Nov 14, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Arua Hill Youth', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { date: 'Nov 21, 2026 · 4:00 PM', homeTeam: 'Onduparaka Junior', awayTeam: 'Daystar United', venue: 'Greenlight Stadium Annex (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { date: 'Nov 28, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Total FC', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { date: 'Dec 05, 2026 · 4:00 PM', homeTeam: 'Koboko Rising Stars', awayTeam: 'Daystar United', venue: 'Koboko Boma Ground (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { date: 'Nov 10, 2026', homeTeam: 'Daystar United', awayTeam: 'Nebbi Central', score: '2 - 1', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
-    { date: 'Oct 28, 2026', homeTeam: 'Paidha Black Angels Dev', awayTeam: 'Daystar United', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
-    { date: 'Oct 15, 2026', homeTeam: 'Daystar United', awayTeam: 'Moyo Town Council', score: '3 - 0', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
+    { id: 'fix_1', date: 'Nov 14, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Arua Hill Youth', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
+    { id: 'fix_2', date: 'Nov 21, 2026 · 4:00 PM', homeTeam: 'Onduparaka Junior', awayTeam: 'Daystar United', venue: 'Greenlight Stadium Annex (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
+    { id: 'fix_3', date: 'Nov 28, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Total FC', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
+    { id: 'fix_4', date: 'Dec 05, 2026 · 4:00 PM', homeTeam: 'Koboko Rising Stars', awayTeam: 'Daystar United', venue: 'Koboko Boma Ground (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
+    { id: 'fix_5', date: 'Nov 10, 2026', homeTeam: 'Daystar United', awayTeam: 'Nebbi Central', score: '2 - 1', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
+    { id: 'fix_6', date: 'Oct 28, 2026', homeTeam: 'Paidha Black Angels Dev', awayTeam: 'Daystar United', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
+    { id: 'fix_7', date: 'Oct 15, 2026', homeTeam: 'Daystar United', awayTeam: 'Moyo Town Council', score: '3 - 0', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
   ],
 
   venueAdmission: {
@@ -284,7 +318,100 @@ const DEFAULT_PUBLIC_CONTENT = {
         instructions: 'AirtelPay Merchant: 123456 or Send Money to 0701 987 654'
       }
     ]
-  }
+  },
+
+  socialChannels: {
+    facebook: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      directGroupUrl: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      directPageUrl: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      desc: 'Official Facebook Group and Page for DAYSTAR UNITED FC OLUKO. High-definition match photos from Alua Playground, official announcements, and community discussions.'
+    },
+    whatsappGroup: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO (Fans Group)',
+      url: 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2',
+      fallbackJoinUrl: 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2',
+      desc: 'Interactive supporters and community group. Starting XI reactions, matchday travel coordination, fan debates, and youth academy discussions.'
+    },
+    whatsappChannel: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO (Official Channel)',
+      url: 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V',
+      fallbackJoinUrl: 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V',
+      desc: 'Official 1-way verified broadcast channel. Instant breaking news, confirmed lineups, live score alerts, and club press bulletins directly on WhatsApp.'
+    },
+    youtube: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@daystarunitedfcoluko8716',
+      url: 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX',
+      searchUrl: 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX',
+      desc: 'Watch full-length match highlights, goal replays, Coach Otuti Ronald tactical interviews, and youth academy skill development series.'
+    },
+    twitter: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarFC_Arua',
+      url: 'https://twitter.com/DaystarFC_Arua',
+      desc: 'Live minute-by-minute matchday commentary, half-time and full-time scores, and regional league table alerts.'
+    },
+    instagram: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://instagram.com/DaystarUnitedFC',
+      desc: 'Matchday photo albums, squad training reels, and behind-the-scenes celebrations from Alua Playground.'
+    },
+    tiktok: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://tiktok.com/@DaystarUnitedFC',
+      desc: 'Viral grassroots skills, trick shots, matchday celebrations, and youth academy highlights from Ayivu East.'
+    },
+    webhook: {
+      url: '',
+      autoSyndicate: true
+    }
+  },
+
+  bulletins: [
+    {
+      id: 'bulletin_1',
+      pinned: true,
+      category: 'Executive Statement',
+      badgeClass: 'club',
+      title: 'Daystar United FC 2026/2027 Season Membership & Community Drive Officially Launched',
+      author: 'Executive Secretariat',
+      date: 'November 2026',
+      summary: 'The Executive Board of Daystar United FC announces the commencement of official supporter registrations across Oluko Subcounty, Ayivu East, and Arua City. Registered members receive personalized digital membership passes, voting rights at general club assemblies, and priority admission.',
+      actionText: 'Join Supporters Club →',
+      actionType: 'supporterModal'
+    },
+    {
+      id: 'bulletin_2',
+      pinned: false,
+      category: 'Matchday Advisory',
+      badgeClass: 'match',
+      title: 'Supporter Guidelines & Parking Arrangements for Matchday 15 at Alua Primary Playground',
+      author: 'Grounds & Security Committee',
+      date: 'Matchday 15 · Nov 2026',
+      summary: 'Gates open at 2:00 PM ahead of the 4:00 PM kickoff against Arua Hill Youth FC. Spectator admission is 100% free for all community members. Designate parking areas along the lower field perimeters with local stewards and security personnel on duty.',
+      actionText: 'View Match Venue Info →',
+      actionType: 'contactModal'
+    },
+    {
+      id: 'bulletin_3',
+      pinned: false,
+      category: 'Youth Academy Desk',
+      badgeClass: 'academy',
+      title: 'Grassroots Talent Scouting: Saturday Free Trials for Ages 8–18 at Alua Ground',
+      author: 'Youth Development Desk',
+      date: 'Every Saturday Morning',
+      summary: 'Under the guidance of licensed coaches, Daystar Youth Football Academy holds weekly talent evaluation sessions every Saturday from 8:00 AM to 11:30 AM. Parents and guardians across West Nile are invited to register their children free of charge.',
+      actionText: 'Academy Trials Info →',
+      actionType: 'academyLink'
+    }
+  ]
 };
 
 function getPublicContent() {
@@ -304,7 +431,24 @@ function getPublicContent() {
       standings: parsed.standings || DEFAULT_PUBLIC_CONTENT.standings,
       squad: parsed.squad || DEFAULT_PUBLIC_CONTENT.squad,
       sponsors: parsed.sponsors || DEFAULT_PUBLIC_CONTENT.sponsors,
-      donationAccounts: parsed.donationAccounts || DEFAULT_PUBLIC_CONTENT.donationAccounts
+      donationAccounts: parsed.donationAccounts || DEFAULT_PUBLIC_CONTENT.donationAccounts,
+      socialChannels: (() => {
+        const sc = parsed.socialChannels ? { ...DEFAULT_PUBLIC_CONTENT.socialChannels, ...parsed.socialChannels } : { ...DEFAULT_PUBLIC_CONTENT.socialChannels };
+        if (!sc.youtube || !sc.youtube.url || sc.youtube.url.includes('@DaystarUnitedFCOluko')) {
+          sc.youtube = { ...DEFAULT_PUBLIC_CONTENT.socialChannels.youtube };
+        }
+        if (!sc.whatsappChannel || !sc.whatsappChannel.url || sc.whatsappChannel.url.includes('DaystarUnitedFCOluko')) {
+          sc.whatsappChannel = { ...DEFAULT_PUBLIC_CONTENT.socialChannels.whatsappChannel };
+        }
+        if (!sc.whatsappGroup || !sc.whatsappGroup.url || sc.whatsappGroup.url.includes('DaystarUnitedFCOluko')) {
+          sc.whatsappGroup = { ...DEFAULT_PUBLIC_CONTENT.socialChannels.whatsappGroup };
+        }
+        if (!sc.facebook || !sc.facebook.url || sc.facebook.url.includes('search/groups') || sc.facebook.url.includes('daystarunitedfcoluko')) {
+          sc.facebook = { ...DEFAULT_PUBLIC_CONTENT.socialChannels.facebook };
+        }
+        return sc;
+      })(),
+      bulletins: (parsed.bulletins && parsed.bulletins.length) ? parsed.bulletins : DEFAULT_PUBLIC_CONTENT.bulletins
     };
   } catch (e) {
     return DEFAULT_PUBLIC_CONTENT;
@@ -331,7 +475,8 @@ function renderHomePage() {
   const heroStory = data.stories.find(s => s.isHero) || data.stories[0];
   const heroEl = document.getElementById('homeHeroBanner');
   if (heroEl && heroStory) {
-    heroEl.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroStory.image}') center/cover no-repeat`;
+    const heroImg = safeUrl(heroStory.image, 'assets/daystar-crest.svg');
+    heroEl.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroImg}') center/cover no-repeat`;
     heroEl.innerHTML = `
       <div>
         <span class="hero-tag">${escapeHtml(heroStory.tag || 'FEATURED STORY · BREAKING NEWS')}</span>
@@ -343,7 +488,7 @@ function renderHomePage() {
         </div>
         <p class="hero-excerpt">${escapeHtml(heroStory.excerpt)}</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button type="button" class="hero-btn" onclick="openStory('${heroStory.id}')">
+          <button type="button" class="hero-btn" onclick="openStory('${escapeHtml(heroStory.id)}')">
             <span>Read Full Story</span>
             <span>→</span>
           </button>
@@ -355,13 +500,13 @@ function renderHomePage() {
     `;
   }
 
-  // Home News Preview (Top 3 stories)
+  // Home News Preview (Top 4 stories)
   const homeNewsGrid = document.getElementById('homeNewsCards');
   if (homeNewsGrid) {
     const previewStories = data.stories.slice(0, 4);
     homeNewsGrid.innerHTML = previewStories.map(story => `
       <article class="news-card">
-        <img src="${story.image}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=800&auto=format&fit=crop'">
+        <img src="${safeUrl(story.image, 'assets/daystar-crest.svg')}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
         <div class="news-card-body">
           <div class="news-card-meta">
             <span class="category-badge ${story.badgeClass || 'match'}">${escapeHtml(story.category)}</span>
@@ -369,7 +514,7 @@ function renderHomePage() {
           </div>
           <h3 class="news-card-title">${escapeHtml(story.title)}</h3>
           <p class="news-card-excerpt">${escapeHtml(story.excerpt)}</p>
-          <span class="news-card-link" onclick="openStory('${story.id}')">Read Story →</span>
+          <span class="news-card-link" onclick="openStory('${escapeHtml(story.id)}')">Read Story →</span>
         </div>
       </article>
     `).join('');
@@ -398,6 +543,7 @@ function renderHomePage() {
     donBadges.innerHTML = momoBadges + bankBadges;
   }
 
+  renderBulletinsSection(data);
   renderSharedWidgets(data);
 }
 
@@ -411,7 +557,8 @@ function renderNewsPage() {
   const heroStory = data.stories.find(s => s.isHero) || data.stories[0];
   const newsHero = document.getElementById('newsHeroBanner');
   if (newsHero && heroStory) {
-    newsHero.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroStory.image}') center/cover no-repeat`;
+    const heroImg = safeUrl(heroStory.image, 'assets/daystar-crest.svg');
+    newsHero.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroImg}') center/cover no-repeat`;
     newsHero.innerHTML = `
       <div>
         <span class="hero-tag">${escapeHtml(heroStory.tag || 'BREAKING STORY')}</span>
@@ -422,7 +569,7 @@ function renderNewsPage() {
           <span>📍 ${escapeHtml(heroStory.location || 'Alua Playground')}</span>
         </div>
         <p class="hero-excerpt">${escapeHtml(heroStory.excerpt)}</p>
-        <button type="button" class="hero-btn" onclick="openStory('${heroStory.id}')">
+        <button type="button" class="hero-btn" onclick="openStory('${escapeHtml(heroStory.id)}')">
           <span>Read Full Story</span>
           <span>→</span>
         </button>
@@ -437,7 +584,7 @@ function renderNewsPage() {
       const catSlug = getCategorySlug(story.category);
       return `
         <article class="news-card" data-category="${catSlug}">
-          <img src="${story.image}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=800&auto=format&fit=crop'">
+          <img src="${safeUrl(story.image, 'assets/daystar-crest.svg')}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
           <div class="news-card-body">
             <div class="news-card-meta">
               <span class="category-badge ${story.badgeClass || 'match'}">${escapeHtml(story.category)}</span>
@@ -445,7 +592,7 @@ function renderNewsPage() {
             </div>
             <h3 class="news-card-title">${escapeHtml(story.title)}</h3>
             <p class="news-card-excerpt">${escapeHtml(story.excerpt)}</p>
-            <span class="news-card-link" onclick="openStory('${story.id}')">Read Story →</span>
+            <span class="news-card-link" onclick="openStory('${escapeHtml(story.id)}')">Read Story →</span>
           </div>
         </article>
       `;
@@ -459,6 +606,8 @@ function renderNewsPage() {
 /**
  * 3. Dedicated Fixtures & Results Page (fixtures.html)
  */
+let currentFixtureFilter = 'all';
+
 function renderFixturesPage() {
   const data = getPublicContent();
   const listEl = document.getElementById('fixturesListContainer');
@@ -468,81 +617,146 @@ function renderFixturesPage() {
   const upcoming = fixtures.filter(f => f.status === 'Upcoming');
   const played = fixtures.filter(f => f.status === 'Played');
 
-  listEl.innerHTML = `
-    <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:24px 0 14px;border-bottom:2px solid var(--red);padding-bottom:6px">
-      📅 Upcoming Fixtures (West Nile Regional League)
-    </h3>
-    ${upcoming.map(f => `
-      <div class="fixture-row-card">
-        <div class="fixture-date-box">
-          <b>${escapeHtml(f.date)}</b>
-          <span>${escapeHtml(f.comp)}</span>
-        </div>
-        <div class="fixture-teams-box">
-          <span>${escapeHtml(f.homeTeam)}</span>
-          <span style="background:var(--red);color:#fff;font-size:10px;padding:3px 8px;border-radius:4px">VS</span>
-          <span>${escapeHtml(f.awayTeam)}</span>
-        </div>
-        <div class="fixture-venue-box">
-          <b>📍 ${escapeHtml(f.venue)}</b>
-        </div>
-      </div>
-    `).join('')}
+  let filteredUpcoming = upcoming;
+  let filteredPlayed = played;
 
-    <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:36px 0 14px;border-bottom:2px solid var(--navy);padding-bottom:6px">
-      🏁 Recent Match Results & Scorecards
-    </h3>
-    ${played.map(f => `
-      <div class="fixture-row-card">
-        <div class="fixture-date-box">
-          <b>${escapeHtml(f.date)}</b>
-          <span style="color:var(--gold);font-weight:700">FULL TIME</span>
+  if (currentFixtureFilter === 'upcoming') {
+    filteredPlayed = [];
+  } else if (currentFixtureFilter === 'results') {
+    filteredUpcoming = [];
+  }
+
+  listEl.innerHTML = `
+    <!-- Interactive Fixture Filter Tabs -->
+    <div class="fixture-filter-tabs">
+      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'all' ? 'active' : ''}" onclick="setFixtureFilter('all')">
+        ⚽ All Matches (${fixtures.length})
+      </button>
+      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'upcoming' ? 'active' : ''}" onclick="setFixtureFilter('upcoming')">
+        📅 Upcoming Fixtures (${upcoming.length})
+      </button>
+      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'results' ? 'active' : ''}" onclick="setFixtureFilter('results')">
+        🏁 Results & Scores (${played.length})
+      </button>
+    </div>
+
+    ${filteredUpcoming.length ? `
+      <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:20px 0 14px;border-bottom:2px solid var(--red);padding-bottom:6px">
+        📅 Upcoming Fixtures (West Nile Regional League)
+      </h3>
+      ${filteredUpcoming.map(f => `
+        <div class="fixture-row-card">
+          <div class="fixture-date-box">
+            <b>${escapeHtml(f.date)}</b>
+            <span>${escapeHtml(f.comp)}</span>
+          </div>
+          <div class="fixture-teams-box">
+            <span style="${f.homeTeam.includes('Daystar') ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.homeTeam)}</span>
+            <span style="background:var(--red);color:#fff;font-size:10px;padding:3px 8px;border-radius:4px">VS</span>
+            <span style="${f.awayTeam.includes('Daystar') ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.awayTeam)}</span>
+          </div>
+          <div class="fixture-venue-box">
+            <b>📍 ${escapeHtml(f.venue)}</b>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px">Alua Playground · Kickoff 4:00 PM EAT</div>
+          </div>
         </div>
-        <div class="fixture-teams-box">
-          <span style="${f.homeTeam.includes('Daystar') ? 'color:var(--red)' : ''}">${escapeHtml(f.homeTeam)}</span>
-          <span class="score-pill">${escapeHtml(f.score)}</span>
-          <span style="${f.awayTeam.includes('Daystar') ? 'color:var(--red)' : ''}">${escapeHtml(f.awayTeam)}</span>
+      `).join('')}
+    ` : ''}
+
+    ${filteredPlayed.length ? `
+      <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:32px 0 14px;border-bottom:2px solid var(--navy);padding-bottom:6px">
+        🏁 Recent Match Results & Scorecards
+      </h3>
+      ${filteredPlayed.map(f => `
+        <div class="fixture-row-card">
+          <div class="fixture-date-box">
+            <b>${escapeHtml(f.date)}</b>
+            <span style="color:var(--gold);font-weight:700">FULL TIME</span>
+          </div>
+          <div class="fixture-teams-box">
+            <span style="${f.homeTeam.includes('Daystar') ? 'color:var(--red);font-weight:900' : ''}">${escapeHtml(f.homeTeam)}</span>
+            <span class="score-pill">${escapeHtml(f.score)}</span>
+            <span style="${f.awayTeam.includes('Daystar') ? 'color:var(--red);font-weight:900' : ''}">${escapeHtml(f.awayTeam)}</span>
+          </div>
+          <div class="fixture-venue-box">
+            <b>${escapeHtml(f.scorers || 'Match Completed')}</b>
+            <div>${escapeHtml(f.venue)}</div>
+          </div>
         </div>
-        <div class="fixture-venue-box">
-          <b>${escapeHtml(f.scorers || 'Match Completed')}</b>
-          <div>${escapeHtml(f.venue)}</div>
-        </div>
-      </div>
-    `).join('')}
+      `).join('')}
+    ` : ''}
   `;
 
   renderSharedWidgets(data);
 }
 
+function setFixtureFilter(filter) {
+  currentFixtureFilter = filter;
+  renderFixturesPage();
+}
+
 /**
  * 4. Dedicated Standings Page (standings.html)
  */
+let currentStandingsView = 'table';
+
 function renderStandingsPage() {
   const data = getPublicContent();
-  const tableEl = document.querySelector('#fullStandingsTable tbody');
-  if (!tableEl) return;
+  const tableContainer = document.getElementById('fullStandingsTable');
+  if (!tableContainer) return;
 
-  tableEl.innerHTML = data.standings.map(row => {
+  const tableBody = tableContainer.querySelector('tbody');
+  if (!tableBody) return;
+
+  tableBody.innerHTML = data.standings.map(row => {
     const formHtml = (row.form || ['w', 'w', 'd', 'w', 'w'])
-      .map(ch => `<span class="form-chip ${ch}">${ch.toUpperCase()}</span>`)
+      .map(ch => `<span class="form-chip ${ch}" title="${ch === 'w' ? 'Win' : ch === 'd' ? 'Draw' : 'Loss'}">${ch.toUpperCase()}</span>`)
       .join('');
+    const displayName = String(row.name || '').replace(/^⭐\s*/, '');
 
     return `
       <tr class="${row.isHighlight ? 'highlight' : ''}">
         <td><b>${row.pos}</b></td>
-        <td>${row.isHighlight ? '⭐ <b>' : ''}${escapeHtml(row.name)}${row.isHighlight ? '</b>' : ''}</td>
+        <td>${row.isHighlight ? '⭐ <b>' : ''}${escapeHtml(displayName)}${row.isHighlight ? '</b>' : ''}</td>
         <td>${row.played}</td>
         <td>${row.won || 0}</td>
         <td>${row.drawn || 0}</td>
         <td>${row.lost || 0}</td>
         <td>${row.gf || 0}</td>
         <td>${row.ga || 0}</td>
-        <td><b>${row.gd}</b></td>
+        <td><b>${escapeHtml(row.gd)}</b></td>
         <td><b style="font-size:14px">${row.pts}</b></td>
         <td>${formHtml}</td>
       </tr>
     `;
   }).join('');
+
+  // Sync Standings KPI Strip dynamically with the live table data
+  const dsRow = data.standings.find(r => r.isHighlight) || data.standings[0];
+  if (dsRow) {
+    const leader = data.standings[0];
+    const runnerUp = data.standings[1];
+    const posEl = document.getElementById('standingsKpiPos');
+    const posSubEl = document.getElementById('standingsKpiPosSub');
+    const ptsEl = document.getElementById('standingsKpiPts');
+    const ptsSubEl = document.getElementById('standingsKpiPtsSub');
+    const recEl = document.getElementById('standingsKpiRecord');
+    const recSubEl = document.getElementById('standingsKpiRecordSub');
+    const gdEl = document.getElementById('standingsKpiGd');
+    const gdSubEl = document.getElementById('standingsKpiGdSub');
+
+    if (posEl) posEl.textContent = `${dsRow.pos}${dsRow.pos === 1 ? 'st' : dsRow.pos === 2 ? 'nd' : dsRow.pos === 3 ? 'rd' : 'th'} Place ⭐`;
+    if (posSubEl && leader && runnerUp) {
+      const gap = (Number(dsRow.pts) || 0) - (Number(runnerUp.pts) || 0);
+      posSubEl.textContent = dsRow.pos === 1 && gap >= 0 ? `Zone Leaders (+${gap} Pts Clear)` : `${dsRow.pts} Points Earned`;
+    }
+    if (ptsEl) ptsEl.textContent = `${dsRow.pts} Pts`;
+    if (ptsSubEl) ptsSubEl.textContent = `From ${dsRow.played} League Fixtures`;
+    if (recEl) recEl.textContent = `${dsRow.won || 0}W - ${dsRow.drawn || 0}D - ${dsRow.lost || 0}L`;
+    if (recSubEl) recSubEl.textContent = (dsRow.lost || 0) === 0 ? 'Undefeated Season' : `${dsRow.won || 0} Victories Recorded`;
+    if (gdEl) gdEl.textContent = `${dsRow.gd} GD`;
+    if (gdSubEl) gdSubEl.textContent = `${dsRow.gf || 0} Scored · ${dsRow.ga || 0} Conceded`;
+  }
 
   renderSharedWidgets(data);
 }
@@ -556,6 +770,27 @@ function renderSquadPage() {
   if (!squadMount) return;
 
   const sq = data.squad || {};
+  const allPlayers = [
+    ...(sq.goalkeepers || []),
+    ...(sq.defenders || []),
+    ...(sq.midfielders || []),
+    ...(sq.forwards || [])
+  ];
+  const countEl = document.getElementById('squadKpiCount');
+  const gradsEl = document.getElementById('squadKpiGrads');
+  const ageEl = document.getElementById('squadKpiAge');
+  if (countEl && allPlayers.length) countEl.textContent = `${allPlayers.length} Players`;
+  if (gradsEl && allPlayers.length) {
+    const grads = allPlayers.filter(p => (p.role || '').toLowerCase().includes('academy') || PLAYER_BIOS[p.name]?.academyGrad).length;
+    gradsEl.textContent = `${grads} Players 🌱`;
+  }
+  if (ageEl && allPlayers.length) {
+    const ages = allPlayers.map(p => Number(p.age)).filter(Boolean);
+    if (ages.length) {
+      const avg = (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1);
+      ageEl.textContent = `${avg} Yrs`;
+    }
+  }
 
   function renderGroup(title, list) {
     if (!list || !list.length) return '';
@@ -563,7 +798,7 @@ function renderSquadPage() {
       <div class="position-group-title">${title}</div>
       <div class="squad-grid" style="margin-bottom:24px">
         ${list.map(p => `
-          <div class="player-full-card">
+          <div class="player-full-card" onclick="openPlayerModal('${escapeHtml(p.name)}')" title="Click to view full player profile & stats">
             <div class="player-avatar" style="${p.bg ? `background:${p.bg};` : ''}${p.color ? `color:${p.color};` : ''}">
               ${escapeHtml(p.initials || 'DF')}
             </div>
@@ -575,6 +810,7 @@ function renderSquadPage() {
               ${p.cleanSheets ? `<span>Clean Sheets: <b>${p.cleanSheets}</b></span>` : ''}
             </div>
             <span class="jersey-pill"># ${escapeHtml(p.number)}</span>
+            <span class="player-view-cue">View Player Profile →</span>
           </div>
         `).join('')}
       </div>
@@ -588,12 +824,13 @@ function renderSquadPage() {
     ${renderGroup('⚡ Forwards & Attackers', sq.forwards)}
 
     <div class="position-group-title">👔 Technical Bench & Coaching Staff</div>
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:30px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-bottom:30px">
       ${(sq.technicalStaff || []).map(st => `
-        <div class="squad-card" style="text-align:left;padding:16px">
+        <div class="squad-card" style="text-align:left;padding:16px;cursor:pointer" onclick="openStaffModal('${escapeHtml(st.name)}')" title="View profile">
           <b style="font-size:14px;color:var(--navy)">${escapeHtml(st.name)}</b>
           <span style="font-size:11px;color:var(--red);font-weight:700">${escapeHtml(st.role)}</span>
           <p style="font-size:11px;color:var(--text-muted);margin-top:6px">Daystar United FC Technical Staff · Ayivu East Base</p>
+          <span style="font-size:10.5px;color:var(--red);font-weight:700;margin-top:6px;display:inline-block">View Profile →</span>
         </div>
       `).join('')}
     </div>
@@ -606,11 +843,19 @@ function renderSquadPage() {
 function renderAcademyPage() {
   initCountdown();
   renderAcademyScholarsList('all');
+  const scholars = getAcademyScholarsList();
+  const countEl = document.getElementById('academyKpiScholars');
+  const gradEl = document.getElementById('academyKpiGraduates');
+  if (countEl && scholars.length) countEl.textContent = `${scholars.length} Enrolled`;
+  if (gradEl && scholars.length) {
+    const grads = scholars.filter(s => (s.status || '').toLowerCase().includes('graduated') || (s.status || '').toLowerCase().includes('promoted')).length;
+    gradEl.textContent = `${Math.max(grads, 1)} Graduates ⭐`;
+  }
 }
 
 function getAcademyScholarsList() {
   try {
-    const raw = localStorage.getItem('daystar_db');
+    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
     if (raw) {
       const db = JSON.parse(raw);
       if (db && Array.isArray(db.academy) && db.academy.length > 0) {
@@ -786,18 +1031,61 @@ function renderSharedWidgets(data) {
     if (vaText && data.venueAdmission.description) vaText.textContent = data.venueAdmission.description;
   }
 
+  // Top Ticker Matchday Sync
+  if (mc) {
+    const tickerEl = document.getElementById('topTickerMatchText');
+    if (tickerEl) {
+      tickerEl.innerHTML = `${escapeHtml(mc.competition || 'West Nile Regional League')}: <b>${escapeHtml(mc.homeTeam || 'Daystar United')} vs ${escapeHtml(mc.awayTeam || 'Opponent')}</b> · ${escapeHtml(mc.dateLabel || '')} · ${escapeHtml(mc.venue || 'Alua Primary Playground')}`;
+    }
+  }
+
+  // Latest Result Widget Sync
+  const lr = data.latestResult;
+  const lrMount = document.getElementById('latestResultWidgetBody');
+  if (lrMount && lr) {
+    const awayAbbr = String(lr.awayTeam || 'OPP')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0])
+      .join('')
+      .toUpperCase() || 'OPP';
+    lrMount.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0 8px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:8px">
+          <img src="assets/daystar-logo.png" alt="Daystar FC" style="width:26px;height:26px;border-radius:50%" onerror="this.src='assets/daystar-crest.svg'">
+          <b style="font-size:12px;color:var(--navy)">${escapeHtml(lr.homeTeam || 'Daystar United FC')}</b>
+        </div>
+        <b style="font-size:16px;color:var(--red)">${escapeHtml(lr.homeScore ?? '0')}</b>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 6px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:26px;height:26px;border-radius:50%;background:#e2e8f0;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--navy)">${escapeHtml(awayAbbr)}</div>
+          <span style="font-size:12px;color:var(--text-dark)">${escapeHtml(lr.awayTeam || 'Opponent FC')}</span>
+        </div>
+        <b style="font-size:16px;color:var(--text-muted)">${escapeHtml(lr.awayScore ?? '0')}</b>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:6px;margin-top:6px;text-align:center">
+        ${escapeHtml(lr.scorers || 'Full Time Result')}
+      </div>
+    `;
+  }
+
   // Mini Standings Table
   const miniTable = document.querySelector('.standings-table tbody');
   if (miniTable && data.standings && data.standings.length) {
-    miniTable.innerHTML = data.standings.slice(0, 5).map(row => `
+    miniTable.innerHTML = data.standings.slice(0, 5).map(row => {
+      const displayName = String(row.name || '').replace(/^⭐\s*/, '');
+      return `
       <tr class="${row.isHighlight ? 'highlight' : ''}">
         <td><b>${row.pos}</b></td>
-        <td>${row.isHighlight ? '⭐ <b>' : ''}${escapeHtml(row.name)}${row.isHighlight ? '</b>' : ''}</td>
+        <td>${row.isHighlight ? '⭐ <b>' : ''}${escapeHtml(displayName)}${row.isHighlight ? '</b>' : ''}</td>
         <td>${row.played}</td>
-        <td>${row.gd}</td>
+        <td>${escapeHtml(row.gd)}</td>
         <td><b>${row.pts}</b></td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
   }
 
   // Sponsors
@@ -860,8 +1148,12 @@ function initCountdown() {
     if (sEl) sEl.textContent = pad(Math.floor((diff % (1000 * 60)) / 1000));
   }
 
+  if (countdownTimerId) {
+    clearInterval(countdownTimerId);
+    countdownTimerId = null;
+  }
   updateTimer();
-  setInterval(updateTimer, 1000);
+  countdownTimerId = setInterval(updateTimer, 1000);
 }
 
 function initCategoryFiltering() {
@@ -891,14 +1183,40 @@ function openStory(storyId) {
   const story = data.stories.find(s => s.id === storyId);
   if (!story) return;
 
-  const modalBackdrop = document.getElementById('newsModalBackdrop');
-  const modalContent = document.getElementById('modalStoryContent');
-  if (!modalBackdrop || !modalContent) return;
+  let modalBackdrop = document.getElementById('newsModalBackdrop');
+  if (!modalBackdrop) {
+    modalBackdrop = document.createElement('div');
+    modalBackdrop.id = 'newsModalBackdrop';
+    modalBackdrop.className = 'news-modal-backdrop';
+    modalBackdrop.onclick = (e) => {
+      if (e.target === modalBackdrop) closeStory();
+    };
+    modalBackdrop.innerHTML = `
+      <div class="news-modal" role="dialog" aria-modal="true" aria-labelledby="modalStoryTitle">
+        <button type="button" class="modal-close-btn" onclick="closeStory()" aria-label="Close Story">✕</button>
+        <div id="modalStoryContent"></div>
+      </div>
+    `;
+    document.body.appendChild(modalBackdrop);
+  }
+
+  let modalContent = document.getElementById('modalStoryContent');
+  if (!modalContent) return;
 
   const paragraphs = Array.isArray(story.paragraphs) ? story.paragraphs : [story.paragraphs || story.excerpt];
   const paragraphsHtml = paragraphs
     .map(p => `<p style="margin-bottom:14px;line-height:1.75;font-size:14px;color:#334155">${escapeHtml(p)}</p>`)
     .join('');
+
+  const baseUrl = window.location.href.split('#')[0];
+  const storyShareUrl = `${baseUrl}#story=${encodeURIComponent(story.id)}`;
+  const currentUrl = encodeURIComponent(storyShareUrl);
+  const shareText = encodeURIComponent(`⚽ ${story.title} | Daystar United FC: `);
+  const safeStoryImg = safeUrl(story.image, 'assets/daystar-crest.svg');
+
+  if (window.history && window.history.replaceState) {
+    window.history.replaceState(null, '', `#story=${encodeURIComponent(story.id)}`);
+  }
 
   modalContent.innerHTML = `
     <div style="margin-bottom:16px">
@@ -914,13 +1232,30 @@ function openStory(storyId) {
       ${escapeHtml(story.title)}
     </h2>
 
-    <img src="${story.image}" alt="${escapeHtml(story.title)}" style="width:100%;height:320px;object-fit:cover;border-radius:8px;margin-bottom:20px;background:var(--navy-light)" onerror="this.src='https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=800&auto=format&fit=crop'">
+    <img src="${safeStoryImg}" alt="${escapeHtml(story.title)}" style="width:100%;height:320px;object-fit:cover;border-radius:8px;margin-bottom:20px;background:var(--navy-light)" onerror="this.src='assets/daystar-crest.svg'">
 
     <div class="story-body-content" style="border-top:1px solid #e2e8f0;padding-top:16px">
       ${paragraphsHtml}
     </div>
 
-    <div style="margin-top:28px;padding-top:16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+    <!-- Social Share Strip -->
+    <div class="story-share-bar">
+      <span>📤 Share this Story:</span>
+      <a href="https://api.whatsapp.com/send?text=${shareText}${currentUrl}" target="_blank" rel="noopener noreferrer" class="share-pill-btn whatsapp" title="Share via WhatsApp">
+        <span>💬 WhatsApp</span>
+      </a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=${currentUrl}" target="_blank" rel="noopener noreferrer" class="share-pill-btn facebook" title="Share on Facebook">
+        <span>f Facebook</span>
+      </a>
+      <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(story.title)}&url=${currentUrl}" target="_blank" rel="noopener noreferrer" class="share-pill-btn twitter" title="Share on X">
+        <span>𝕏 Post</span>
+      </a>
+      <button type="button" class="share-pill-btn copy" onclick="copyStoryLink(this, '${escapeHtml(story.id)}')" title="Copy Link to Clipboard">
+        <span>🔗 Copy Link</span>
+      </button>
+    </div>
+
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
       <div style="font-size:11px;color:#64748b">
         <b>DAYSTAR UNITED FC MEDIA</b> · Oluko Subcounty, Ayivu East, Arua City
       </div>
@@ -934,11 +1269,27 @@ function openStory(storyId) {
   document.body.style.overflow = 'hidden';
 }
 
+function copyStoryLink(btn, storyId = '') {
+  const base = window.location.href.split('#')[0];
+  const url = storyId ? `${base}#story=${encodeURIComponent(storyId)}` : window.location.href;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url);
+  }
+  if (btn) {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<span>✓ Copied Link!</span>';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+  }
+}
+
 function closeStory() {
   const modalBackdrop = document.getElementById('newsModalBackdrop');
   if (modalBackdrop) {
     modalBackdrop.style.display = 'none';
     document.body.style.overflow = '';
+  }
+  if (window.location.hash && window.location.hash.startsWith('#story=') && window.history && window.history.replaceState) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 }
 
@@ -958,6 +1309,9 @@ function closeAcademyModal() {
   }
 }
 
+/**
+ * Modern Branded Academy Registration Engine with Official Printable Trial Pass
+ */
 function handleAcademyEnroll(event) {
   event.preventDefault();
   const childName = document.getElementById('acadChildName')?.value.trim();
@@ -968,14 +1322,16 @@ function handleAcademyEnroll(event) {
   const parentName = document.getElementById('acadParentName')?.value.trim();
   const parentPhone = document.getElementById('acadParentPhone')?.value.trim();
   const village = document.getElementById('acadVillage')?.value.trim();
+  const medicalNotes = document.getElementById('acadMedicalNotes')?.value.trim() || '';
 
   if (!childName || !parentPhone) {
-    alert('Please fill in the child name and parent phone number.');
+    showPublicToast('Please fill in the child name and parent phone number.', 'error');
     return;
   }
 
+  const trackingId = 'DFA-' + Math.floor(1000 + Math.random() * 9000);
   const application = {
-    id: 'app_' + Date.now(),
+    id: trackingId,
     submittedAt: new Date().toISOString(),
     childName,
     dob,
@@ -985,7 +1341,8 @@ function handleAcademyEnroll(event) {
     parentName,
     parentPhone,
     village,
-    status: 'Pending Review'
+    medicalNotes,
+    status: 'Scheduled for Trials'
   };
 
   try {
@@ -997,17 +1354,928 @@ function handleAcademyEnroll(event) {
     console.error('Failed to save academy application', e);
   }
 
-  closeAcademyModal();
-  alert(`🌟 Thank you, ${parentName}!\n\nRegistration for ${childName} (${category}) has been submitted to the Daystar Youth Football Academy desk.\n\nOur technical coaching staff will contact you at ${parentPhone} to confirm attendance for Saturday morning evaluation trials at Alua Primary School Playground!`);
-  
+  // Optional live backend sync (non-blocking)
+  fetch(`${PUBLIC_API_BASE}/public/academy-applications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(application)
+  }).catch(() => {});
+
+  showAcademySuccessModal(application);
+
   const form = document.getElementById('academyEnrollForm');
   if (form) form.reset();
+}
+
+function showAcademySuccessModal(app) {
+  let modal = document.getElementById('trialSuccessModalBackdrop');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'trialSuccessModalBackdrop';
+    modal.className = 'news-modal-backdrop';
+    modal.onclick = (e) => { if (e.target === modal) closeTrialSuccessModal(); };
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="news-modal" style="max-width:620px" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closeTrialSuccessModal()">✕</button>
+
+      <div style="text-align:center;margin-bottom:14px">
+        <span class="academy-head-tag" style="background:#dcfce7;color:#16a34a;font-size:11px">APPLICATION CONFIRMED & SCHEDULED</span>
+        <h3 style="font-size:22px;color:var(--navy);font-weight:900;margin:6px 0 2px">🌟 Academy Evaluation Trial Pass</h3>
+        <p style="font-size:12px;color:var(--text-muted);margin:0">Official Trial Pass for Daystar Youth Football Academy</p>
+      </div>
+
+      <div class="trial-slip-card">
+        <div class="slip-header">
+          <div style="display:flex;align-items:center;gap:10px">
+            <img src="assets/daystar-logo.png" alt="Daystar Crest" style="width:42px;height:42px;border-radius:50%;border:2px solid var(--gold)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+            <div>
+              <b style="font-size:13px;color:var(--navy);display:block">DAYSTAR YOUTH ACADEMY</b>
+              <small style="font-size:10.5px;color:var(--text-muted)">Alua Primary Playground · Oluko Subcounty</small>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <span style="font-size:10px;color:var(--text-muted);display:block">TRIAL PASS #</span>
+            <b style="font-size:14px;color:var(--red);font-family:monospace">${escapeHtml(app.id)}</b>
+          </div>
+        </div>
+
+        <div class="slip-details-list">
+          <div>
+            <span>CANDIDATE NAME:</span>
+            <strong>${escapeHtml(app.childName)}</strong>
+          </div>
+          <div>
+            <span>TARGET DIVISION:</span>
+            <strong style="color:var(--red)">${escapeHtml(app.category)}</strong>
+          </div>
+          <div>
+            <span>PREFERRED POSITION:</span>
+            <strong>${escapeHtml(app.position || 'Developing')}</strong>
+          </div>
+          <div>
+            <span>CURRENT SCHOOL:</span>
+            <strong>${escapeHtml(app.school)}</strong>
+          </div>
+          <div>
+            <span>PARENT / GUARDIAN:</span>
+            <strong>${escapeHtml(app.parentName)}</strong>
+          </div>
+          <div>
+            <span>PARENT PHONE:</span>
+            <strong>${escapeHtml(app.parentPhone)}</strong>
+          </div>
+          <div>
+            <span>RESIDENCE:</span>
+            <strong>${escapeHtml(app.village || 'Oluko')}</strong>
+          </div>
+          <div>
+            <span>EVALUATION DATE:</span>
+            <strong style="color:#16a34a">Upcoming Saturday, 8:00 AM EAT</strong>
+          </div>
+        </div>
+
+        <div style="background:#f1f5f9;border-radius:6px;padding:10px;font-size:11px;color:var(--navy);line-height:1.5">
+          📍 <b>Trial Instructions:</b> Please arrive at Alua Primary School Playground by 8:00 AM sharp with training footwear, a water bottle, and a copy of the candidate's school ID or birth certificate. Coach Denis Aliga & technical staff will be on pitch.
+        </div>
+      </div>
+
+      <div style="margin-top:20px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" onclick="window.print()" class="hero-btn" style="background:#475569;color:#fff;padding:10px 18px;font-size:12px">
+          🖨️ Print Trial Pass
+        </button>
+        <button type="button" onclick="closeTrialSuccessModal()" class="hero-btn" style="background:var(--navy);color:#fff;padding:10px 22px;font-size:12px">
+          Done ✓
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeTrialSuccessModal() {
+  const modal = document.getElementById('trialSuccessModalBackdrop');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+}
+
+/**
+ * ==========================================================================
+ * INTERACTIVE PLAYER & COACHING STAFF PROFILE MODAL SYSTEM
+ * ==========================================================================
+ */
+const PLAYER_BIOS = {
+  'Otuti Ronald': {
+    name: 'Otuti Ronald',
+    number: '10',
+    role: 'Forward / Club Captain & Top Scorer',
+    initials: 'RO',
+    dob: '1999-05-14',
+    age: 25,
+    nationality: 'Ugandan',
+    birthplace: 'Oluko Subcounty, Arua City',
+    height: '182 cm',
+    foot: 'Right',
+    appearances: 14,
+    goals: 11,
+    assists: 7,
+    cleanSheets: '—',
+    yellowCards: 1,
+    academyGrad: false,
+    bio: 'Otuti Ronald is the talismanic club captain of Daystar United FC and the top goalscorer in the West Nile Regional League (Ayivu East Zone). A passionate leader who embodies the club motto "NEVER GIVE UP", Otuti combines lightning acceleration with lethal finishing in the 18-yard box. He also mentors junior scholars at the Daystar Youth Football Academy every weekend.'
+  },
+  'Denis Aliga': {
+    name: 'Denis Aliga',
+    number: '7',
+    role: 'Attacking Winger / Vice Captain',
+    initials: 'DA',
+    dob: '2001-08-22',
+    age: 23,
+    nationality: 'Ugandan',
+    birthplace: 'Ayivu East Constituency, Arua',
+    height: '176 cm',
+    foot: 'Both (Ambidextrous)',
+    appearances: 14,
+    goals: 8,
+    assists: 10,
+    cleanSheets: '—',
+    yellowCards: 2,
+    academyGrad: false,
+    bio: 'Vice Captain and dynamic playmaker known for breathtaking dribbling skills, pinpoint crossing, and explosive set-piece technique. Scored the sensational 74th-minute equalizer in the 2-1 derby victory over Nebbi Central FC. Serves as Assistant Academy Director and conditioning lead for our grassroots teams.'
+  },
+  'Alex Koma': {
+    name: 'Alex Koma',
+    number: '1',
+    role: 'First Choice Goalkeeper',
+    initials: 'AK',
+    dob: '2000-11-05',
+    age: 24,
+    nationality: 'Ugandan',
+    birthplace: 'Arua City, West Nile',
+    height: '188 cm',
+    foot: 'Right',
+    appearances: 14,
+    goals: 0,
+    assists: 1,
+    cleanSheets: 8,
+    yellowCards: 0,
+    academyGrad: false,
+    bio: 'Commanding shot-stopper who leads the West Nile Regional League clean sheet table with 8 shutouts in 14 fixtures. Known for incredible reflexes, vocal box command, and heroic penalty saves that secured crucial away victories at Paidha and Zombo.'
+  },
+  'David Andama': {
+    name: 'David Andama',
+    number: '18',
+    role: 'Goalkeeper / Reserve',
+    initials: 'DA',
+    dob: '2003-04-18',
+    age: 21,
+    nationality: 'Ugandan',
+    birthplace: 'Arua District',
+    height: '185 cm',
+    foot: 'Right',
+    appearances: 2,
+    goals: 0,
+    assists: 0,
+    cleanSheets: 1,
+    yellowCards: 0,
+    academyGrad: true,
+    bio: 'Agile young keeper with high aerial dominance and quick distribution. Earned a clean sheet during the zonal cup tie and trains alongside Alex Koma.'
+  },
+  'Rashid Ezama': {
+    name: 'Rashid Ezama',
+    number: '3',
+    role: 'Center Back / Defensive Pillar',
+    initials: 'RE',
+    dob: '1998-09-17',
+    age: 26,
+    nationality: 'Ugandan',
+    birthplace: 'Ayivu East, Arua',
+    height: '185 cm',
+    foot: 'Right',
+    appearances: 14,
+    goals: 1,
+    assists: 2,
+    cleanSheets: 8,
+    yellowCards: 3,
+    academyGrad: false,
+    bio: 'Daystar\'s defensive wall and organizing marshal. Renowned for fearless aerial clearances, precise sliding challenges, and leadership in high-pressure matches.'
+  },
+  'Geoffrey Bada': {
+    name: 'Geoffrey Bada',
+    number: '4',
+    role: 'Center Back / Stopper',
+    initials: 'GB',
+    dob: '2001-01-29',
+    age: 23,
+    nationality: 'Ugandan',
+    birthplace: 'Oluko Subcounty',
+    height: '184 cm',
+    foot: 'Right',
+    appearances: 13,
+    goals: 1,
+    assists: 0,
+    cleanSheets: 7,
+    yellowCards: 2,
+    academyGrad: false,
+    bio: 'Physical stopper who excels in 1-on-1 duels and brings composure to the backline. Scored a thumping header against Moyo Town Council.'
+  },
+  'Derrick Draniku': {
+    name: 'Derrick Draniku',
+    number: '2',
+    role: 'Right Back (Academy Graduate)',
+    initials: 'DD',
+    dob: '2005-06-19',
+    age: 19,
+    nationality: 'Ugandan',
+    birthplace: 'Alua Village, Oluko',
+    height: '175 cm',
+    foot: 'Right',
+    appearances: 11,
+    goals: 0,
+    assists: 3,
+    cleanSheets: 6,
+    yellowCards: 1,
+    academyGrad: true,
+    bio: 'Daystar Youth Football Academy graduate who joined at age 14 from Alua Primary School. Promoted to the senior team in 2024, Derrick is now an indispensable starter on the right flank with blistering speed and relentless work ethic.'
+  },
+  'Innocent Candia': {
+    name: 'Innocent Candia',
+    number: '5',
+    role: 'Left Back',
+    initials: 'IC',
+    dob: '2002-12-10',
+    age: 22,
+    nationality: 'Ugandan',
+    birthplace: 'Ayivu East',
+    height: '178 cm',
+    foot: 'Left',
+    appearances: 12,
+    goals: 0,
+    assists: 4,
+    cleanSheets: 6,
+    yellowCards: 1,
+    academyGrad: false,
+    bio: 'Tenacious left full-back who combines defensive compactness with overlapping attacking runs and dangerous whipped crosses into the box.'
+  },
+  'Emmanuel Drani': {
+    name: 'Emmanuel Drani',
+    number: '8',
+    role: 'Central Midfielder / Playmaker',
+    initials: 'ED',
+    dob: '2002-03-11',
+    age: 22,
+    nationality: 'Ugandan',
+    birthplace: 'Oluko Subcounty',
+    height: '178 cm',
+    foot: 'Right',
+    appearances: 14,
+    goals: 6,
+    assists: 9,
+    cleanSheets: '—',
+    yellowCards: 1,
+    academyGrad: false,
+    bio: 'The engine room and midfield architect of Daystar United FC. Controls game tempo, breaks opposition lines with incisive through-balls, and scored the dramatic 88th-minute winner against Nebbi Central.'
+  },
+  'Patrick Anguyo': {
+    name: 'Patrick Anguyo',
+    number: '6',
+    role: 'Defensive Midfielder / Anchor',
+    initials: 'PA',
+    dob: '1999-07-04',
+    age: 25,
+    nationality: 'Ugandan',
+    birthplace: 'Arua City',
+    height: '181 cm',
+    foot: 'Right',
+    appearances: 13,
+    goals: 1,
+    assists: 2,
+    cleanSheets: '—',
+    yellowCards: 3,
+    academyGrad: false,
+    bio: 'Disciplined shield in front of the defense who disrupts opposition counters and distributes calmly to the wingers.'
+  },
+  'Stephen Mundua': {
+    name: 'Stephen Mundua',
+    number: '16',
+    role: 'Attacking Midfielder',
+    initials: 'SM',
+    dob: '2004-10-15',
+    age: 20,
+    nationality: 'Ugandan',
+    birthplace: 'Bunyu Parish, Ayivu East',
+    height: '174 cm',
+    foot: 'Right',
+    appearances: 9,
+    goals: 3,
+    assists: 3,
+    cleanSheets: '—',
+    yellowCards: 0,
+    academyGrad: true,
+    bio: 'Creative young attacking midfielder with rapid footwork and vision in tight spaces. Promoted through Daystar U-20 developmental ranks.'
+  },
+  'Samuel Draniku': {
+    name: 'Samuel Draniku',
+    number: '9',
+    role: 'Center Forward / Striker',
+    initials: 'SD',
+    dob: '2002-02-28',
+    age: 22,
+    nationality: 'Ugandan',
+    birthplace: 'Oluko Subcounty',
+    height: '183 cm',
+    foot: 'Right',
+    appearances: 12,
+    goals: 7,
+    assists: 3,
+    cleanSheets: '—',
+    yellowCards: 2,
+    academyGrad: false,
+    bio: 'Powerhouse target striker with excellent hold-up play, aerial threat, and instinct inside the penalty box.'
+  },
+  'Ronald Otuti Junior': {
+    name: 'Ronald Otuti Junior',
+    number: '19',
+    role: 'Forward (Academy Scholar)',
+    initials: 'RJ',
+    dob: '2005-02-14',
+    age: 19,
+    nationality: 'Ugandan',
+    birthplace: 'Oluko Subcounty',
+    height: '179 cm',
+    foot: 'Right',
+    appearances: 8,
+    goals: 4,
+    assists: 2,
+    cleanSheets: '—',
+    yellowCards: 0,
+    academyGrad: true,
+    bio: 'Prodigious young forward who rose through U-17 and U-20 youth academy ranks. Has scored 4 vital goals this season and was recently called up to regional youth select teams.'
+  }
+};
+
+function openPlayerModal(playerName) {
+  const p = PLAYER_BIOS[playerName] || {
+    name: playerName,
+    number: 'DFC',
+    role: 'First Team Player',
+    initials: playerName.split(' ').map(n=>n[0]).join('').slice(0,2),
+    age: 23,
+    nationality: 'Ugandan',
+    birthplace: 'West Nile Region, Uganda',
+    height: '180 cm',
+    foot: 'Right',
+    appearances: 10,
+    goals: 2,
+    assists: 2,
+    cleanSheets: 0,
+    bio: 'Dedicated senior player of Daystar United Football Club competing in the West Nile Regional League. Plays with heart, passion, and pride for the Oluko community.'
+  };
+
+  let modal = document.getElementById('playerModalBackdrop');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'playerModalBackdrop';
+    modal.className = 'news-modal-backdrop';
+    modal.onclick = (e) => { if (e.target === modal) closePlayerModal(); };
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="player-modal-card" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closePlayerModal()">✕</button>
+
+      <div class="player-hero-header">
+        <div class="player-avatar-large">
+          ${escapeHtml(p.initials || 'DF')}
+        </div>
+        <div class="player-hero-info">
+          <span class="jersey-big"># ${escapeHtml(p.number)} · SQUAD NUMBER</span>
+          <h3>${escapeHtml(p.name)}</h3>
+          <p>⚽ ${escapeHtml(p.role)}</p>
+          <div style="font-size:11px;color:var(--gold);margin-top:4px">
+            🇺🇬 ${escapeHtml(p.nationality)} · ${p.academyGrad ? '🌱 Academy Graduate' : '⭐ Senior First Team'}
+          </div>
+        </div>
+      </div>
+
+      <div class="player-stats-strip">
+        <div class="player-stat-col">
+          <small>Appearances</small>
+          <b>${p.appearances || 0}</b>
+        </div>
+        <div class="player-stat-col">
+          <small>Goals</small>
+          <b style="color:var(--red)">${p.goals !== undefined ? p.goals : '—'}</b>
+        </div>
+        <div class="player-stat-col">
+          <small>Assists</small>
+          <b>${p.assists !== undefined ? p.assists : '—'}</b>
+        </div>
+        <div class="player-stat-col">
+          <small>Clean Sheets</small>
+          <b style="color:#16a34a">${p.cleanSheets !== undefined ? p.cleanSheets : '—'}</b>
+        </div>
+      </div>
+
+      <div class="player-bio-body">
+        <div class="player-data-grid">
+          <div class="player-data-row">
+            <span>AGE / DATE OF BIRTH</span>
+            <strong>${p.age || '—'} Yrs (${p.dob || 'Uganda'})</strong>
+          </div>
+          <div class="player-data-row">
+            <span>BIRTHPLACE / HOMETOWN</span>
+            <strong>${escapeHtml(p.birthplace || 'Arua City')}</strong>
+          </div>
+          <div class="player-data-row">
+            <span>HEIGHT / PREFERRED FOOT</span>
+            <strong>${p.height || '180 cm'} · ${p.foot || 'Right'} Foot</strong>
+          </div>
+          <div class="player-data-row">
+            <span>HOME STADIUM / GROUND</span>
+            <strong>Alua Primary Playground</strong>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:14px">
+          <span style="font-size:11px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:0.5px">Player Biography & Background</span>
+          <p class="player-bio-text">${escapeHtml(p.bio)}</p>
+        </div>
+
+        <div style="margin-top:18px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+          <small style="font-size:11px;color:var(--text-muted)">Motto: <b>"NEVER GIVE UP"</b> · Daystar United FC</small>
+          <button type="button" class="hero-btn" onclick="openDonationModal()" style="padding:8px 16px;font-size:11.5px">
+            💛 Support Daystar FC
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+function closePlayerModal() {
+  const modal = document.getElementById('playerModalBackdrop');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+}
+
+function openStaffModal(staffName) {
+  let modal = document.getElementById('playerModalBackdrop');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'playerModalBackdrop';
+    modal.className = 'news-modal-backdrop';
+    modal.onclick = (e) => { if (e.target === modal) closePlayerModal(); };
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="player-modal-card" style="max-width:550px" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closePlayerModal()">✕</button>
+
+      <div class="player-hero-header">
+        <div class="player-avatar-large" style="background:#fee2e2;color:var(--red)">
+          👔
+        </div>
+        <div class="player-hero-info">
+          <span class="jersey-big" style="background:var(--gold);color:var(--navy)">OFFICIAL TECHNICAL BENCH</span>
+          <h3>${escapeHtml(staffName)}</h3>
+          <p>Daystar United FC Coaching & Technical Department</p>
+        </div>
+      </div>
+
+      <div class="player-bio-body">
+        <div class="player-data-grid">
+          <div class="player-data-row">
+            <span>DEPARTMENT</span>
+            <strong>Technical & Operations</strong>
+          </div>
+          <div class="player-data-row">
+            <span>TRAINING BASE</span>
+            <strong>Alua Primary School Ground</strong>
+          </div>
+        </div>
+
+        <p class="player-bio-text">
+          Dedicated official committed to the holistic growth of Daystar United FC. Overseeing athlete conditioning, tactical implementation, player welfare, and community engagement in Oluko Subcounty, Ayivu East Constituency, Arua City.
+        </p>
+
+        <div style="margin-top:20px;text-align:right">
+          <button type="button" class="hero-btn" onclick="closePlayerModal()" style="padding:8px 20px;font-size:12px">
+            Close ✕
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+/**
+ * ==========================================================================
+ * OFFICIAL SUPPORTERS CLUB & FAN MEMBERSHIP REGISTRATION SYSTEM
+ * ==========================================================================
+ */
+let selectedSupporterTier = 'Silver Member';
+
+function openSupporterModal() {
+  let modal = document.getElementById('supporterModalBackdrop');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'supporterModalBackdrop';
+    modal.className = 'news-modal-backdrop';
+    modal.onclick = (e) => { if (e.target === modal) closeSupporterModal(); };
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="supporter-modal" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closeSupporterModal()">✕</button>
+
+      <div class="supporter-modal-header">
+        <img src="assets/daystar-logo.png" alt="Daystar Crest" style="width:48px;height:48px;border-radius:50%;border:2px solid var(--gold)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+        <div>
+          <span class="hero-tag" style="background:var(--gold);color:var(--navy);font-size:9.5px;margin-bottom:2px">OFFICIAL SUPPORTERS CLUB</span>
+          <h3 style="font-size:20px;font-weight:900;margin:0">Join Daystar United FC Supporters Club</h3>
+          <small style="color:#cbd5e1;font-size:11px">2026/2027 Season Membership Drive · Arua & Diaspora</small>
+        </div>
+      </div>
+
+      <div class="supporter-modal-body">
+        <p style="font-size:12.5px;color:var(--text-muted);line-height:1.55;margin-bottom:14px">
+          Become an official registered member of Daystar United FC. Receive your personalized Digital Membership Pass, voting rights at annual club assemblies, and support our community sports complex vision in Oluko Subcounty.
+        </p>
+
+        <!-- Tier Selector -->
+        <span style="font-size:11.5px;font-weight:800;color:var(--navy);text-transform:uppercase">Choose Membership Tier:</span>
+        <div class="tier-select-grid">
+          <div class="tier-card" id="tierCardOrdinary" onclick="selectSupporterTier('Ordinary Fan', this)">
+            <b>Ordinary Fan</b>
+            <small>FREE / Community</small>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px">Digital Member Pass</div>
+          </div>
+          <div class="tier-card selected" id="tierCardSilver" onclick="selectSupporterTier('Silver Member', this)">
+            <b>⭐ Silver Member</b>
+            <small>UGX 20,000 / Yr</small>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px">Certificate & Badge</div>
+          </div>
+          <div class="tier-card" id="tierCardGold" onclick="selectSupporterTier('Gold Benefactor', this)">
+            <b>👑 Gold Benefactor</b>
+            <small>UGX 50,000 / Yr</small>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px">VIP Match Seating</div>
+          </div>
+        </div>
+
+        <form id="supporterRegForm" onsubmit="handleSupporterRegistration(event)">
+          <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:12px">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Full Name *</label>
+              <input type="text" id="supporterFullName" placeholder="e.g. Samuel Onzima" required style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Phone / WhatsApp Number *</label>
+              <input type="tel" id="supporterPhone" placeholder="e.g. +256 772 000 000" required style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Email Address (Optional)</label>
+              <input type="email" id="supporterEmail" placeholder="e.g. name@example.com" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Home City / Parish / Country *</label>
+              <input type="text" id="supporterLocation" placeholder="e.g. Oluko, Arua / Kampala / UK" required style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            </div>
+            <div style="grid-column:1/-1">
+              <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Favorite Daystar Player (Optional)</label>
+              <input type="text" id="supporterFavPlayer" placeholder="e.g. Otuti Ronald #10 / Denis Aliga #7" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+            </div>
+          </div>
+
+          <div style="margin-top:18px;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+            <small style="font-size:11px;color:var(--text-muted)">Securely registered in the Club Management Database.</small>
+            <button type="submit" class="hero-btn" style="background:var(--red);color:#fff;padding:12px 24px;font-size:13px">
+              🤝 Complete Official Registration →
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+function selectSupporterTier(tier, cardEl) {
+  selectedSupporterTier = tier;
+  document.querySelectorAll('.tier-card').forEach(c => c.classList.remove('selected'));
+  if (cardEl) cardEl.classList.add('selected');
+}
+
+function handleSupporterRegistration(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('supporterFullName')?.value.trim();
+  const phone = document.getElementById('supporterPhone')?.value.trim();
+  const email = document.getElementById('supporterEmail')?.value.trim();
+  const location = document.getElementById('supporterLocation')?.value.trim();
+  const favPlayer = document.getElementById('supporterFavPlayer')?.value.trim();
+
+  if (!fullName || !phone) {
+    showPublicToast('Please provide your full name and phone number.', 'error');
+    return;
+  }
+
+  const memberNo = 'DFC-SUP-' + Math.floor(1000 + Math.random() * 9000);
+  const record = {
+    id: 'sup_' + Date.now(),
+    memberNo,
+    fullName,
+    phone,
+    email,
+    area: location,
+    category: selectedSupporterTier,
+    favPlayer: favPlayer || 'Daystar United FC',
+    joined: new Date().toISOString().split('T')[0],
+    status: 'Active',
+    notes: `Registered via Public Supporters Club (${selectedSupporterTier})`
+  };
+
+  // Persist to dedicated supporter queue (for when portal DB is not yet initialized) AND portal DB
+  try {
+    const rawQueue = localStorage.getItem(SUPPORTER_QUEUE_KEY);
+    const queue = rawQueue ? JSON.parse(rawQueue) : [];
+    queue.unshift(record);
+    localStorage.setItem(SUPPORTER_QUEUE_KEY, JSON.stringify(queue));
+
+    const rawDb = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+    if (rawDb) {
+      const db = JSON.parse(rawDb);
+      if (db && Array.isArray(db.members)) {
+        db.members.unshift(record);
+        localStorage.setItem(LOCAL_PORTAL_DB_KEY, JSON.stringify(db));
+      }
+    }
+  } catch (err) {}
+
+  // Optional live backend sync (non-blocking)
+  fetch(`${PUBLIC_API_BASE}/public/supporters`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(record)
+  }).catch(() => {});
+
+  showSupporterCardSuccess(record);
+}
+
+function showSupporterCardSuccess(member) {
+  let modal = document.getElementById('supporterModalBackdrop');
+  if (!modal) return;
+
+  modal.innerHTML = `
+    <div class="supporter-modal" style="max-width:580px" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closeSupporterModal()">✕</button>
+
+      <div style="padding:28px 24px;text-align:center">
+        <span class="academy-head-tag" style="background:#dcfce7;color:#16a34a;font-size:11px">OFFICIAL MEMBERSHIP ACTIVATED</span>
+        <h3 style="font-size:22px;color:var(--navy);font-weight:900;margin:6px 0 4px">Welcome to the Stars Family!</h3>
+        <p style="font-size:12px;color:var(--text-muted);margin:0 0 16px">Your official Daystar United FC Supporter Card is ready.</p>
+
+        <!-- Digital Membership Card Preview -->
+        <div class="membership-card-digital">
+          <div class="card-crest-row">
+            <div style="display:flex;align-items:center;gap:10px">
+              <img src="assets/daystar-logo.png" alt="Daystar Crest" style="width:40px;height:40px;border-radius:50%;border:2px solid var(--gold)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+              <div style="text-align:left">
+                <b style="font-size:13px;letter-spacing:1px;display:block">DAYSTAR UNITED FC</b>
+                <small style="font-size:9.5px;color:var(--gold);letter-spacing:0.5px">OFFICIAL SUPPORTER PASS</small>
+              </div>
+            </div>
+            <span style="background:var(--red);font-size:10px;font-weight:800;padding:2px 8px;border-radius:3px">${escapeHtml(member.category)}</span>
+          </div>
+
+          <div class="card-number-box">
+            ${escapeHtml(member.memberNo)}
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;text-align:left">
+            <div>
+              <small style="font-size:9px;color:#94a3b8;display:block">CARD HOLDER</small>
+              <div class="card-holder-name">${escapeHtml(member.fullName)}</div>
+              <small style="font-size:10px;color:#cbd5e1">📍 ${escapeHtml(member.area)}</small>
+            </div>
+            <div style="text-align:right">
+              <small style="font-size:9px;color:#94a3b8;display:block">SEASON</small>
+              <b style="font-size:12px;color:var(--gold)">2026 / 2027</b>
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#f8fafc;border-radius:8px;padding:12px;font-size:11.5px;color:var(--navy);line-height:1.5;margin-bottom:18px;text-align:left">
+          💛 <b>Thank you for supporting community football!</b> We have registered your details in the club secretariat database. To finalize your dues or receive physical kit items, view our official bank & MoMo accounts.
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button type="button" onclick="window.print()" class="hero-btn" style="background:#475569;color:#fff;padding:10px 18px;font-size:12px">
+            🖨️ Print Membership Card
+          </button>
+          <button type="button" onclick="openDonationModal()" class="hero-btn" style="background:var(--gold);color:var(--navy);font-weight:900;padding:10px 18px;font-size:12px">
+            💳 Pay Membership Dues
+          </button>
+          <button type="button" onclick="closeSupporterModal()" class="hero-btn" style="background:var(--navy);color:#fff;padding:10px 18px;font-size:12px">
+            Done ✓
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function closeSupporterModal() {
+  const modal = document.getElementById('supporterModalBackdrop');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+}
+
+/**
+ * ==========================================================================
+ * OFFICIAL CONTACT & MATCHDAY VENUE INQUIRIES MODAL
+ * ==========================================================================
+ */
+function openContactModal() {
+  let modal = document.getElementById('contactModalBackdrop');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'contactModalBackdrop';
+    modal.className = 'news-modal-backdrop';
+    modal.onclick = (e) => { if (e.target === modal) closeContactModal(); };
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="news-modal" style="max-width:640px" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closeContactModal()">✕</button>
+
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <img src="assets/daystar-logo.png" alt="Daystar Crest" style="width:44px;height:44px;border-radius:50%;border:2px solid var(--gold)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+        <div>
+          <span class="academy-head-tag" style="background:#fee2e2;color:#dc2626;font-size:10px">OFFICIAL CLUB SECRETARIAT</span>
+          <h3 style="font-size:20px;font-weight:900;color:var(--navy);margin:0">Contact Daystar United FC</h3>
+        </div>
+      </div>
+
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px;font-size:12px;color:var(--navy)">
+        <div>🏟️ <b>Home Match Ground:</b> Alua Primary School Playground, Oluko Subcounty, Ayivu East, Arua City</div>
+        <div style="margin-top:4px">🚗 <b>Directions:</b> 10 mins from Arua City Centre along Oluko Road. Free spectator admission.</div>
+        <div style="margin-top:4px">📞 <b>Club Hotline:</b> <a href="tel:+256772123456" style="color:var(--red);font-weight:700">+256 772 123 456</a> · ✉️ <a href="mailto:info@daystarunitedfc.org" style="color:var(--navy);font-weight:700">info@daystarunitedfc.org</a></div>
+        <div style="margin-top:8px">
+          <a href="https://wa.me/256772123456?text=Hello%20Daystar%20United%20FC" target="_blank" rel="noopener" class="hero-btn" style="background:#25d366;color:#fff;padding:6px 14px;font-size:11px;display:inline-flex;border-radius:4px">
+            💬 Chat with Secretariat on WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <form id="contactInquiryForm" onsubmit="handleContactSubmit(event)">
+        <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:12px">
+          <div>
+            <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Your Name *</label>
+            <input type="text" id="contactName" required placeholder="Full Name" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Your Phone / Email *</label>
+            <input type="text" id="contactContact" required placeholder="+256 700 000 000 or email" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+          </div>
+          <div style="grid-column:1/-1">
+            <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Subject</label>
+            <select id="contactSubject" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+              <option value="General Inquiry">General Club Inquiry</option>
+              <option value="Matchday & Tickets">Matchday, Fixtures & Admission</option>
+              <option value="Academy Trials">Youth Academy & Trial Dates</option>
+              <option value="Sponsorship & Partnership">Sponsorship & Corporate Backing</option>
+              <option value="Media & Press">Media & Press Interview Request</option>
+            </select>
+          </div>
+          <div style="grid-column:1/-1">
+            <label style="font-size:11px;font-weight:700;color:var(--navy);display:block;margin-bottom:4px">Your Message *</label>
+            <textarea id="contactMessage" rows="3" required placeholder="How can our club assist you?" style="width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;font-size:13px"></textarea>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;text-align:right">
+          <button type="submit" class="hero-btn" style="background:var(--navy);color:#fff;padding:10px 22px;font-size:12.5px">
+            ✉️ Send Message to Secretariat
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeContactModal() {
+  const modal = document.getElementById('contactModalBackdrop');
+  if (modal) {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+}
+
+function handleContactSubmit(e) {
+  e.preventDefault();
+  const name = document.getElementById('contactName')?.value.trim();
+  const contact = document.getElementById('contactContact')?.value.trim();
+  const subject = document.getElementById('contactSubject')?.value;
+  const message = document.getElementById('contactMessage')?.value.trim();
+
+  if (!name || !contact || !message) {
+    showPublicToast('Please complete your name, contact info, and message.', 'error');
+    return;
+  }
+
+  const inquiry = {
+    id: 'inq_' + Date.now(),
+    name,
+    contact,
+    subject: subject || 'General Inquiry',
+    message,
+    submittedAt: new Date().toISOString(),
+    status: 'Unread'
+  };
+
+  try {
+    const raw = localStorage.getItem(CONTACT_INQUIRIES_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    list.unshift(inquiry);
+    localStorage.setItem(CONTACT_INQUIRIES_KEY, JSON.stringify(list));
+  } catch (err) {}
+
+  fetch(`${PUBLIC_API_BASE}/public/inquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(inquiry)
+  }).catch(() => {});
+
+  const modal = document.getElementById('contactModalBackdrop');
+  if (modal) {
+    const card = modal.querySelector('.news-modal');
+    if (card) {
+      card.innerHTML = `
+        <button type="button" class="modal-close-btn" onclick="closeContactModal()">✕</button>
+        <div style="text-align:center;padding:24px 12px">
+          <span class="academy-head-tag" style="background:#dcfce7;color:#16a34a;font-size:11px">INQUIRY DELIVERED</span>
+          <h3 style="font-size:22px;color:var(--navy);font-weight:900;margin:8px 0">Thank You, ${escapeHtml(name)}!</h3>
+          <p style="font-size:13px;color:var(--text-muted);line-height:1.6;margin-bottom:18px">
+            Your message regarding <b>${escapeHtml(inquiry.subject)}</b> has been logged in the Daystar United FC Secretariat Desk. Our team will respond via <b>${escapeHtml(contact)}</b> shortly.
+          </p>
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12px;color:var(--navy);margin-bottom:20px;text-align:left">
+            <b>Reference ID:</b> <code>${escapeHtml(inquiry.id)}</code><br>
+            <b>Summary:</b> ${escapeHtml(message)}
+          </div>
+          <button type="button" onclick="closeContactModal()" class="hero-btn" style="background:var(--navy);color:#fff;padding:10px 24px">Done ✓</button>
+        </div>
+      `;
+      return;
+    }
+  }
+  closeContactModal();
+  showPublicToast(`Thank you, ${name}! Your message has been sent to the Secretariat.`, 'success');
 }
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeStory();
     closeAcademyModal();
+    closePlayerModal();
+    closeSupporterModal();
+    closeContactModal();
+    closeDonationModal();
+    closeTrialSuccessModal();
+    closeBulletinViewModal();
+    const nav = document.getElementById('mainNav');
+    const toggle = document.getElementById('mobileNavToggle');
+    if (nav && nav.classList.contains('open')) {
+      nav.classList.remove('open');
+      if (toggle) {
+        toggle.classList.remove('active');
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    }
   }
 });
 
@@ -1041,20 +2309,6 @@ function initMobileNavigation() {
       nav.classList.remove('open');
       toggle.classList.remove('active');
       toggle.setAttribute('aria-expanded', 'false');
-    }
-  });
-
-  // Close on Escape key
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeStory();
-      closeAcademyModal();
-      closeDonationModal();
-      if (nav.classList.contains('open')) {
-        nav.classList.remove('open');
-        toggle.classList.remove('active');
-        toggle.setAttribute('aria-expanded', 'false');
-      }
     }
   });
 }
@@ -1130,7 +2384,7 @@ function openDonationModal() {
 
       <div class="donation-modal-header">
         <div style="display:flex;align-items:center;gap:12px">
-          <img src="assets/daystar-logo.jpg" alt="Daystar Crest" style="width:48px;height:48px;border-radius:50%;border:2px solid var(--gold)" onerror="this.src='https://via.placeholder.com/48/071d3b/ffffff?text=DFC'">
+          <img src="assets/daystar-logo.png" alt="Daystar Crest" style="width:48px;height:48px;border-radius:50%;border:2px solid var(--gold)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
           <div>
             <span class="academy-head-tag" style="background:#fef3c7;color:#b45309;font-size:9.5px;padding:2px 8px;margin-bottom:2px">OFFICIAL PAYMENT CHANNELS</span>
             <h3 id="donationModalHeading" style="font-size:20px;font-weight:900;color:var(--navy);margin:0">${escapeHtml(don.heading || 'Support Daystar United FC')}</h3>
@@ -1235,13 +2489,183 @@ function copyDonationValue(val, btn) {
   }
 }
 
+// Synchronize official social channel links across the DOM
+function syncSocialLinksAcrossDOM() {
+  const data = getPublicContent();
+  const ch = data.socialChannels || DEFAULT_PUBLIC_CONTENT.socialChannels;
+
+  // WhatsApp Channel
+  document.querySelectorAll('a[data-social="whatsapp-channel"], .social-icon-btn.whatsapp-channel, .social-hub-card.whatsapp-channel').forEach(a => {
+    a.href = ch.whatsappChannel.url || ch.whatsappChannel.fallbackJoinUrl;
+    a.title = `Follow Official WhatsApp Channel: ${ch.whatsappChannel.name}`;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl) handleEl.textContent = ch.whatsappChannel.name;
+  });
+
+  // WhatsApp Group
+  document.querySelectorAll('a[data-social="whatsapp-group"], .social-icon-btn.whatsapp-group, .social-hub-card.whatsapp-group').forEach(a => {
+    a.href = ch.whatsappGroup.url || ch.whatsappGroup.fallbackJoinUrl;
+    a.title = `Join WhatsApp Fans Group: ${ch.whatsappGroup.name}`;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl) handleEl.textContent = ch.whatsappGroup.name;
+  });
+
+  // Facebook Group & Page
+  document.querySelectorAll('a[data-social="facebook"], .social-icon-btn.facebook, .social-hub-card.facebook').forEach(a => {
+    a.href = ch.facebook.url || ch.facebook.directGroupUrl || 'https://www.facebook.com/share/g/1DiT8HZDSH/';
+    a.title = `Facebook Group: ${ch.facebook.name}`;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl) handleEl.textContent = ch.facebook.name;
+  });
+
+  // YouTube Channel
+  document.querySelectorAll('a[data-social="youtube"], .social-icon-btn.youtube, .social-hub-card.youtube').forEach(a => {
+    a.href = ch.youtube.url || ch.youtube.searchUrl || 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX';
+    a.title = `YouTube Channel: ${ch.youtube.name}`;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl) handleEl.textContent = ch.youtube.name;
+  });
+
+  // Twitter / X
+  document.querySelectorAll('a[data-social="twitter"], .social-icon-btn.twitter, .social-hub-card.twitter').forEach(a => {
+    if (ch.twitter && ch.twitter.url) a.href = ch.twitter.url;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl && ch.twitter && ch.twitter.handle) handleEl.textContent = ch.twitter.handle;
+  });
+
+  // Instagram
+  document.querySelectorAll('a[data-social="instagram"], .social-icon-btn.instagram, .social-hub-card.instagram').forEach(a => {
+    if (ch.instagram && ch.instagram.url) a.href = ch.instagram.url;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl && ch.instagram && ch.instagram.handle) handleEl.textContent = ch.instagram.handle;
+  });
+
+  // TikTok
+  document.querySelectorAll('a[data-social="tiktok"], .social-icon-btn.tiktok, .social-hub-card.tiktok').forEach(a => {
+    if (ch.tiktok && ch.tiktok.url) a.href = ch.tiktok.url;
+    const handleEl = a.querySelector('.social-hub-card-handle');
+    if (handleEl && ch.tiktok && ch.tiktok.handle) handleEl.textContent = ch.tiktok.handle;
+  });
+}
+
+// Render the Front-End Bulletins & Executive Content Section
+function renderBulletinsSection(data) {
+  const container = document.getElementById('clubBulletinsGrid');
+  if (!container) return;
+
+  const bulletins = data.bulletins || DEFAULT_PUBLIC_CONTENT.bulletins;
+
+  if (!bulletins || !bulletins.length) {
+    container.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:36px;background:#f8fafc;border-radius:10px;border:1px dashed var(--border)">
+        <p style="color:var(--text-muted);font-size:13px;margin:0">Official club announcements and executive updates will appear here.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = bulletins.map(b => {
+    let actionBtnHtml = '';
+    if (b.actionType === 'supporterModal') {
+      actionBtnHtml = `<button type="button" class="bulletin-btn" onclick="openSupporterModal()">${escapeHtml(b.actionText || 'Join Fans Club →')}</button>`;
+    } else if (b.actionType === 'contactModal') {
+      actionBtnHtml = `<button type="button" class="bulletin-btn" onclick="openContactModal()">${escapeHtml(b.actionText || 'Ground Guidelines →')}</button>`;
+    } else if (b.actionType === 'academyLink') {
+      actionBtnHtml = `<a href="academy.html" class="bulletin-btn">${escapeHtml(b.actionText || 'Academy Trials →')}</a>`;
+    } else if (b.actionUrl) {
+      actionBtnHtml = `<a href="${escapeHtml(safeUrl(b.actionUrl, '#'))}" target="_blank" rel="noopener noreferrer" class="bulletin-btn">${escapeHtml(b.actionText || 'Open Link →')}</a>`;
+    } else {
+      actionBtnHtml = `<button type="button" class="bulletin-btn" onclick="openBulletinViewModal('${b.id}')">${escapeHtml(b.actionText || 'Read Full Notice →')}</button>`;
+    }
+
+    let catBadgeClass = 'club';
+    if (b.category && b.category.includes('Match')) catBadgeClass = 'match';
+    else if (b.category && b.category.includes('Academy')) catBadgeClass = 'community';
+    else if (b.category && b.category.includes('Transfer')) catBadgeClass = 'squad';
+
+    return `
+      <article class="bulletin-card ${b.pinned ? 'pinned' : ''}" id="bulletin_${b.id}">
+        ${b.pinned ? '<div class="bulletin-pin-badge">📌 PINNED EXECUTIVE NOTICE</div>' : ''}
+        <div class="bulletin-card-head">
+          <span class="category-badge ${catBadgeClass}">${escapeHtml(b.category || 'Executive Statement')}</span>
+          <span class="bulletin-date">${escapeHtml(b.date || '')}</span>
+        </div>
+        <h4 class="bulletin-card-title">${escapeHtml(b.title)}</h4>
+        <div class="bulletin-card-author">✍️ Published by: <b>${escapeHtml(b.author || 'Daystar Executive')}</b></div>
+        <p class="bulletin-card-summary">${escapeHtml(b.summary)}</p>
+        <div class="bulletin-card-foot">
+          ${actionBtnHtml}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+// View Bulletin Modal for Public Supporters
+function openBulletinViewModal(id) {
+  const data = getPublicContent();
+  const b = (data.bulletins || DEFAULT_PUBLIC_CONTENT.bulletins).find(item => item.id === id);
+  if (!b) return;
+
+  let modal = document.getElementById('bulletinViewModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'bulletinViewModal';
+    modal.className = 'news-modal-backdrop';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="news-modal" style="max-width:620px" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closeBulletinViewModal()">✕</button>
+
+      <div style="margin-bottom:16px">
+        <span class="category-badge ${b.badgeClass || 'club'}">${escapeHtml(b.category || 'Executive Statement')}</span>
+        <span style="font-size:11px;color:var(--text-muted);margin-left:8px">${escapeHtml(b.date || '')}</span>
+        <h3 style="font-size:22px;font-weight:900;color:var(--navy);margin:10px 0 6px">${escapeHtml(b.title)}</h3>
+        <small style="color:var(--text-muted);display:block">Published by: <b>${escapeHtml(b.author || 'Daystar Executive')}</b> · Alua Playground, Oluko</small>
+      </div>
+
+      <div style="border-top:1px solid #e2e8f0;padding-top:16px;font-size:13.5px;color:#334155;line-height:1.7;white-space:pre-line">
+        ${escapeHtml(b.summary)}
+      </div>
+
+      <div style="margin-top:24px;border-top:1px solid #e2e8f0;padding-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <span style="font-size:11px;color:var(--text-muted)">DAYSTAR UNITED FC · NEVER GIVE UP</span>
+        <button type="button" onclick="closeBulletinViewModal()" style="background:var(--navy);color:#fff;border:0;border-radius:6px;padding:8px 18px;font-size:12px;font-weight:700;cursor:pointer">Close Notice</button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'grid';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeBulletinViewModal() {
+  const modal = document.getElementById('bulletinViewModal');
+  if (modal) modal.style.display = 'none';
+  document.body.style.overflow = '';
+}
+
 // Auto-detect page and initialize
 document.addEventListener('DOMContentLoaded', () => {
   initMobileNavigation();
+  syncSocialLinksAcrossDOM();
   if (document.getElementById('homeHeroBanner')) renderHomePage();
   if (document.getElementById('newsHeroBanner')) renderNewsPage();
   if (document.getElementById('fixturesListContainer')) renderFixturesPage();
   if (document.querySelector('#fullStandingsTable')) renderStandingsPage();
   if (document.getElementById('squadFullRosterContainer')) renderSquadPage();
   if (document.getElementById('academyPageContent')) renderAcademyPage();
+
+  // Open shared story if deep-linked via #story=<id>
+  if (window.location.hash && window.location.hash.startsWith('#story=')) {
+    const storyId = decodeURIComponent(window.location.hash.slice('#story='.length));
+    if (storyId) openStory(storyId);
+  }
+
+  // Register offline-first PWA Service Worker
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 });

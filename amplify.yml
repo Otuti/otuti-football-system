@@ -1,0 +1,28 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - echo "Preparing Daystar United FC static frontend for AWS Amplify..."
+        - if [ -n "$DAYSTAR_API_BASE" ]; then echo "window.DAYSTAR_API_BASE = '$DAYSTAR_API_BASE';" > frontend/config.js; fi
+  artifacts:
+    baseDirectory: frontend
+    files:
+      - '**/*'
+  customHeaders:
+    - pattern: '**/*'
+      headers:
+        - key: X-Content-Type-Options
+          value: nosniff
+        - key: X-Frame-Options
+          value: SAMEORIGIN
+        - key: Referrer-Policy
+          value: strict-origin-when-cross-origin
+    - pattern: '/sw.js'
+      headers:
+        - key: Cache-Control
+          value: no-cache, no-store, must-revalidate
+    - pattern: '/assets/*'
+      headers:
+        - key: Cache-Control
+          value: public, max-age=2592000, immutable

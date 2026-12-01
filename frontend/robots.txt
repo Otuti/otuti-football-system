@@ -1,0 +1,6 @@
+# Robots.txt for Daystar United FC
+User-agent: *
+Allow: /
+Disallow: /portal.html
+
+Sitemap: sitemap.xml

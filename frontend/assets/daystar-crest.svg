@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="100%" height="100%">
+  <defs>
+    <clipPath id="crestCircle">
+      <circle cx="320" cy="320" r="314" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#crestCircle)">
+    <image href="daystar-logo.png" x="0" y="0" width="640" height="640" />
+  </g>
+  <!-- Vector Outer Rings for Ultra-Sharp Resolution at Any Display Scale -->
+  <circle cx="320" cy="320" r="314" fill="none" stroke="#e21d2b" stroke-width="4" />
+  <circle cx="320" cy="320" r="310" fill="none" stroke="#ffffff" stroke-width="2" />
+</svg>

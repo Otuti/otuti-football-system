@@ -40,8 +40,10 @@ class AcademyController extends Controller
         $player = AcademyPlayer::create($validated);
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Staff',
-            'role' => $request->user()->role ?? 'Coach',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'staff',
+            'full_name' => $request->user()->full_name ?? 'Staff',
+            'role' => $request->user()->role ?? 'Team Manager',
             'action' => 'Enrolled youth scholar: ' . $player->full_name . ' (' . $player->age_category . ')',
             'type' => 'create',
         ]);
@@ -76,8 +78,10 @@ class AcademyController extends Controller
         $academy->update($validated);
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Staff',
-            'role' => $request->user()->role ?? 'Coach',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'staff',
+            'full_name' => $request->user()->full_name ?? 'Staff',
+            'role' => $request->user()->role ?? 'Team Manager',
             'action' => 'Updated youth scholar: ' . $academy->full_name,
             'type' => 'update',
         ]);
@@ -91,8 +95,10 @@ class AcademyController extends Controller
         $academy->delete();
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Staff',
-            'role' => $request->user()->role ?? 'Coach',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'staff',
+            'full_name' => $request->user()->full_name ?? 'Staff',
+            'role' => $request->user()->role ?? 'Team Manager',
             'action' => 'Deleted academy player record: ' . $name,
             'type' => 'delete',
         ]);
@@ -102,21 +108,27 @@ class AcademyController extends Controller
 
     public function promote(Request $request, AcademyPlayer $academy)
     {
+        $nextNumber = str_pad((string) (Player::count() + 1), 3, '0', STR_PAD_LEFT);
+
         $seniorPlayer = Player::create([
-            'name' => $academy->full_name,
-            'jersey_number' => $academy->jersey ?? 99,
+            'full_name' => $academy->full_name,
+            'player_id' => 'DFC-SEN-' . $nextNumber,
+            'jersey' => $academy->jersey,
             'position' => $academy->position ?? 'Forward',
-            'nationality' => 'Ugandan',
             'team' => 'Senior',
-            'status' => 'Active',
+            'dob' => $academy->dob,
             'phone' => $academy->guardian_phone,
-            'joined_date' => now()->toDateString(),
+            'joined' => now()->toDateString(),
+            'status' => 'Active',
+            'notes' => 'Promoted from Daystar Youth Academy (' . ($academy->age_category ?? 'Academy') . '). Former Academy ID: ' . ($academy->academy_id ?? '—'),
         ]);
 
         $academy->update(['status' => 'Graduated to Senior']);
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Admin',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'admin',
+            'full_name' => $request->user()->full_name ?? 'Admin',
             'role' => $request->user()->role ?? 'Admin',
             'action' => 'Promoted academy scholar ' . $academy->full_name . ' to Senior Team',
             'type' => 'update',

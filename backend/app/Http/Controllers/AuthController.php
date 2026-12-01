@@ -72,4 +72,30 @@ class AuthController extends Controller
             'message' => 'Signed out successfully.'
         ]);
     }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $user = $request->user();
+        if (!Hash::check($request->current_password, $user->password)) {
+            return response()->json(['message' => 'Current password does not match.'], 422);
+        }
+
+        $user->update(['password' => Hash::make($request->password)]);
+
+        \App\Models\ActivityLog::create([
+            'user_id' => $user->id,
+            'username' => $user->username,
+            'full_name' => $user->full_name,
+            'role' => $user->role,
+            'type' => 'update',
+            'action' => "User @{$user->username} updated their own login password",
+        ]);
+
+        return response()->json(['message' => 'Password updated successfully.']);
+    }
 }

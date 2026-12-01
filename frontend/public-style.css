@@ -112,9 +112,9 @@ img { max-width: 100%; display: block; }
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  border: 2px solid var(--red);
-  background: #fff;
+  background: transparent;
   object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.2));
 }
 .brand-text h1 {
   font-size: 20px;
@@ -1648,5 +1648,815 @@ img { max-width: 100%; display: block; }
   .hero-excerpt {
     -webkit-line-clamp: 3;
     font-size: 12px;
+  }
+}
+
+
+/* ==========================================================================
+   INTERNATIONAL STANDARD EXTENSIONS & MODERN CLUB UI COMPONENTS
+   ========================================================================== */
+
+/* Enhanced Clickable Player Cards */
+.player-full-card {
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.player-full-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(7, 29, 59, 0.12);
+  border-color: var(--red);
+}
+.player-full-card .player-view-cue {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--red);
+  margin-top: 8px;
+  opacity: 0.85;
+  transition: 0.15s ease;
+}
+.player-full-card:hover .player-view-cue {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Player Profile Modal */
+.player-modal-card {
+  background: #ffffff;
+  border-radius: 14px;
+  max-width: 650px;
+  width: 100%;
+  overflow: hidden;
+  box-shadow: 0 25px 60px rgba(7, 29, 59, 0.35);
+  animation: modalSlideUp 0.25s ease-out;
+  border: 1px solid var(--border);
+}
+
+.player-hero-header {
+  background: linear-gradient(135deg, var(--navy) 0%, #0d315b 100%);
+  color: #fff;
+  padding: 28px 24px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.player-hero-header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 15%;
+  width: 100px;
+  height: 100%;
+  background: var(--red);
+  transform: skewX(-20deg);
+  opacity: 0.25;
+  pointer-events: none;
+}
+.player-avatar-large {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 900;
+  border: 3px solid var(--gold);
+  flex-shrink: 0;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+.player-hero-info {
+  flex: 1;
+  z-index: 2;
+}
+.player-hero-info .jersey-big {
+  display: inline-block;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+}
+.player-hero-info h3 {
+  font-size: 22px;
+  font-weight: 900;
+  margin: 0 0 4px;
+  letter-spacing: 0.3px;
+}
+.player-hero-info p {
+  color: #cbd5e1;
+  font-size: 13px;
+  margin: 0;
+}
+
+.player-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  padding: 12px 16px;
+  gap: 8px;
+}
+.player-stat-col small {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.player-stat-col b {
+  font-size: 18px;
+  color: var(--navy);
+  font-weight: 900;
+}
+
+.player-bio-body {
+  padding: 24px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.player-data-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 12.5px;
+}
+.player-data-row {
+  background: #f8fafc;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.player-data-row span {
+  color: var(--text-muted);
+  display: block;
+  font-size: 10.5px;
+  margin-bottom: 2px;
+}
+.player-data-row strong {
+  color: var(--navy);
+  font-size: 13px;
+}
+.player-bio-text {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #334155;
+  margin-top: 10px;
+}
+
+/* Supporters Club & Fan Membership Modal */
+.supporter-modal {
+  background: #fff;
+  border-radius: 14px;
+  max-width: 680px;
+  width: 100%;
+  overflow: hidden;
+  box-shadow: 0 25px 60px rgba(7, 29, 59, 0.35);
+  animation: modalSlideUp 0.25s ease-out;
+  border: 1px solid var(--border);
+}
+.supporter-modal-header {
+  background: linear-gradient(135deg, var(--navy) 0%, #0d2f5d 100%);
+  color: #fff;
+  padding: 24px 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 3px solid var(--gold);
+}
+.supporter-modal-body {
+  padding: 26px 28px;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.tier-select-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 20px;
+}
+.tier-card {
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: 0.18s ease;
+  background: #f8fafc;
+}
+.tier-card:hover {
+  border-color: var(--navy);
+  background: #fff;
+}
+.tier-card.selected {
+  border-color: var(--red);
+  background: #fff5f5;
+  box-shadow: 0 3px 10px rgba(226, 29, 43, 0.15);
+}
+.tier-card b {
+  display: block;
+  font-size: 12.5px;
+  color: var(--navy);
+}
+.tier-card small {
+  font-size: 11px;
+  color: var(--red);
+  font-weight: 800;
+}
+
+/* Digital Membership Card Preview */
+.membership-card-digital {
+  background: linear-gradient(135deg, #071d3b 0%, #0a264a 50%, #071d3b 100%);
+  color: #fff;
+  border-radius: 12px;
+  padding: 22px;
+  border: 2px solid var(--gold);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(7, 29, 59, 0.3);
+  margin: 16px 0;
+}
+.membership-card-digital::before {
+  content: "DAYSTAR UNITED FC";
+  position: absolute;
+  right: -20px;
+  bottom: -20px;
+  font-size: 38px;
+  font-weight: 900;
+  opacity: 0.05;
+  white-space: nowrap;
+}
+.card-crest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.card-number-box {
+  font-family: monospace;
+  font-size: 16px;
+  letter-spacing: 2px;
+  color: var(--gold);
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.card-holder-name {
+  font-size: 16px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Academy Registration Success Slip / Pass */
+.trial-slip-card {
+  background: #fff;
+  border: 2px dashed #071d3b;
+  border-radius: 12px;
+  padding: 24px;
+  margin-top: 14px;
+  background: #fffdf5;
+}
+.slip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+}
+.slip-details-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+.slip-details-list div span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.slip-details-list div strong {
+  color: var(--navy);
+  font-size: 13px;
+}
+
+/* Social Channel Bar in Footer */
+.social-links-strip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.social-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 14px;
+  transition: 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.social-icon-btn:hover {
+  background: var(--gold);
+  color: var(--navy);
+  transform: translateY(-2px);
+}
+.social-icon-btn.whatsapp:hover,
+.social-icon-btn.whatsapp-channel:hover {
+  background: #25d366;
+  color: #fff;
+  border-color: #25d366;
+}
+.social-icon-btn.whatsapp-group:hover {
+  background: #128c7e;
+  color: #fff;
+  border-color: #128c7e;
+}
+.social-icon-btn.facebook:hover {
+  background: #1877f2;
+  color: #fff;
+  border-color: #1877f2;
+}
+.social-icon-btn.twitter:hover {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+}
+.social-icon-btn.youtube:hover {
+  background: #ff0000;
+  color: #fff;
+  border-color: #ff0000;
+}
+.social-icon-btn.instagram:hover {
+  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  color: #fff;
+  border-color: transparent;
+}
+.social-icon-btn.tiktok:hover {
+  background: #000000;
+  color: #25f4ee;
+  border-color: #fe2c55;
+  box-shadow: -2px 0 #25f4ee, 2px 0 #fe2c55;
+}
+
+/* Dedicated Social Media Community Hub Strip */
+.social-hub-section {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px 24px;
+  margin: 36px 0 20px;
+  box-shadow: 0 4px 16px rgba(7, 29, 59, 0.04);
+}
+.social-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.social-hub-head h3 {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--navy);
+  margin: 0;
+}
+.social-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.social-hub-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 16px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  text-decoration: none;
+  color: inherit;
+}
+.social-hub-card:hover {
+  transform: translateY(-3px);
+  background: #ffffff;
+  box-shadow: 0 8px 20px rgba(7, 29, 59, 0.08);
+}
+.social-hub-card.whatsapp:hover { border-color: #25d366; }
+.social-hub-card.facebook:hover { border-color: #1877f2; }
+.social-hub-card.twitter:hover { border-color: #0f1419; }
+.social-hub-card.youtube:hover { border-color: #ff0000; }
+
+.social-hub-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.social-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  color: #fff;
+  flex-shrink: 0;
+}
+.social-icon-badge.whatsapp,
+.social-icon-badge.whatsapp-channel { background: #25d366; }
+.social-icon-badge.whatsapp-group { background: #128c7e; }
+.social-icon-badge.facebook { background: #1877f2; }
+.social-icon-badge.twitter { background: #000; }
+.social-icon-badge.youtube { background: #ff0000; }
+.social-icon-badge.instagram { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); }
+
+.footer-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s ease;
+}
+.footer-link-btn:hover { color: var(--gold); }
+
+.social-hub-card-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--navy);
+  margin: 0;
+}
+.social-hub-card-handle {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.social-hub-card-desc {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.social-hub-card-btn {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 6px;
+  text-align: center;
+  background: var(--navy);
+  color: #fff;
+  display: block;
+  transition: 0.15s ease;
+}
+.social-hub-card:hover .social-hub-card-btn {
+  background: var(--red);
+}
+
+@media (max-width: 900px) {
+  .social-hub-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .social-hub-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* News Story Share Bar */
+.story-share-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  margin: 18px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.story-share-bar span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.share-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.15s ease;
+  text-decoration: none;
+}
+.share-pill-btn.whatsapp {
+  background: #25d366;
+  color: #fff;
+}
+.share-pill-btn.facebook {
+  background: #1877f2;
+  color: #fff;
+}
+.share-pill-btn.twitter {
+  background: #000;
+  color: #fff;
+}
+.share-pill-btn.copy {
+  background: #e2e8f0;
+  color: var(--navy);
+}
+.share-pill-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+/* Fixtures & Results Filter Buttons */
+.fixture-filter-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.fixture-tab-btn {
+  background: #fff;
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.fixture-tab-btn:hover {
+  border-color: var(--red);
+}
+.fixture-tab-btn.active {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+/* ========================================================
+   Official Club Bulletin & Front-End Content Desk
+   ======================================================== */
+.club-content-section {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px 24px;
+  margin: 36px 0 20px;
+  box-shadow: 0 4px 16px rgba(7, 29, 59, 0.04);
+}
+.content-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+}
+.content-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-edit-content-btn {
+  background: #0f172a;
+  color: #fff;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.2s ease;
+}
+.admin-edit-content-btn:hover {
+  background: var(--red);
+  border-color: var(--red);
+  transform: translateY(-1px);
+}
+.admin-edit-content-btn.admin-active {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.3);
+}
+
+.club-bulletins-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+@media (max-width: 960px) {
+  .club-bulletins-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .club-bulletins-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bulletin-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.bulletin-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(7, 29, 59, 0.08);
+  border-color: #cbd5e1;
+}
+.bulletin-card.pinned {
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, #fffdf5 0%, #f8fafc 100%);
+}
+.bulletin-pin-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 3px 8px;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 8px;
+  align-self: flex-start;
+  letter-spacing: 0.5px;
+}
+.bulletin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+.bulletin-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.bulletin-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--navy);
+  margin: 0 0 6px;
+  line-height: 1.4;
+}
+.bulletin-card-author {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.bulletin-card-summary {
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.6;
+  margin-bottom: 18px;
+  flex: 1;
+}
+.bulletin-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bulletin-btn {
+  background: var(--navy);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: 0.15s ease;
+}
+.bulletin-btn:hover {
+  background: var(--red);
+  color: #fff;
+}
+.bulletin-admin-actions {
+  display: flex;
+  gap: 6px;
+}
+.bulletin-edit-btn, .bulletin-delete-btn {
+  background: #e2e8f0;
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 11px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--navy);
+  transition: 0.15s ease;
+}
+.bulletin-edit-btn:hover {
+  background: var(--gold);
+}
+.bulletin-delete-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* Standings Tab Toggles */
+.standings-toggle-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.standings-toggle-btn {
+  background: #fff;
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.standings-toggle-btn.active {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+
+/* Responsive tweaks for new modals */
+@media (max-width: 640px) {
+  .player-hero-header {
+    flex-direction: column;
+    text-align: center;
+    padding: 20px 16px;
+  }
+  .player-avatar-large {
+    margin: 0 auto;
+  }
+  .player-stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .player-data-grid {
+    grid-template-columns: 1fr;
+  }
+  .tier-select-grid {
+    grid-template-columns: 1fr;
+  }
+  .slip-details-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Print Styles for Slips and Member Cards */
+@media print {
+  .site-header, .top-ticker, .site-footer, .modal-close-btn, .modal-actions-bar, .hero-btn {
+    display: none !important;
+  }
+  .trial-slip-card, .membership-card-digital {
+    border: 2px solid #000 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
   }
 }

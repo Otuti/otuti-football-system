@@ -37,13 +37,15 @@ class ArticleController extends Controller
         }
 
         $validated['slug'] = Str::slug($validated['title']) . '-' . time();
-        $validated['created_by'] = $request->user()->name ?? 'Admin';
+        $validated['created_by'] = $request->user()->full_name ?? $request->user()->username ?? 'Admin';
         $validated['status'] = 'published';
 
         $article = Article::create($validated);
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Admin',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'admin',
+            'full_name' => $request->user()->full_name ?? 'Admin',
             'role' => $request->user()->role ?? 'Admin',
             'action' => 'Published public story: ' . $article->title,
             'type' => 'create',
@@ -78,7 +80,9 @@ class ArticleController extends Controller
         $article->update($validated);
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Admin',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'admin',
+            'full_name' => $request->user()->full_name ?? 'Admin',
             'role' => $request->user()->role ?? 'Admin',
             'action' => 'Updated public story: ' . $article->title,
             'type' => 'update',
@@ -93,7 +97,9 @@ class ArticleController extends Controller
         $article->delete();
 
         ActivityLog::create([
-            'user' => $request->user()->name ?? 'Admin',
+            'user_id' => $request->user()->id,
+            'username' => $request->user()->username ?? 'admin',
+            'full_name' => $request->user()->full_name ?? 'Admin',
             'role' => $request->user()->role ?? 'Admin',
             'action' => 'Deleted public story: ' . $title,
             'type' => 'delete',

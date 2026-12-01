@@ -1,0 +1,35 @@
+name: Daystar United FC CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+
+      - name: Validate Frontend JS Syntax & Project Integrity
+        run: |
+          node --check frontend/config.js
+          node --check frontend/public.js
+          node --check frontend/app.js
+          node --check frontend/sw.js
+          node tests/verify_integrity.mjs
+
+      - name: Lint Backend PHP Files
+        run: |
+          find backend -name "*.php" -print0 | xargs -0 -n1 php -l

@@ -16,6 +16,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AcademyController;
+use App\Http\Controllers\PublicController;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,6 +36,11 @@ Route::get('/health', function () {
 
 Route::get('/public/articles', [ArticleController::class, 'index']);
 Route::get('/public/articles/{article}', [ArticleController::class, 'show']);
+Route::get('/public/academy', [PublicController::class, 'academy']);
+Route::get('/public/matches', [PublicController::class, 'matches']);
+Route::post('/public/supporters', [PublicController::class, 'registerSupporter']);
+Route::post('/public/academy-applications', [PublicController::class, 'submitAcademyApplication']);
+Route::post('/public/inquiries', [PublicController::class, 'submitInquiry']);
 
 // Authentication
 Route::post('/login', [AuthController::class, 'login']);
@@ -43,6 +49,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     // Current User Session
     Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/me/password', [AuthController::class, 'changePassword']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
     // Dashboard Overview (Aggregates filtered strictly per role)

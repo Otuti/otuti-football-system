@@ -1,0 +1,21 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build Artifacts
+/backend/vendor/
+/node_modules/
+
+# Database & Storage
+/backend/database/*.sqlite
+/backend/database/*.sqlite-journal
+/backend/storage/*.key
+/backend/storage/logs/*.log
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

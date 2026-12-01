@@ -3,7 +3,11 @@
  */
 'use strict';
 
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = window.DAYSTAR_API_BASE || (
+  typeof window !== 'undefined' && window.location.protocol.startsWith('http') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+    ? `${window.location.origin}/api`
+    : 'http://localhost:8000/api'
+);
 const LOCAL_DB_KEY = 'daystar_fc_db_v2';
 const AUTH_KEY = 'daystar_user_session';
 const AUDIT_KEY = 'daystar_audit_log';
@@ -11,15 +15,15 @@ const AUDIT_KEY = 'daystar_audit_log';
 const DEFAULT_PROFILE = {
   clubName: 'DAYSTAR UNITED FC',
   founded: '2015',
-  location: 'Oluko Subcounty, Ayivu East Constituency, Arua / Ayivu / Oluko',
+  location: 'Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda',
   homeGround: 'Alua Primary School Playground',
-  poBox: '309 Arua City',
-  email: 'daystarfc.champs@gmail.com',
-  phone: '+256 700 000 000',
+  poBox: 'P.O. Box 309 Arua City',
+  email: 'info@daystarunitedfc.org',
+  phone: '+256 772 123 456',
   motto: 'NEVER GIVE UP',
-  colors: 'Red, Navy Blue, Black',
-  vision: 'To be a leading community football club nurturing talent and creating opportunities.',
-  mission: 'To develop talented players, empower the community and achieve excellence on and off the pitch.'
+  colors: 'Navy Blue, Red, Gold, White',
+  vision: 'To be a premier grassroots football club and community development hub nurturing champions and fostering youth discipline in West Nile and Uganda.',
+  mission: 'To develop elite football talent, empower young people through education and character mentorship, and achieve competitive excellence on and off the pitch.'
 };
 
 const SCHEMAS = {
@@ -205,8 +209,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Admin',
     title: 'Club CEO / Administrator',
     badgeClass: 'admin',
-    allowedPages: ['dashboard', 'profile', 'members', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'reports', 'cms', 'audit', 'users', 'settings'],
-    canEdit: ['profile', 'members', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'cms', 'users', 'settings']
+    allowedPages: ['dashboard', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'reports', 'cms', 'audit', 'users', 'settings'],
+    canEdit: ['profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'cms', 'users', 'settings']
   },
   treasurer: {
     password: 'DemoTreasurer!2026#',
@@ -232,8 +236,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Secretary',
     title: 'Secretary General',
     badgeClass: 'secretary',
-    allowedPages: ['dashboard', 'profile', 'members', 'academy', 'activities'],
-    canEdit: ['profile', 'members', 'academy', 'activities']
+    allowedPages: ['dashboard', 'profile', 'members', 'inquiries', 'academy', 'activities'],
+    canEdit: ['profile', 'members', 'inquiries', 'academy', 'activities']
   },
   viewer: {
     password: 'DemoViewer!2026#',
@@ -257,6 +261,12 @@ function loadAccounts() {
     if (merged.admin && (merged.admin.password === 'DemoAdmin!2026#' || !merged.admin.password)) {
       merged.admin.password = 'password';
     }
+
+    // Ensure Admin & Secretary have Inquiries authority
+    if (!merged.admin.allowedPages.includes('inquiries')) merged.admin.allowedPages.push('inquiries');
+    if (!merged.admin.canEdit.includes('inquiries')) merged.admin.canEdit.push('inquiries');
+    if (!merged.secretary.allowedPages.includes('inquiries')) merged.secretary.allowedPages.push('inquiries');
+    if (!merged.secretary.canEdit.includes('inquiries')) merged.secretary.canEdit.push('inquiries');
 
     // Ensure Admin & Technical staff have Academy authority
     if (!merged.admin.allowedPages.includes('academy')) merged.admin.allowedPages.push('academy');
@@ -449,13 +459,43 @@ let editing = null;
 let currentUser = null;
 let isConnectedToBackend = false;
 
+const SUPPORTER_QUEUE_KEY = 'daystar_supporter_registrations';
+const CONTACT_INQUIRIES_KEY = 'daystar_contact_inquiries';
+
 // Helpers
 function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function safeUrl(url, fallback = 'assets/daystar-crest.svg') {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
 function num(v) { return Number(v) || 0; }
 function fmtMoney(v) { return 'UGX ' + num(v).toLocaleString('en-UG', { maximumFractionDigits: 0 }); }
 function fmtDate(v) { if (!v) return '—'; const d = new Date(v + 'T00:00:00'); return isNaN(d) ? esc(v) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
 function fmtTime(v) { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? esc(v) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 function id() { return (crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+async function apiRequest(endpoint, options = {}) {
+  const token = currentUser?.token;
+  const headers = {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(options.headers || {})
+  };
+  const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || `API Error (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
 
 function toast(msg, type = '') {
   const root = document.getElementById('toastRoot');
@@ -471,13 +511,36 @@ function toast(msg, type = '') {
 function loadDB() {
   try {
     const raw = localStorage.getItem(LOCAL_DB_KEY);
-    if (!raw) return EMPTY_DB();
-    const saved = JSON.parse(raw);
     const base = EMPTY_DB();
-    const res = { ...base, ...saved, profile: { ...DEFAULT_PROFILE, ...saved.profile } };
+    const res = raw
+      ? { ...base, ...JSON.parse(raw), profile: { ...DEFAULT_PROFILE, ...(JSON.parse(raw).profile || {}) } }
+      : base;
     if (!res.academy || !res.academy.length) {
       res.academy = DEFAULT_ACADEMY_SEED();
     }
+    // Ingest any public Supporter Club registrations queued before portal DB existed
+    try {
+      const qRaw = localStorage.getItem(SUPPORTER_QUEUE_KEY);
+      if (qRaw) {
+        const queued = JSON.parse(qRaw);
+        if (Array.isArray(queued) && queued.length) {
+          const existingIds = new Set(res.members.map(m => m.memberNo || m.id));
+          let added = false;
+          queued.forEach(item => {
+            const key = item.memberNo || item.id;
+            if (!existingIds.has(key)) {
+              res.members.unshift(item);
+              existingIds.add(key);
+              added = true;
+            }
+          });
+          localStorage.removeItem(SUPPORTER_QUEUE_KEY);
+          if (added) {
+            localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(res));
+          }
+        }
+      }
+    } catch (e2) {}
     return res;
   } catch (e) {
     return EMPTY_DB();
@@ -556,6 +619,9 @@ function canEdit(module) {
 
 // Initialize Application
 async function initApp() {
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
   // Check backend health
   try {
     const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(1000) });
@@ -645,12 +711,51 @@ function showApp() {
   setPage('dashboard');
 }
 
-// Strict Authentication Handler
-function handleLogin(username, password) {
+// Strict Authentication Handler (Supports Laravel Sanctum API + Standalone Fallback)
+async function handleLogin(username, password) {
   const errBox = document.getElementById('loginError');
   errBox.style.display = 'none';
 
   const userKey = username.trim().toLowerCase();
+
+  // If Laravel API backend is reachable, authenticate via Sanctum API first
+  if (isConnectedToBackend) {
+    try {
+      const resp = await apiRequest('/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: userKey, password })
+      });
+      if (resp && resp.token && resp.user) {
+        const localConf = AUTHORIZED_ACCOUNTS[resp.user.username] || AUTHORIZED_ACCOUNTS[userKey] || {
+          role: resp.user.role,
+          title: resp.user.department || resp.user.role,
+          badgeClass: (resp.user.role || 'viewer').toLowerCase().replace(/\s+/g, '')
+        };
+        setSession({
+          id: resp.user.id,
+          username: resp.user.username,
+          fullName: resp.user.full_name || resp.user.username,
+          role: resp.user.role,
+          title: localConf.title || resp.user.department || resp.user.role,
+          badgeClass: localConf.badgeClass || 'admin',
+          token: resp.token
+        });
+        logActivity('login', `User @${resp.user.username} (${resp.user.full_name} - ${resp.user.role}) signed in via Laravel API`);
+        toast(`Welcome back, ${resp.user.full_name}!`, 'success');
+        await syncFromBackend();
+        showApp();
+        return;
+      }
+    } catch (apiErr) {
+      if (apiErr.status === 401 || apiErr.status === 403) {
+        errBox.textContent = apiErr.message || 'Invalid username or password.';
+        errBox.style.display = 'block';
+        return;
+      }
+      // Network/other error: gracefully fall through to standalone check
+    }
+  }
+
   const acc = AUTHORIZED_ACCOUNTS[userKey];
 
   // Must match authorized user and exact password
@@ -680,7 +785,89 @@ function handleLogin(username, password) {
   showApp();
 }
 
-function handleLogout() {
+async function syncFromBackend() {
+  if (!isConnectedToBackend || !currentUser?.token) return;
+  const endpoints = [
+    ['members', '/members'],
+    ['players', '/players'],
+    ['academy', '/academy'],
+    ['staff', '/staff'],
+    ['matches', '/matches'],
+    ['activities', '/activities'],
+    ['contributions', '/contributions'],
+    ['expenses', '/expenses'],
+    ['sponsors', '/sponsors'],
+    ['users', '/users']
+  ];
+  await Promise.all(endpoints.map(async ([key, ep]) => {
+    try {
+      const rows = await apiRequest(ep);
+      if (Array.isArray(rows) && rows.length) {
+        db[key] = rows.map(r => mapApiRecordToLocal(key, r));
+      }
+    } catch (e) { /* Role-restricted endpoints return 403; skip silently */ }
+  }));
+  saveDB();
+}
+
+function mapApiRecordToLocal(key, r) {
+  if (!r || typeof r !== 'object') return r;
+  return {
+    ...r,
+    id: r.id != null ? String(r.id) : id(),
+    fullName: r.full_name ?? r.fullName,
+    playerId: r.player_id ?? r.playerId,
+    memberNo: r.member_no ?? r.memberNo,
+    academyId: r.academy_id ?? r.academyId,
+    ageCategory: r.age_category ?? r.ageCategory,
+    guardianName: r.guardian_name ?? r.guardianName,
+    guardianPhone: r.guardian_phone ?? r.guardianPhone,
+    academicGrade: r.academic_grade ?? r.academicGrade,
+    startDate: r.start_date ?? r.startDate,
+    endDate: r.end_date ?? r.endDate,
+    homeAway: r.home_away ?? r.homeAway,
+    daystarGoals: r.daystar_goals ?? r.daystarGoals,
+    opponentGoals: r.opponent_goals ?? r.opponentGoals,
+    receivedBy: r.received_by ?? r.receivedBy,
+    paidTo: r.paid_to ?? r.paidTo,
+    approvedBy: r.approved_by ?? r.approvedBy,
+    supportType: r.support_type ?? r.supportType,
+    status: r.status ?? (r.active === false ? 'Suspended' : r.active === true ? 'Active' : undefined)
+  };
+}
+
+function mapLocalRecordToApi(key, obj) {
+  const map = {
+    fullName: 'full_name',
+    playerId: 'player_id',
+    memberNo: 'member_no',
+    academyId: 'academy_id',
+    ageCategory: 'age_category',
+    guardianName: 'guardian_name',
+    guardianPhone: 'guardian_phone',
+    academicGrade: 'academic_grade',
+    startDate: 'start_date',
+    endDate: 'end_date',
+    homeAway: 'home_away',
+    daystarGoals: 'daystar_goals',
+    opponentGoals: 'opponent_goals',
+    receivedBy: 'received_by',
+    paidTo: 'paid_to',
+    approvedBy: 'approved_by',
+    supportType: 'support_type'
+  };
+  const out = {};
+  Object.entries(obj).forEach(([k, v]) => {
+    if (k === 'id') return;
+    out[map[k] || k] = v === '' ? null : v;
+  });
+  return out;
+}
+
+async function handleLogout() {
+  if (isConnectedToBackend && currentUser?.token) {
+    apiRequest('/logout', { method: 'POST' }).catch(() => {});
+  }
   if (currentUser) {
     logActivity('login', `User @${currentUser.username} (${currentUser.fullName}) signed out`);
   }
@@ -777,6 +964,36 @@ window.goToCmsMatchCenter = function() {
   }, 50);
 };
 
+window.goToCmsSocial = function() {
+  if (!canAccessPage('cms')) {
+    toast('Access restricted: Only Admin and authorized officials can edit social media links.', 'error');
+    return;
+  }
+  page = 'cms';
+  activeCmsTab = 'social';
+  document.querySelectorAll('#navigation .nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === 'cms'));
+  render();
+  setTimeout(() => {
+    const el = document.getElementById('cmsTabSocial');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+};
+
+window.goToCmsBulletins = function() {
+  if (!canAccessPage('cms')) {
+    toast('Access restricted: Only Admin and authorized officials can edit bulletins.', 'error');
+    return;
+  }
+  page = 'cms';
+  activeCmsTab = 'bulletins';
+  document.querySelectorAll('#navigation .nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === 'cms'));
+  render();
+  setTimeout(() => {
+    const el = document.getElementById('cmsTabBulletins');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+};
+
 function render() {
   const root = document.getElementById('pageRoot');
   if (!root) return;
@@ -784,6 +1001,7 @@ function render() {
   if (page === 'unauthorized') root.innerHTML = accessDeniedHTML();
   else if (page === 'dashboard') root.innerHTML = dashboardHTML();
   else if (page === 'profile') root.innerHTML = profileHTML();
+  else if (page === 'inquiries') root.innerHTML = inquiriesHTML();
   else if (page === 'reports') root.innerHTML = reportsHTML();
   else if (page === 'audit') root.innerHTML = auditLogHTML();
   else if (page === 'settings') root.innerHTML = settingsHTML();
@@ -835,10 +1053,181 @@ function dashboardHTML() {
     return managerDashboardHTML();
   } else if (r === 'Secretary') {
     return secretaryDashboardHTML();
+  } else if (r === 'Viewer') {
+    return viewerDashboardHTML();
   } else {
     return superAdminDashboardHTML();
   }
 }
+
+// 5. Read-Only Viewer Dashboard (Zero financial, admin, or audit exposure)
+function viewerDashboardHTML() {
+  const activePlayers = db.players.filter(x => x.status === 'Active').length;
+  const rc = resultCounts();
+  const recent = [...db.matches].filter(x => x.status === 'Played').sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+  const upcoming = [...db.matches].filter(x => x.status === 'Scheduled').sort((a, b) => (a.date || '').localeCompare(b.date || '')).slice(0, 5);
+
+  return `
+    <div class="page-heading">
+      <div>
+        <h2>Welcome, ${esc(currentUser.fullName)}</h2>
+        <p>👁️ ${esc(currentUser.title)} · Read-Only Club Overview · ${esc(db.profile.clubName)}</p>
+      </div>
+      <div class="heading-actions">
+        <span class="status-chip"><span class="live-dot warn"></span> Read-Only Access</span>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Registered Squad Players</div>
+        <div class="kpi-value">${db.players.length}</div>
+        <div class="kpi-note">${activePlayers} active players</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-label">Youth Academy Scholars</div>
+        <div class="kpi-value">${db.academy.length}</div>
+        <div class="kpi-note">U-12 through U-20 divisions</div>
+      </div>
+      <div class="kpi gold">
+        <div class="kpi-label">Match Record</div>
+        <div class="kpi-value" style="font-size:22px">${rc.W}W · ${rc.D}D · ${rc.L}L</div>
+        <div class="kpi-note">Played fixtures</div>
+      </div>
+      <div class="kpi red">
+        <div class="kpi-label">Club Activities</div>
+        <div class="kpi-value">${db.activities.length}</div>
+        <div class="kpi-note">Community & club events</div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid" style="grid-template-columns:1fr 1fr">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Recent Match Results</h3>
+          <button class="btn light small" data-goto="matches">View Fixtures</button>
+        </div>
+        ${recent.length ? `
+          <div class="match-list">
+            ${recent.map(m => {
+              const g = num(m.daystarGoals), o = num(m.opponentGoals);
+              const cls = g > o ? 'win' : g < o ? 'loss' : '';
+              return `
+                <div class="match-row">
+                  <span>${fmtDate(m.date)}</span>
+                  <div><b>${esc(m.opponent)}</b><small>${esc(m.venue || m.competition || 'Match')}</small></div>
+                  <span class="score ${cls}">${g} - ${o}</span>
+                </div>`;
+            }).join('')}
+          </div>` : '<div class="empty-state"><b>No match results recorded yet.</b></div>'}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Upcoming Scheduled Matches</h3>
+          <button class="btn light small" data-goto="activities">Activities</button>
+        </div>
+        ${upcoming.length ? `
+          <div class="match-list">
+            ${upcoming.map(m => `
+              <div class="match-row" style="grid-template-columns:85px 1fr">
+                <span>${fmtDate(m.date)}</span>
+                <div><b>vs ${esc(m.opponent)}</b><small>${esc(m.venue || 'Alua Playground')} · ${esc(m.competition || 'Fixture')}</small></div>
+              </div>`).join('')}
+          </div>` : '<div class="empty-state"><b>No upcoming matches scheduled yet.</b></div>'}
+      </section>
+    </div>`;
+}
+
+// Public Contact Inquiries Desk (Admin & Secretary)
+function loadContactInquiries() {
+  try {
+    const raw = localStorage.getItem(CONTACT_INQUIRIES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveContactInquiries(list) {
+  try {
+    localStorage.setItem(CONTACT_INQUIRIES_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+
+function inquiriesHTML() {
+  if (!canAccessPage('inquiries')) return accessDeniedHTML();
+  const list = loadContactInquiries();
+  const unreadCount = list.filter(x => x.status !== 'Resolved').length;
+  const editable = canEdit('inquiries');
+
+  return `
+    <div class="page-heading">
+      <div>
+        <h2>✉️ Public Website Inquiries</h2>
+        <p>Messages submitted through the "Contact Secretariat" modal on the public website.</p>
+      </div>
+      <div class="heading-actions">
+        <span class="status-chip"><span class="live-dot ${unreadCount ? 'warn' : ''}"></span> ${unreadCount} Open Inquiry(s)</span>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Secretariat Inbox (${list.length})</h3>
+      </div>
+      ${list.length ? `
+        <div style="display:grid;gap:12px">
+          ${list.map(inq => {
+            const isResolved = inq.status === 'Resolved';
+            const cleanDigits = String(inq.contact || '').replace(/[^0-9]/g, '');
+            const replyLink = inq.contact && inq.contact.includes('@')
+              ? `mailto:${encodeURIComponent(inq.contact)}?subject=${encodeURIComponent('Re: ' + (inq.subject || 'Daystar United FC Inquiry'))}`
+              : (cleanDigits ? `https://wa.me/${cleanDigits}` : '');
+            return `
+              <div style="border:1px solid var(--line);border-left:4px solid ${isResolved ? '#16a34a' : 'var(--red)'};border-radius:8px;padding:14px;background:${isResolved ? '#f8fafc' : '#fff'}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+                  <div>
+                    <strong style="color:var(--navy);font-size:13px">${esc(inq.name)}</strong>
+                    <span class="muted" style="font-size:11px;margin-left:8px">📞/✉️ ${esc(inq.contact)}</span>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <span class="audit-badge ${isResolved ? 'create' : 'update'}">${esc(inq.status || 'Unread')}</span>
+                    <small class="muted">${fmtTime(inq.submittedAt)}</small>
+                  </div>
+                </div>
+                <div style="font-size:11px;font-weight:700;color:var(--red);margin-bottom:6px">Subject: ${esc(inq.subject || 'General Inquiry')}</div>
+                <p style="margin:0 0 10px;font-size:12px;color:var(--ink);line-height:1.55;white-space:pre-line">${esc(inq.message)}</p>
+                <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+                  ${replyLink ? `<a href="${esc(replyLink)}" target="_blank" rel="noopener noreferrer" class="btn light small">↩ Reply</a>` : ''}
+                  ${editable ? `<button type="button" class="btn ${isResolved ? 'light' : 'green'} small" onclick="toggleInquiryStatus('${esc(inq.id)}')">${isResolved ? 'Reopen' : '✓ Mark Resolved'}</button>` : ''}
+                  ${editable ? `<button type="button" class="btn danger small" onclick="deleteInquiry('${esc(inq.id)}')">🗑️ Delete</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '<div class="empty-state"><b>No public inquiries yet</b>Messages submitted via the Contact Secretariat form on the public website will appear here.</div>'}
+    </section>`;
+}
+
+window.toggleInquiryStatus = function(inqId) {
+  const list = loadContactInquiries();
+  const target = list.find(x => x.id === inqId);
+  if (!target) return;
+  target.status = target.status === 'Resolved' ? 'Unread' : 'Resolved';
+  saveContactInquiries(list);
+  logActivity('update', `Marked public inquiry from ${target.name} as ${target.status}`);
+  render();
+};
+
+window.deleteInquiry = function(inqId) {
+  if (!confirm('Delete this inquiry message?')) return;
+  const list = loadContactInquiries().filter(x => x.id !== inqId);
+  saveContactInquiries(list);
+  toast('Inquiry deleted.');
+  render();
+};
 
 // 1. Super Admin / CEO Dashboard (Full Oversight + Live Audit Feed)
 function superAdminDashboardHTML() {
@@ -868,6 +1257,12 @@ function superAdminDashboardHTML() {
         </span>
       </div>
     </div>
+
+    <!-- Default Password Security Advisory -->
+    ${AUTHORIZED_ACCOUNTS.admin?.password === 'password' ? `
+      <div class="notice" style="margin-bottom:16px;border-left:4px solid #d97706">
+        <b>⚠️ Security Reminder Before Public Hosting:</b> The <code>admin</code> account is still using the default starter password (<code>password</code>). Click <b>"🔑 Password"</b> in the sidebar to set a strong private password before going live.
+      </div>` : ''}
 
     <!-- Executive KPIs -->
     <div class="kpi-grid">
@@ -906,6 +1301,8 @@ function superAdminDashboardHTML() {
         <button class="quick-btn" data-new="players"><span>♟</span>Register Player</button>
         <button class="quick-btn" data-new="matches"><span>⚽</span>Schedule Match</button>
         <button class="quick-btn" onclick="goToCmsMatchCenter()" style="border-color:#0284c7;background:#f0f9ff"><span>⚽</span>Match Center & Fixtures</button>
+        <button class="quick-btn" onclick="goToCmsSocial()" style="border-color:#1877f2;background:#f0f7ff"><span>🌐</span>Social Media Channels</button>
+        <button class="quick-btn" onclick="goToCmsBulletins()" style="border-color:#e21d2b;background:#fff5f5"><span>📣</span>Front-End Bulletins</button>
         <button class="quick-btn" id="adminQuickResetPass" style="border-color:#e21d2b;background:#fff9f9"><span>🔑</span>Reset User Password</button>
       </div>
     </section>
@@ -1583,7 +1980,7 @@ function profileHTML() {
     </div>
     <section class="panel">
       <div style="display:flex;align-items:center;gap:15px;margin-bottom:18px">
-        <img class="profile-logo" src="assets/daystar-logo.jpg" alt="Daystar crest" onerror="this.src='https://via.placeholder.com/90/071d3b/ffffff?text=DFC'">
+        <img class="profile-logo" src="assets/daystar-logo.png" alt="Daystar crest" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
         <div>
           <h3>${esc(p.clubName)}</h3>
           <p class="muted" style="font-size:11px">Official club registry details.</p>
@@ -2012,6 +2409,24 @@ function openForm(key, recordId = null) {
     else db[key].push(obj);
 
     saveDB();
+    if (isConnectedToBackend && currentUser?.token && key !== 'users') {
+      const apiEndpoint = `/${key}`;
+      const payload = mapLocalRecordToApi(key, obj);
+      try {
+        if (recordId && /^\d+$/.test(String(recordId))) {
+          const updated = await apiRequest(`${apiEndpoint}/${recordId}`, { method: 'PUT', body: JSON.stringify(payload) });
+          const i = db[key].findIndex(r => r.id === obj.id);
+          if (i >= 0) db[key][i] = mapApiRecordToLocal(key, updated);
+        } else {
+          const created = await apiRequest(apiEndpoint, { method: 'POST', body: JSON.stringify(payload) });
+          const i = db[key].findIndex(r => r.id === obj.id);
+          if (i >= 0) db[key][i] = mapApiRecordToLocal(key, created);
+        }
+        saveDB();
+      } catch (apiErr) {
+        toast(`Saved locally (API sync note: ${apiErr.message})`, 'info');
+      }
+    }
     logActivity(recordId ? 'update' : 'create', `${recordId ? 'Updated' : 'Created'} ${s.singular}: ${obj.fullName || obj.supporter || obj.opponent || obj.title || obj.description || obj.name || 'Record'}`);
     close();
     render();
@@ -2019,7 +2434,7 @@ function openForm(key, recordId = null) {
   });
 }
 
-function deleteRecord(key, recordId) {
+async function deleteRecord(key, recordId) {
   if (!canEdit(key)) {
     toast(`Your role does not have permission to delete from ${key}.`, 'error');
     return;
@@ -2029,6 +2444,9 @@ function deleteRecord(key, recordId) {
   if (confirm(`Delete this ${SCHEMAS[key].singular.toLowerCase()} record?`)) {
     db[key] = db[key].filter(r => r.id !== recordId);
     saveDB();
+    if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(recordId))) {
+      apiRequest(`/${key}/${recordId}`, { method: 'DELETE' }).catch(() => {});
+    }
     logActivity('delete', `Deleted ${SCHEMAS[key].singular}: ${row.fullName || row.supporter || row.opponent || row.title || row.description || 'Record'}`);
     render();
     toast('Record deleted.');
@@ -2110,7 +2528,7 @@ function printReceipt(recordId) {
     </head>
     <body>
       <div class="head">
-        <img src="assets/daystar-logo.jpg" onerror="this.style.display='none'">
+        <img src="assets/daystar-logo.png" onerror="this.style.display='none'">
         <h1>${esc(db.profile.clubName)}</h1>
         <p>${esc(db.profile.location)}</p>
         <h2>CONTRIBUTION RECEIPT</h2>
@@ -2138,7 +2556,7 @@ function printReceipt(recordId) {
    DAYSTAR YOUTH ACADEMY MANAGEMENT & PROMOTION ENGINE
    ========================================================================== */
 
-function promoteToSenior(academyId) {
+async function promoteToSenior(academyId) {
   const p = db.academy.find(x => x.id === academyId);
   if (!p) return;
 
@@ -2164,6 +2582,10 @@ function promoteToSenior(academyId) {
   db.players.unshift(seniorPlayer);
   p.status = 'Graduated to Senior';
   saveDB();
+
+  if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(academyId))) {
+    apiRequest(`/academy/${academyId}/promote`, { method: 'POST' }).catch(() => {});
+  }
 
   logActivity('update', `Promoted academy scholar ${p.fullName} (${p.ageCategory}) to Daystar United FC Senior Team`);
   toast(`🎉 ${p.fullName} has officially been promoted to the Senior Team!`, 'success');
@@ -2202,6 +2624,7 @@ function openAcademyApplicationsModal() {
         <div>School: <b>${esc(a.school || '—')}</b></div>
         <div>Parent: <b>${esc(a.parentName)}</b> (${esc(a.parentPhone)})</div>
         <div>Village: <b>${esc(a.village || 'Oluko')}</b></div>
+        ${a.medicalNotes ? `<div style="grid-column:1/-1;color:#b45309">Medical / Notes: <b>${esc(a.medicalNotes)}</b></div>` : ''}
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px">
         <button type="button" class="btn light red" style="font-size:11px;padding:4px 8px" onclick="deleteAcademyApplication('${a.id}')">Delete</button>
@@ -2248,7 +2671,7 @@ function admitAcademyApplication(appId) {
     academicGrade: 'Very Good',
     joined: new Date().toISOString().slice(0, 10),
     status: 'Active Scholar',
-    notes: 'Admitted from online public registration.'
+    notes: a.medicalNotes ? `Admitted from online public registration. Medical/Notes: ${a.medicalNotes}` : 'Admitted from online public registration.'
   };
 
   db.academy.unshift(newPlayer);
@@ -2423,7 +2846,7 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
   matchCenter: {
     competition: 'West Nile Regional League · Matchday 15',
     homeTeam: 'Daystar United',
-    homeCrest: 'assets/daystar-logo.jpg',
+    homeCrest: 'assets/daystar-logo.png',
     awayTeam: 'Arua Hill Youth',
     awayAbbr: 'AHY',
     venue: 'Alua Primary School Playground',
@@ -2454,11 +2877,11 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
     description: 'All Daystar United FC home matches are hosted at Alua Primary School Playground in Oluko Subcounty. General admission is free for local community members. Come cheer on the Stars in your navy and red colors!'
   },
   standings: [
-    { pos: 1, name: '⭐ Daystar United FC', played: 14, gd: '+18', pts: 33, isHighlight: true },
-    { pos: 2, name: 'Onduparaka Junior Team', played: 14, gd: '+15', pts: 31, isHighlight: false },
-    { pos: 3, name: 'Paidha Black Angels Dev', played: 14, gd: '+12', pts: 29, isHighlight: false },
-    { pos: 4, name: 'Nebbi Central FC', played: 14, gd: '+9', pts: 27, isHighlight: false },
-    { pos: 5, name: 'Arua Hill Youth FC', played: 14, gd: '+7', pts: 25, isHighlight: false }
+    { pos: 1, name: '⭐ Daystar United FC', played: 14, won: 10, drawn: 3, lost: 1, gf: 26, ga: 8, gd: '+18', pts: 33, isHighlight: true, form: ['w', 'w', 'd', 'w', 'w'] },
+    { pos: 2, name: 'Onduparaka Junior Team', played: 14, won: 9, drawn: 4, lost: 1, gf: 23, ga: 8, gd: '+15', pts: 31, isHighlight: false, form: ['w', 'w', 'w', 'd', 'd'] },
+    { pos: 3, name: 'Paidha Black Angels Dev', played: 14, won: 9, drawn: 2, lost: 3, gf: 20, ga: 8, gd: '+12', pts: 29, isHighlight: false, form: ['l', 'w', 'w', 'w', 'd'] },
+    { pos: 4, name: 'Nebbi Central FC', played: 14, won: 8, drawn: 3, lost: 3, gf: 19, ga: 10, gd: '+9', pts: 27, isHighlight: false, form: ['l', 'w', 'd', 'w', 'w'] },
+    { pos: 5, name: 'Arua Hill Youth FC', played: 14, won: 7, drawn: 4, lost: 3, gf: 18, ga: 11, gd: '+7', pts: 25, isHighlight: false, form: ['w', 'd', 'd', 'l', 'w'] }
   ],
   squadSpotlight: [
     { name: 'Otuti Ronald', role: 'Forward / Team Captain', number: '10', initials: 'RO', bg: '#071d3b', color: '#ffffff' },
@@ -2512,6 +2935,57 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
         instructions: 'AirtelPay Merchant: 123456 or Send Money to 0701 987 654'
       }
     ]
+  },
+  socialChannels: {
+    facebook: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      directGroupUrl: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      directPageUrl: 'https://www.facebook.com/share/g/1DiT8HZDSH/',
+      desc: 'Official Facebook Group and Page for DAYSTAR UNITED FC OLUKO.'
+    },
+    whatsappGroup: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO (Fans Group)',
+      url: 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2',
+      fallbackJoinUrl: 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2',
+      desc: 'Interactive supporters community group.'
+    },
+    whatsappChannel: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: 'DAYSTAR UNITED FC OLUKO (Official Channel)',
+      url: 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V',
+      fallbackJoinUrl: 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V',
+      desc: 'Official 1-way verified broadcast channel.'
+    },
+    youtube: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@daystarunitedfcoluko8716',
+      url: 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX',
+      searchUrl: 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX',
+      desc: 'Official match highlights and interviews.'
+    },
+    twitter: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarFC_Arua',
+      url: 'https://twitter.com/DaystarFC_Arua',
+      desc: 'Live minute-by-minute updates.'
+    },
+    instagram: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://instagram.com/DaystarUnitedFC',
+      desc: 'Matchday reels and photos.'
+    },
+    tiktok: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://tiktok.com/@DaystarUnitedFC',
+      desc: 'Grassroots football skills.'
+    },
+    whatsappPhone: '+256772123456',
+    inquiryMessage: 'Hello Daystar United FC Oluko Secretariat, I would like to make an inquiry.'
   }
 };
 
@@ -2524,6 +2998,7 @@ function loadPublicContent() {
     }
     const parsed = JSON.parse(raw);
     return {
+      ...parsed,
       stories: parsed.stories && parsed.stories.length ? parsed.stories : DEFAULT_PUBLIC_CONTENT_SEED.stories,
       matchCenter: parsed.matchCenter || DEFAULT_PUBLIC_CONTENT_SEED.matchCenter,
       latestResult: parsed.latestResult || DEFAULT_PUBLIC_CONTENT_SEED.latestResult,
@@ -2532,7 +3007,24 @@ function loadPublicContent() {
       standings: parsed.standings || DEFAULT_PUBLIC_CONTENT_SEED.standings,
       squadSpotlight: parsed.squadSpotlight || DEFAULT_PUBLIC_CONTENT_SEED.squadSpotlight,
       sponsors: parsed.sponsors || DEFAULT_PUBLIC_CONTENT_SEED.sponsors,
-      donationAccounts: parsed.donationAccounts || DEFAULT_PUBLIC_CONTENT_SEED.donationAccounts
+      donationAccounts: parsed.donationAccounts || DEFAULT_PUBLIC_CONTENT_SEED.donationAccounts,
+      socialChannels: (() => {
+        const sc = parsed.socialChannels ? { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels, ...parsed.socialChannels } : { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels };
+        if (!sc.youtube || !sc.youtube.url || sc.youtube.url.includes('@DaystarUnitedFCOluko')) {
+          sc.youtube = { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels.youtube };
+        }
+        if (!sc.whatsappChannel || !sc.whatsappChannel.url || sc.whatsappChannel.url.includes('DaystarUnitedFCOluko')) {
+          sc.whatsappChannel = { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels.whatsappChannel };
+        }
+        if (!sc.whatsappGroup || !sc.whatsappGroup.url || sc.whatsappGroup.url.includes('DaystarUnitedFCOluko')) {
+          sc.whatsappGroup = { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels.whatsappGroup };
+        }
+        if (!sc.facebook || !sc.facebook.url || sc.facebook.url.includes('search/groups') || sc.facebook.url.includes('daystarunitedfcoluko')) {
+          sc.facebook = { ...DEFAULT_PUBLIC_CONTENT_SEED.socialChannels.facebook };
+        }
+        return sc;
+      })(),
+      bulletins: Array.isArray(parsed.bulletins) ? parsed.bulletins : []
     };
   } catch (e) {
     return { ...DEFAULT_PUBLIC_CONTENT_SEED };
@@ -2559,7 +3051,7 @@ function cmsHTML() {
     const isHero = !!s.isHero;
     return `
       <div class="cms-card">
-        <img src="${esc(s.image)}" class="cms-thumb" onerror="this.src='https://via.placeholder.com/60/071d3b/ffffff?text=DFC'">
+        <img src="${esc(safeUrl(s.image))}" class="cms-thumb" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
             <span class="cms-badge-cat" style="background:#e0f2fe;color:#0284c7">${esc(s.category)}</span>
@@ -2574,6 +3066,7 @@ function cmsHTML() {
           </p>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
+          <button class="btn light" style="font-size:11px;padding:5px 8px;background:#f0fdf4;color:#16a34a;border-color:#bbf7d0" title="1-Click Broadcast to WhatsApp & Social Channels" onclick="openSocialBroadcastModal('${esc(s.id)}')">📢 Broadcast</button>
           ${!isHero ? `<button class="btn light" style="font-size:11px;padding:5px 8px" title="Set as Breaking Hero on Public Homepage" onclick="setHeroStory('${esc(s.id)}')">⭐ Set Hero</button>` : ''}
           <button class="btn light" style="font-size:11px;padding:5px 8px" onclick="openStoryModal('${esc(s.id)}')">✏️ Edit</button>
           <button class="btn red light" style="font-size:11px;padding:5px 8px" onclick="deleteStory('${esc(s.id)}')">🗑️ Delete</button>
@@ -2582,16 +3075,41 @@ function cmsHTML() {
     `;
   }).join('');
 
+  const bulletins = content.bulletins || [];
+  const bulletinRows = bulletins.map(b => `
+    <div class="cms-card" style="border-left:4px solid var(--gold)">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+          <span class="cms-badge-cat" style="background:#fef3c7;color:#92400e">${esc(b.category || 'Executive Statement')}</span>
+          ${b.pinned ? '<span class="cms-badge-hero" style="background:#fef3c7;color:#b45309">📌 PINNED</span>' : ''}
+          <small class="muted">📅 ${esc(b.date)} · ✍️ ${esc(b.author || 'Daystar Executive')}</small>
+        </div>
+        <strong style="display:block;font-size:13px;color:var(--navy);margin-bottom:3px">${esc(b.title)}</strong>
+        <p style="margin:0;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.summary)}</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn light" style="font-size:11px;padding:5px 8px" onclick="openCmsBulletinModal('${esc(b.id)}')">✏️ Edit</button>
+        <button class="btn red light" style="font-size:11px;padding:5px 8px" onclick="deleteCmsBulletin('${esc(b.id)}')">🗑️ Delete</button>
+      </div>
+    </div>
+  `).join('');
+
   const mc = content.matchCenter;
   const lr = content.latestResult;
 
   const standingsRows = content.standings.map((st, i) => `
     <tr>
       <td><input type="number" class="st-pos" value="${st.pos}" style="width:40px;padding:3px;text-align:center"></td>
-      <td><input type="text" class="st-name" value="${esc(st.name)}" style="width:100%;padding:3px"></td>
-      <td><input type="number" class="st-played" value="${st.played}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="text" class="st-name" value="${esc(st.name)}" style="width:100%;min-width:140px;padding:3px"></td>
+      <td><input type="number" class="st-played" value="${st.played ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="number" class="st-won" value="${st.won ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="number" class="st-drawn" value="${st.drawn ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="number" class="st-lost" value="${st.lost ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="number" class="st-gf" value="${st.gf ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
+      <td><input type="number" class="st-ga" value="${st.ga ?? 0}" style="width:45px;padding:3px;text-align:center"></td>
       <td><input type="text" class="st-gd" value="${esc(st.gd)}" style="width:50px;padding:3px;text-align:center"></td>
-      <td><input type="number" class="st-pts" value="${st.pts}" style="width:45px;padding:3px;text-align:center;font-weight:bold"></td>
+      <td><input type="number" class="st-pts" value="${st.pts ?? 0}" style="width:45px;padding:3px;text-align:center;font-weight:bold"></td>
+      <td><input type="text" class="st-form" value="${esc(Array.isArray(st.form) ? st.form.join(',').toUpperCase() : 'W,W,D,W,W')}" placeholder="W,W,D,L,W" style="width:85px;padding:3px;text-align:center;text-transform:uppercase"></td>
       <td style="text-align:center"><input type="checkbox" class="st-highlight" ${st.isHighlight ? 'checked' : ''}></td>
       <td style="text-align:center"><button type="button" class="btn light" style="padding:2px 6px;font-size:10px" onclick="this.closest('tr').remove()">✕</button></td>
     </tr>
@@ -2629,6 +3147,42 @@ function cmsHTML() {
     treasurerEmail: 'support@daystarunitedfc.org',
     banks: [],
     mobileMoney: []
+  };
+
+  const sc = content.socialChannels || {
+    facebook: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://www.facebook.com/share/g/1DiT8HZDSH/'
+    },
+    whatsappGroup: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2'
+    },
+    whatsappChannel: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V'
+    },
+    youtube: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      url: 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX'
+    },
+    twitter: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarFC_Arua',
+      url: 'https://twitter.com/DaystarFC_Arua'
+    },
+    instagram: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://instagram.com/DaystarUnitedFC'
+    },
+    tiktok: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: 'https://tiktok.com/@DaystarUnitedFC'
+    },
+    whatsappPhone: '+256772123456',
+    inquiryMessage: 'Hello Daystar United FC Oluko Secretariat, I would like to make an inquiry.'
   };
 
   const momoRows = (da.mobileMoney || []).map((m, idx) => `
@@ -2718,6 +3272,8 @@ function cmsHTML() {
     <!-- CMS Tab Navigation -->
     <div class="cms-nav-tabs">
       <button type="button" class="cms-tab-btn ${activeCmsTab==='stories'?'active':''}" data-cmstab="stories">📰 Club Stories & Articles (${content.stories.length})</button>
+      <button type="button" class="cms-tab-btn ${activeCmsTab==='bulletins'?'active':''}" data-cmstab="bulletins">📣 Front-End Bulletins (${(content.bulletins || []).length})</button>
+      <button type="button" class="cms-tab-btn ${activeCmsTab==='social'?'active':''}" data-cmstab="social">🌐 Social Media Channels & Links</button>
       <button type="button" class="cms-tab-btn ${activeCmsTab==='match'?'active':''}" data-cmstab="match">⚽ Match Center, Fixtures & Results</button>
       <button type="button" class="cms-tab-btn ${activeCmsTab==='standings'?'active':''}" data-cmstab="standings">🏆 League Standings</button>
       <button type="button" class="cms-tab-btn ${activeCmsTab==='squad'?'active':''}" data-cmstab="squad">👥 Squad Spotlight</button>
@@ -2739,6 +3295,244 @@ function cmsHTML() {
           ${storyRows}
         </div>
       </div>
+    </div>
+
+    <!-- TAB 1B: Front-End Bulletins & Executive Notices -->
+    <div id="cmsTabBulletins" style="${activeCmsTab==='bulletins'?'':'display:none'}">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>📣 Front-End Bulletins & Executive Notices</h3>
+            <div class="panel-sub">Notices and announcements displayed directly on the front-end homepage for supporters, fans, and community members.</div>
+          </div>
+          <button class="btn red" type="button" onclick="openCmsBulletinModal()">+ Post New Bulletin</button>
+        </div>
+        <div style="margin-top:14px">
+          ${bulletinRows.length ? bulletinRows : '<p class="muted" style="text-align:center;padding:20px">No bulletins published yet. Click + Post New Bulletin above.</p>'}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 1C: Social Media Channels & Links Management -->
+    <div id="cmsTabSocial" style="${activeCmsTab==='social'?'':'display:none'}">
+      <form id="socialChannelsForm">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>🌐 Official Club Social Media Channels & Direct Links</h3>
+              <div class="panel-sub">Directly manage and customize the exact links for DAYSTAR UNITED FC OLUKO across Facebook, WhatsApp Group, WhatsApp Channel, YouTube, X, Instagram, and TikTok. Changes instantly propagate across the public website and social sharing dispatchers.</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn light" id="btnResetSocialDefaults" title="Restore verified club links">↺ Reset to Official Handles</button>
+              <button type="submit" class="btn red">💾 Save & Publish Social Links</button>
+            </div>
+          </div>
+
+          <div class="notice" style="margin:16px 0;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a">
+            <b>⚡ Direct Account Integration:</b> All links entered here are live across the entire public platform: the header and footer links on all pages, the homepage Social Media Hub, and the 1-click social media syndication modal. Supporters clicking any channel will be directed straight to your official pages.
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+
+            <!-- 1. WhatsApp Broadcast Channel -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:20px">📢</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">WhatsApp Official Channel</b>
+                      <span style="display:block;font-size:10px;color:#16a34a;font-weight:700">1-WAY BROADCAST · VERIFIED</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#dcfce7;color:#15803d;font-size:10px">Active</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Channel Display Name *</label>
+                  <input type="text" id="socWaChannelName" value="${esc(sc.whatsappChannel?.name || 'DAYSTAR UNITED FC OLUKO')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Direct WhatsApp Channel Link (URL) *</label>
+                  <input type="url" id="socWaChannelUrl" value="${esc(sc.whatsappChannel?.url || 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V')}" required placeholder="https://whatsapp.com/channel/...">
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Official verified broadcasts</small>
+                <a href="${esc(sc.whatsappChannel?.url || 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V')}" target="_blank" rel="noopener" class="btn light small" id="testWaChannelLink" style="font-size:11px;padding:3px 10px">Test Link ↗</a>
+              </div>
+            </div>
+
+            <!-- 2. WhatsApp Fans Group -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:20px">👥</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">WhatsApp Fans Group</b>
+                      <span style="display:block;font-size:10px;color:#0284c7;font-weight:700">INTERACTIVE SUPPORTERS CHAT</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px">Community</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Group Display Name *</label>
+                  <input type="text" id="socWaGroupName" value="${esc(sc.whatsappGroup?.name || 'DAYSTAR UNITED FC OLUKO')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Direct WhatsApp Group Invite Link *</label>
+                  <input type="url" id="socWaGroupUrl" value="${esc(sc.whatsappGroup?.url || 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2')}" required placeholder="https://chat.whatsapp.com/...">
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Fan banter & travel coordination</small>
+                <a href="${esc(sc.whatsappGroup?.url || 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2')}" target="_blank" rel="noopener" class="btn light small" id="testWaGroupLink" style="font-size:11px;padding:3px 10px">Test Link ↗</a>
+              </div>
+            </div>
+
+            <!-- 3. Facebook Community Group & Page -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:20px;color:#1877f2;font-weight:900">f</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">Facebook Community & Page</b>
+                      <span style="display:block;font-size:10px;color:#1877f2;font-weight:700">GROUP & OFFICIAL PAGE</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#eff6ff;color:#1d4ed8;font-size:10px">Verified</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Page / Group Name *</label>
+                  <input type="text" id="socFbName" value="${esc(sc.facebook?.name || 'DAYSTAR UNITED FC OLUKO')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Direct Facebook Group / Page URL *</label>
+                  <input type="url" id="socFbUrl" value="${esc(sc.facebook?.url || 'https://www.facebook.com/share/g/1DiT8HZDSH/')}" required placeholder="https://www.facebook.com/...">
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Photos, statements & community</small>
+                <a href="${esc(sc.facebook?.url || 'https://www.facebook.com/share/g/1DiT8HZDSH/')}" target="_blank" rel="noopener" class="btn light small" id="testFbLink" style="font-size:11px;padding:3px 10px">Test Link ↗</a>
+              </div>
+            </div>
+
+            <!-- 4. YouTube Official Channel (Daystar TV) -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:20px;color:#ff0000">▶</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">YouTube Channel (Daystar TV)</b>
+                      <span style="display:block;font-size:10px;color:#b91c1c;font-weight:700">VIDEO & HIGHLIGHTS</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#fef2f2;color:#b91c1c;font-size:10px">Broadcast</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Channel Name *</label>
+                  <input type="text" id="socYtName" value="${esc(sc.youtube?.name || 'DAYSTAR UNITED FC OLUKO')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Direct YouTube Channel URL *</label>
+                  <input type="url" id="socYtUrl" value="${esc(sc.youtube?.url || 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX')}" required placeholder="https://www.youtube.com/@...">
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Match highlights & coach briefings</small>
+                <a href="${esc(sc.youtube?.url || 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX')}" target="_blank" rel="noopener" class="btn light small" id="testYtLink" style="font-size:11px;padding:3px 10px">Test Link ↗</a>
+              </div>
+            </div>
+
+            <!-- 5. X / Twitter -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:18px;font-weight:900">𝕏</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">X / Twitter Account</b>
+                      <span style="display:block;font-size:10px;color:var(--muted);font-weight:700">LIVE MATCH UPDATES</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#f1f5f9;color:#334155;font-size:10px">Official</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Handle *</label>
+                  <input type="text" id="socTwHandle" value="${esc(sc.twitter?.handle || '@DaystarFC_Arua')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Direct Profile Link *</label>
+                  <input type="url" id="socTwUrl" value="${esc(sc.twitter?.url || 'https://twitter.com/DaystarFC_Arua')}" required>
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Score alerts & kickoff notices</small>
+                <a href="${esc(sc.twitter?.url || 'https://twitter.com/DaystarFC_Arua')}" target="_blank" rel="noopener" class="btn light small" id="testTwLink" style="font-size:11px;padding:3px 10px">Test Link ↗</a>
+              </div>
+            </div>
+
+            <!-- 6. Instagram & TikTok -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:20px">📸</span>
+                    <div>
+                      <b style="font-size:13px;color:var(--navy)">Instagram & TikTok Reels</b>
+                      <span style="display:block;font-size:10px;color:#c026d3;font-weight:700">VISUAL REELS & DRILLS</span>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:#fae8ff;color:#86198f;font-size:10px">Media</span>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">Instagram Profile URL *</label>
+                  <input type="url" id="socIgUrl" value="${esc(sc.instagram?.url || 'https://instagram.com/DaystarUnitedFC')}" required>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label style="font-size:11px">TikTok Profile URL *</label>
+                  <input type="url" id="socTtUrl" value="${esc(sc.tiktok?.url || 'https://tiktok.com/@DaystarUnitedFC')}" required>
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #f1f5f9">
+                <small class="muted" style="font-size:10px">Behind-the-scenes & academy reels</small>
+                <a href="${esc(sc.instagram?.url || 'https://instagram.com/DaystarUnitedFC')}" target="_blank" rel="noopener" class="btn light small" id="testIgLink" style="font-size:11px;padding:3px 10px">Test IG ↗</a>
+              </div>
+            </div>
+
+            <!-- 7. Official Secretariat Direct WhatsApp Hotline -->
+            <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);grid-column:1/-1">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="font-size:20px;color:#16a34a">📞</span>
+                  <div>
+                    <b style="font-size:13px;color:var(--navy)">Official Secretariat WhatsApp Inquiry Line</b>
+                    <span style="display:block;font-size:10px;color:var(--muted);font-weight:700">DIRECT FAN INQUIRIES & ACADEMY QUESTIONS</span>
+                  </div>
+                </div>
+              </div>
+              <div class="form-grid" style="grid-template-columns:1fr 2fr;gap:12px">
+                <div class="field">
+                  <label style="font-size:11px">WhatsApp Phone Number with Country Code *</label>
+                  <input type="text" id="socWaPhone" value="${esc(sc.whatsappPhone || '+256772123456')}" required placeholder="+256772123456">
+                </div>
+                <div class="field">
+                  <label style="font-size:11px">Pre-filled Chat Message (Prompt for Inquiring Supporter)</label>
+                  <input type="text" id="socWaMsg" value="${esc(sc.inquiryMessage || 'Hello Daystar United FC Oluko Secretariat, I would like to make an inquiry.')}" placeholder="e.g. Hello Daystar United FC...">
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div style="margin-top:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:16px;border-top:1px solid var(--line)">
+            <span class="muted" style="font-size:11px">🛡️ All social media channels updated here are immediately reflected across the website and broadcast dispatchers.</span>
+            <button type="submit" class="btn red" style="padding:10px 24px;font-size:13px;font-weight:800">💾 Save & Publish Social Media Links across Public Website</button>
+          </div>
+        </div>
+      </form>
     </div>
 
     <!-- TAB 2: Match Center, Fixtures & Results -->
@@ -2919,7 +3713,8 @@ function cmsHTML() {
             <h3>🏆 Public League Table / Standings</h3>
             <div class="panel-sub">Directly edit the league standings table shown to fans on the public website.</div>
           </div>
-          <div style="display:flex;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn light" id="btnAutoCalcStandings" title="Recalculate P, GD, and Pts from W/D/L/GF/GA">🧮 Auto-Calc P/GD/Pts</button>
             <button type="button" class="btn light" id="btnAddStandingRow">+ Add Team Row</button>
             <button type="button" class="btn red" id="btnSaveStandings">Save League Table</button>
           </div>
@@ -2930,10 +3725,16 @@ function cmsHTML() {
               <tr>
                 <th style="width:50px">Pos</th>
                 <th>Club Name</th>
-                <th style="width:60px">Played</th>
-                <th style="width:65px">GD</th>
+                <th style="width:55px">P</th>
+                <th style="width:55px">W</th>
+                <th style="width:55px">D</th>
+                <th style="width:55px">L</th>
+                <th style="width:55px">GF</th>
+                <th style="width:55px">GA</th>
+                <th style="width:60px">GD</th>
                 <th style="width:60px">Pts</th>
-                <th style="width:80px;text-align:center">Highlight</th>
+                <th style="width:90px">Form</th>
+                <th style="width:70px;text-align:center">Highlight</th>
                 <th style="width:50px;text-align:center">Action</th>
               </tr>
             </thead>
@@ -3132,6 +3933,25 @@ function wireCmsPage() {
   }
 
   // Standings table actions
+  const btnAutoCalc = document.getElementById('btnAutoCalcStandings');
+  if (btnAutoCalc) {
+    btnAutoCalc.onclick = () => {
+      const rows = Array.from(document.querySelectorAll('#cmsStandingsTable tbody tr'));
+      rows.forEach(r => {
+        const w = Number(r.querySelector('.st-won')?.value) || 0;
+        const d = Number(r.querySelector('.st-drawn')?.value) || 0;
+        const l = Number(r.querySelector('.st-lost')?.value) || 0;
+        const gf = Number(r.querySelector('.st-gf')?.value) || 0;
+        const ga = Number(r.querySelector('.st-ga')?.value) || 0;
+        const gdNum = gf - ga;
+        if (r.querySelector('.st-played')) r.querySelector('.st-played').value = w + d + l;
+        if (r.querySelector('.st-gd')) r.querySelector('.st-gd').value = gdNum > 0 ? `+${gdNum}` : String(gdNum);
+        if (r.querySelector('.st-pts')) r.querySelector('.st-pts').value = w * 3 + d;
+      });
+      toast('Recalculated P, GD, and Pts from W/D/L/GF/GA! Click Save League Table to publish.', 'info');
+    };
+  }
+
   const btnAddRow = document.getElementById('btnAddStandingRow');
   if (btnAddRow) {
     btnAddRow.onclick = () => {
@@ -3141,10 +3961,16 @@ function wireCmsPage() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><input type="number" class="st-pos" value="${nextPos}" style="width:40px;padding:3px;text-align:center"></td>
-          <td><input type="text" class="st-name" value="New Club FC" style="width:100%;padding:3px"></td>
-          <td><input type="number" class="st-played" value="14" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="text" class="st-name" value="New Club FC" style="width:100%;min-width:140px;padding:3px"></td>
+          <td><input type="number" class="st-played" value="0" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="number" class="st-won" value="0" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="number" class="st-drawn" value="0" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="number" class="st-lost" value="0" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="number" class="st-gf" value="0" style="width:45px;padding:3px;text-align:center"></td>
+          <td><input type="number" class="st-ga" value="0" style="width:45px;padding:3px;text-align:center"></td>
           <td><input type="text" class="st-gd" value="+0" style="width:50px;padding:3px;text-align:center"></td>
-          <td><input type="number" class="st-pts" value="15" style="width:45px;padding:3px;text-align:center;font-weight:bold"></td>
+          <td><input type="number" class="st-pts" value="0" style="width:45px;padding:3px;text-align:center;font-weight:bold"></td>
+          <td><input type="text" class="st-form" value="W,D,W" style="width:85px;padding:3px;text-align:center;text-transform:uppercase"></td>
           <td style="text-align:center"><input type="checkbox" class="st-highlight"></td>
           <td style="text-align:center"><button type="button" class="btn light" style="padding:2px 6px;font-size:10px" onclick="this.closest('tr').remove()">✕</button></td>
         `;
@@ -3266,6 +4092,39 @@ function wireCmsPage() {
     };
   }
 
+  // Social Channels Form & Reset Handler
+  const scForm = document.getElementById('socialChannelsForm');
+  if (scForm) {
+    scForm.onsubmit = (e) => {
+      e.preventDefault();
+      saveSocialChannelsForm();
+    };
+  }
+
+  const btnReset = document.getElementById('btnResetSocialDefaults');
+  if (btnReset) {
+    btnReset.onclick = () => {
+      if (confirm('Reset social links to official DAYSTAR UNITED FC OLUKO verified handles?')) {
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        setVal('socWaChannelName', 'DAYSTAR UNITED FC OLUKO');
+        setVal('socWaChannelUrl', 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V');
+        setVal('socWaGroupName', 'DAYSTAR UNITED FC OLUKO');
+        setVal('socWaGroupUrl', 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2');
+        setVal('socFbName', 'DAYSTAR UNITED FC OLUKO');
+        setVal('socFbUrl', 'https://www.facebook.com/share/g/1DiT8HZDSH/');
+        setVal('socYtName', 'DAYSTAR UNITED FC OLUKO');
+        setVal('socYtUrl', 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX');
+        setVal('socTwHandle', '@DaystarFC_Arua');
+        setVal('socTwUrl', 'https://twitter.com/DaystarFC_Arua');
+        setVal('socIgUrl', 'https://instagram.com/DaystarUnitedFC');
+        setVal('socTtUrl', 'https://tiktok.com/@DaystarUnitedFC');
+        setVal('socWaPhone', '+256772123456');
+        setVal('socWaMsg', 'Hello Daystar United FC Oluko Secretariat, I would like to make an inquiry.');
+        toast('Loaded official DAYSTAR UNITED FC OLUKO handles into form. Click Save to publish.', 'info');
+      }
+    };
+  }
+
   // Delegation form
   const delForm = document.getElementById('cmsDelegationForm');
   if (delForm) {
@@ -3384,7 +4243,7 @@ function openStoryModal(storyId = null) {
 
   if (imgUrlInput && imgPreview) {
     imgUrlInput.oninput = () => {
-      imgPreview.src = imgUrlInput.value || 'https://via.placeholder.com/600x300/071d3b/ffffff?text=Daystar+FC';
+      imgPreview.src = safeUrl(imgUrlInput.value, 'assets/daystar-crest.svg');
     };
   }
 
@@ -3431,6 +4290,7 @@ function openStoryModal(storyId = null) {
         contentData.stories.forEach(s => s.isHero = false);
       }
 
+      let newStory = null;
       if (isEdit) {
         const targetStory = contentData.stories.find(s => s.id === storyId);
         if (targetStory) {
@@ -3441,14 +4301,14 @@ function openStoryModal(storyId = null) {
           targetStory.location = location;
           targetStory.date = date;
           targetStory.isHero = isHero;
-          targetStory.image = image;
+          targetStory.image = safeUrl(image, 'assets/daystar-crest.svg');
           targetStory.excerpt = excerpt;
           targetStory.paragraphs = paragraphs;
         }
         logActivity('update', `Updated public story: "${title}"`);
         toast('Story updated successfully on the public website!', 'success');
       } else {
-        const newStory = {
+        newStory = {
           id: 'story_' + Date.now(),
           title,
           category,
@@ -3457,7 +4317,7 @@ function openStoryModal(storyId = null) {
           location,
           date,
           isHero,
-          image,
+          image: safeUrl(image, 'assets/daystar-crest.svg'),
           excerpt,
           paragraphs
         };
@@ -3469,7 +4329,277 @@ function openStoryModal(storyId = null) {
       savePublicContent(contentData);
       closeModalFn();
       render();
+      if (!isEdit && newStory) {
+        openSocialBroadcastModal(newStory.id, true);
+      }
     };
+  }
+}
+
+// 1-Click Social Media Syndication / Broadcast Modal
+function openSocialBroadcastModal(storyId, isNew = false) {
+  const content = loadPublicContent();
+  const story = content.stories.find(s => s.id === storyId);
+  if (!story) return;
+
+  const publicUrl = window.location.origin + '/news.html';
+  const whatsappBroadcastText = `🚨 *DAYSTAR UNITED FC OLUKO · CLUB UPDATE* 🚨\n\n📌 *${story.title}*\n\n${story.excerpt}\n\n📍 *Alua Primary School Playground, Oluko, Ayivu East*\n🔗 *Read full update on our official website:*\n${publicUrl}\n\n#DaystarUnitedFC #NeverGiveUp #Oluko #AruaCity #WestNileLeague`;
+  const whatsappGroupText = `⚽ *DAYSTAR UNITED FC OLUKO COMMUNITY UPDATE*\n\nHey Daystar fans! Check out the latest club update from Alua Playground:\n👉 *${story.title}*\n\n${story.excerpt}\n\n💬 Drop your comments & read the full story on our website:\n${publicUrl}`;
+  const tweetText = `${story.title} - Daystar United FC (Oluko, Arua City) #DaystarUnitedFC #Oluko #WestNileLeague`;
+  const fbShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicUrl)}`;
+  const waChannelUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappBroadcastText)}`;
+  const waGroupUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappGroupText)}`;
+  const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(publicUrl)}`;
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="socialBroadcastBackdrop">
+      <section class="modal" style="max-width:680px">
+        <div class="modal-head" style="background:linear-gradient(135deg,#071d3b,#0a2a54);color:#fff;padding:16px 20px;border-radius:12px 12px 0 0">
+          <div>
+            <span style="background:var(--gold);color:var(--navy);font-size:10px;font-weight:800;padding:2px 8px;border-radius:4px;display:inline-block;margin-bottom:4px">
+              ${isNew ? '🚀 ARTICLE PUBLISHED LIVE!' : '📢 SOCIAL MEDIA SYNDICATION DESK'}
+            </span>
+            <h3 style="margin:0;font-size:18px;color:#fff">Broadcast to Club Social Media Channels</h3>
+            <small style="color:#cbd5e1;font-size:11px">Auto-formatted for DAYSTAR UNITED FC OLUKO channels</small>
+          </div>
+          <button class="btn light" type="button" id="closeBroadcastModal" style="background:rgba(255,255,255,0.2);color:#fff;border:0">✕ Close</button>
+        </div>
+
+        <div style="padding:20px">
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:16px;display:flex;gap:12px;align-items:center">
+            <img src="${esc(safeUrl(story.image))}" style="width:70px;height:70px;border-radius:6px;object-fit:cover" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+            <div style="flex:1;min-width:0">
+              <span class="category-badge match" style="font-size:10px">${esc(story.category)}</span>
+              <strong style="display:block;font-size:13px;color:var(--navy);margin:3px 0">${esc(story.title)}</strong>
+              <small style="color:var(--muted);font-size:11px">Published on live website: <b>${esc(story.date)}</b></small>
+            </div>
+          </div>
+
+          <h4 style="font-size:13px;font-weight:800;color:var(--navy);margin:0 0 10px">1-Click Instant Social Broadcast Buttons:</h4>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+            <!-- WhatsApp Channel -->
+            <a href="${waChannelUrl}" target="_blank" rel="noopener" class="btn" style="background:#25d366;color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;text-decoration:none;font-weight:800;border-radius:8px">
+              <span style="font-size:16px">📢</span>
+              <span>Broadcast to WhatsApp Channel</span>
+            </a>
+
+            <!-- WhatsApp Group -->
+            <a href="${waGroupUrl}" target="_blank" rel="noopener" class="btn" style="background:#128c7e;color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;text-decoration:none;font-weight:800;border-radius:8px">
+              <span style="font-size:16px">👥</span>
+              <span>Post to WhatsApp Fans Group</span>
+            </a>
+
+            <!-- Facebook Group & Page -->
+            <a href="${fbShareUrl}" target="_blank" rel="noopener" class="btn" style="background:#1877f2;color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;text-decoration:none;font-weight:800;border-radius:8px">
+              <span style="font-size:16px">f</span>
+              <span>Post to Facebook (DAYSTAR UNITED)</span>
+            </a>
+
+            <!-- Twitter / X -->
+            <a href="${twitterUrl}" target="_blank" rel="noopener" class="btn" style="background:#0f1419;color:#fff;border:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;text-decoration:none;font-weight:800;border-radius:8px">
+              <span style="font-size:16px">𝕏</span>
+              <span>Post to X / Twitter</span>
+            </a>
+          </div>
+
+          <!-- Official Club Social Destinations -->
+          <div style="margin-bottom:14px;padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <span style="font-size:11px;color:var(--navy);font-weight:700">Official Club Channels (Direct Destination):</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a href="${content.socialChannels?.whatsappChannel?.url || 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V'}" target="_blank" rel="noopener" class="btn light small" style="font-size:10px;padding:3px 8px">📢 WA Channel ↗</a>
+              <a href="${content.socialChannels?.whatsappGroup?.url || 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2'}" target="_blank" rel="noopener" class="btn light small" style="font-size:10px;padding:3px 8px">👥 WA Group ↗</a>
+              <a href="${content.socialChannels?.facebook?.url || 'https://www.facebook.com/share/g/1DiT8HZDSH/'}" target="_blank" rel="noopener" class="btn light small" style="font-size:10px;padding:3px 8px">f Facebook ↗</a>
+              <a href="${content.socialChannels?.youtube?.url || 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX'}" target="_blank" rel="noopener" class="btn light small" style="font-size:10px;padding:3px 8px">▶ YouTube ↗</a>
+            </div>
+          </div>
+
+          <!-- Pre-formatted text box with 1-click copy -->
+          <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:11px;font-weight:700;color:var(--navy)">📋 Pre-Formatted Broadcast Message (Ready to Copy/Paste)</span>
+              <button type="button" class="btn light small" id="copyBroadcastBtn" style="font-size:11px;padding:3px 10px">📋 Copy Message</button>
+            </div>
+            <textarea id="broadcastTextArea" readonly rows="5" style="width:100%;font-size:12px;font-family:monospace;background:#f8fafc;padding:8px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.5">${whatsappBroadcastText}</textarea>
+          </div>
+
+          <div style="text-align:right">
+            <button type="button" class="btn light" id="doneBroadcastBtn" style="padding:8px 20px">✓ Done</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+
+  document.getElementById('closeBroadcastModal').onclick = () => modal.innerHTML = '';
+  document.getElementById('doneBroadcastBtn').onclick = () => modal.innerHTML = '';
+  document.getElementById('copyBroadcastBtn').onclick = () => {
+    const area = document.getElementById('broadcastTextArea');
+    area.select();
+    navigator.clipboard.writeText(area.value);
+    document.getElementById('copyBroadcastBtn').textContent = '✓ Copied!';
+    setTimeout(() => {
+      document.getElementById('copyBroadcastBtn').textContent = '📋 Copy Message';
+    }, 2000);
+  };
+}
+
+// Open CMS Bulletin Modal (Super Admin in Portal)
+function openCmsBulletinModal(bulletinId = null) {
+  const content = loadPublicContent();
+  if (!content.bulletins) content.bulletins = [];
+  const bulletin = bulletinId ? content.bulletins.find(b => b.id === bulletinId) : null;
+  const isEdit = !!bulletin;
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="bulletinCmsBackdrop">
+      <section class="modal" style="max-width:640px">
+        <div class="modal-head">
+          <h3>${isEdit ? '✏️ Edit Front-End Notice' : '📣 Publish New Front-End Notice'}</h3>
+          <button class="btn light" type="button" id="closeBulletinModal">✕ Close</button>
+        </div>
+        <form id="cmsBulletinForm">
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
+            <div class="field full">
+              <label>Notice Headline / Title *</label>
+              <input type="text" id="cmsBTitle" value="${esc(bulletin?.title || '')}" required placeholder="e.g. 2026/2027 Season Supporters Membership Drive">
+            </div>
+
+            <div class="field">
+              <label>Notice Category *</label>
+              <select id="cmsBCategory">
+                <option value="Executive Statement" ${bulletin?.category==='Executive Statement'?'selected':''}>Executive Statement</option>
+                <option value="Matchday Advisory" ${bulletin?.category==='Matchday Advisory'?'selected':''}>Matchday Advisory</option>
+                <option value="Youth Academy Desk" ${bulletin?.category==='Youth Academy Desk'?'selected':''}>Youth Academy Desk</option>
+                <option value="Community Notice" ${bulletin?.category==='Community Notice'?'selected':''}>Community Notice</option>
+                <option value="Transfer & Squad" ${bulletin?.category==='Transfer & Squad'?'selected':''}>Transfer & Squad</option>
+                <option value="Club Secretariat" ${bulletin?.category==='Club Secretariat'?'selected':''}>Club Secretariat</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Author / Department *</label>
+              <input type="text" id="cmsBAuthor" value="${esc(bulletin?.author || 'Executive Secretariat')}" required>
+            </div>
+
+            <div class="field">
+              <label>Date Label *</label>
+              <input type="text" id="cmsBDate" value="${esc(bulletin?.date || 'November 2026')}" required>
+            </div>
+
+            <div class="field">
+              <label>Action Button Label</label>
+              <input type="text" id="cmsBActionText" value="${esc(bulletin?.actionText || 'Read Full Notice →')}" placeholder="e.g. Join Fans Club →">
+            </div>
+
+            <div class="field full">
+              <label>Action Button Destination</label>
+              <select id="cmsBActionType">
+                <option value="modal" ${bulletin?.actionType==='modal'?'selected':''}>Open Notice Details Modal</option>
+                <option value="supporterModal" ${bulletin?.actionType==='supporterModal'?'selected':''}>Open Supporters Club Registration Modal</option>
+                <option value="contactModal" ${bulletin?.actionType==='contactModal'?'selected':''}>Open Match Venue & Contact Modal</option>
+                <option value="academyLink" ${bulletin?.actionType==='academyLink'?'selected':''}>Navigate to Youth Academy Trials Page</option>
+              </select>
+            </div>
+
+            <div class="field full">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:700;color:var(--navy);cursor:pointer">
+                <input type="checkbox" id="cmsBPinned" ${bulletin?.pinned?'checked':''}>
+                <span>📌 Pin this notice to the front as Featured Announcement</span>
+              </label>
+            </div>
+
+            <div class="field full">
+              <label>Notice Body / Summary *</label>
+              <textarea id="cmsBSummary" rows="5" required placeholder="Type the full announcement content here...">${esc(bulletin?.summary || '')}</textarea>
+            </div>
+          </div>
+
+          <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" class="btn light" id="cancelBulletinModal">Cancel</button>
+            <button type="submit" class="btn red">${isEdit ? 'Save Changes' : 'Publish Notice to Front-End'}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  `;
+
+  document.getElementById('closeBulletinModal').onclick = () => modal.innerHTML = '';
+  document.getElementById('cancelBulletinModal').onclick = () => modal.innerHTML = '';
+
+  document.getElementById('cmsBulletinForm').onsubmit = (e) => {
+    e.preventDefault();
+    const title = document.getElementById('cmsBTitle').value.trim();
+    const category = document.getElementById('cmsBCategory').value;
+    const author = document.getElementById('cmsBAuthor').value.trim();
+    const date = document.getElementById('cmsBDate').value.trim();
+    const actionText = document.getElementById('cmsBActionText').value.trim();
+    const actionType = document.getElementById('cmsBActionType').value;
+    const pinned = document.getElementById('cmsBPinned').checked;
+    const summary = document.getElementById('cmsBSummary').value.trim();
+
+    let badgeClass = 'club';
+    if (category.includes('Match')) badgeClass = 'match';
+    else if (category.includes('Academy')) badgeClass = 'community';
+    else if (category.includes('Transfer')) badgeClass = 'squad';
+
+    const cData = loadPublicContent();
+    if (!cData.bulletins) cData.bulletins = [];
+
+    if (isEdit) {
+      const target = cData.bulletins.find(b => b.id === bulletinId);
+      if (target) {
+        target.title = title;
+        target.category = category;
+        target.badgeClass = badgeClass;
+        target.author = author;
+        target.date = date;
+        target.actionText = actionText;
+        target.actionType = actionType;
+        target.pinned = pinned;
+        target.summary = summary;
+      }
+      logActivity('update', `Updated front-end bulletin: "${title}"`);
+      toast('Bulletin updated successfully on the front-end!', 'success');
+    } else {
+      const newB = {
+        id: 'bulletin_' + Date.now(),
+        title,
+        category,
+        badgeClass,
+        author,
+        date,
+        actionText,
+        actionType,
+        pinned,
+        summary
+      };
+      if (pinned) cData.bulletins.unshift(newB);
+      else cData.bulletins.push(newB);
+      logActivity('create', `Published new front-end bulletin: "${title}"`);
+      toast('New bulletin published to front-end website!', 'success');
+    }
+
+    savePublicContent(cData);
+    modal.innerHTML = '';
+    render();
+  };
+}
+
+function deleteCmsBulletin(bulletinId) {
+  const content = loadPublicContent();
+  if (!content.bulletins) return;
+  const target = content.bulletins.find(b => b.id === bulletinId);
+  if (!target) return;
+
+  if (confirm(`Remove the notice "${target.title}" from the live front-end?`)) {
+    content.bulletins = content.bulletins.filter(b => b.id !== bulletinId);
+    savePublicContent(content);
+    logActivity('delete', `Deleted front-end bulletin: "${target.title}"`);
+    toast('Bulletin removed from live website.', 'success');
+    render();
   }
 }
 
@@ -3515,7 +4645,7 @@ function saveMatchCenterForm() {
     badge: badgeEl ? badgeEl.value.trim() : 'MATCHDAY 15',
     competition: document.getElementById('mcComp').value.trim(),
     homeTeam: document.getElementById('mcHome').value.trim(),
-    homeCrest: 'assets/daystar-logo.jpg',
+    homeCrest: 'assets/daystar-logo.png',
     awayTeam: document.getElementById('mcAway').value.trim(),
     awayAbbr: document.getElementById('mcAwayAbbr').value.trim().toUpperCase(),
     venue: document.getElementById('mcVenue').value.trim(),
@@ -3724,35 +4854,7 @@ function openResultModal(resultId = null) {
 
 // 3. Mark Fixture as Played / Enter Score
 function markFixtureAsPlayed(fixtureId) {
-  const content = loadPublicContent();
-  const f = (content.fixtures || []).find(x => x.id === fixtureId);
-  if (!f) return;
-
-  const score = prompt(`Enter final score for ${f.homeTeam} vs ${f.awayTeam} (e.g. 2 - 1):`, "2 - 1");
-  if (!score) return;
-
-  const scorers = prompt(`Enter goalscorers for ${f.homeTeam} vs ${f.awayTeam}:`, "D. Aliga 54'");
-
-  f.status = 'Played';
-  f.score = score.trim();
-  f.scorers = scorers ? scorers.trim() : '';
-
-  // Also update latestResult if Daystar United
-  if (f.homeTeam.includes('Daystar') || f.awayTeam.includes('Daystar')) {
-    const scoreParts = f.score.split('-').map(s => s.trim());
-    content.latestResult = {
-      homeTeam: f.homeTeam,
-      homeScore: scoreParts[0] || '0',
-      awayTeam: f.awayTeam,
-      awayScore: scoreParts[1] || '0',
-      scorers: f.scorers
-    };
-  }
-
-  savePublicContent(content);
-  logActivity('update', `Recorded final match result: ${f.homeTeam} ${f.score} ${f.awayTeam}`);
-  toast(`Match completed! Final score ${f.score} saved to public site.`, 'success');
-  render();
+  openResultModal(fixtureId);
 }
 
 // 4. Delete Fixture / Result
@@ -3799,14 +4901,26 @@ function saveStandingsForm() {
   if (!tbody) return;
 
   const rows = Array.from(tbody.querySelectorAll('tr'));
-  const standings = rows.map(r => ({
-    pos: Number(r.querySelector('.st-pos').value) || 1,
-    name: r.querySelector('.st-name').value.trim(),
-    played: Number(r.querySelector('.st-played').value) || 0,
-    gd: r.querySelector('.st-gd').value.trim(),
-    pts: Number(r.querySelector('.st-pts').value) || 0,
-    isHighlight: r.querySelector('.st-highlight').checked
-  }));
+  const standings = rows.map(r => {
+    const formRaw = (r.querySelector('.st-form')?.value || 'W,W,D,W,W')
+      .split(',')
+      .map(s => s.trim().toLowerCase())
+      .filter(ch => ['w', 'd', 'l'].includes(ch));
+    return {
+      pos: Number(r.querySelector('.st-pos')?.value) || 1,
+      name: r.querySelector('.st-name')?.value.trim() || '',
+      played: Number(r.querySelector('.st-played')?.value) || 0,
+      won: Number(r.querySelector('.st-won')?.value) || 0,
+      drawn: Number(r.querySelector('.st-drawn')?.value) || 0,
+      lost: Number(r.querySelector('.st-lost')?.value) || 0,
+      gf: Number(r.querySelector('.st-gf')?.value) || 0,
+      ga: Number(r.querySelector('.st-ga')?.value) || 0,
+      gd: r.querySelector('.st-gd')?.value.trim() || '0',
+      pts: Number(r.querySelector('.st-pts')?.value) || 0,
+      form: formRaw.length ? formRaw : ['w', 'w', 'd', 'w', 'w'],
+      isHighlight: !!r.querySelector('.st-highlight')?.checked
+    };
+  }).filter(row => row.name);
 
   const content = loadPublicContent();
   content.standings = standings;
@@ -3914,6 +5028,92 @@ function saveDonationAccountsForm() {
 }
 
 window.saveDonationAccountsForm = saveDonationAccountsForm;
+
+// Save Official Club Social Media Channels Form
+function saveSocialChannelsForm() {
+  const content = loadPublicContent();
+  if (!content.socialChannels) content.socialChannels = {};
+
+  const waChannelUrl = document.getElementById('socWaChannelUrl')?.value.trim() || 'https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V';
+  const waChannelName = document.getElementById('socWaChannelName')?.value.trim() || 'DAYSTAR UNITED FC OLUKO';
+
+  const waGroupUrl = document.getElementById('socWaGroupUrl')?.value.trim() || 'https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2';
+  const waGroupName = document.getElementById('socWaGroupName')?.value.trim() || 'DAYSTAR UNITED FC OLUKO';
+
+  const fbUrl = document.getElementById('socFbUrl')?.value.trim() || 'https://www.facebook.com/share/g/1DiT8HZDSH/';
+  const fbName = document.getElementById('socFbName')?.value.trim() || 'DAYSTAR UNITED FC OLUKO';
+
+  const ytUrl = document.getElementById('socYtUrl')?.value.trim() || 'https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX';
+  const ytName = document.getElementById('socYtName')?.value.trim() || 'DAYSTAR UNITED FC OLUKO';
+
+  const twHandle = document.getElementById('socTwHandle')?.value.trim() || '@DaystarFC_Arua';
+  const twUrl = document.getElementById('socTwUrl')?.value.trim() || 'https://twitter.com/DaystarFC_Arua';
+
+  const igUrl = document.getElementById('socIgUrl')?.value.trim() || 'https://instagram.com/DaystarUnitedFC';
+  const ttUrl = document.getElementById('socTtUrl')?.value.trim() || 'https://tiktok.com/@DaystarUnitedFC';
+
+  const waPhone = document.getElementById('socWaPhone')?.value.trim() || '+256772123456';
+  const waMsg = document.getElementById('socWaMsg')?.value.trim() || 'Hello Daystar United FC Oluko Secretariat, I would like to make an inquiry.';
+
+  content.socialChannels = {
+    facebook: {
+      name: fbName,
+      handle: fbName,
+      url: fbUrl,
+      directGroupUrl: fbUrl,
+      directPageUrl: fbUrl,
+      desc: 'Official Facebook Group and Page for DAYSTAR UNITED FC OLUKO. High-definition match photos from Alua Playground, official announcements, and community discussions.'
+    },
+    whatsappGroup: {
+      name: waGroupName,
+      handle: `${waGroupName} (Fans Group)`,
+      url: waGroupUrl,
+      fallbackJoinUrl: `https://wa.me/${waPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello Daystar United FC Oluko, kindly add me to the ${waGroupName} WhatsApp Group!`)}`,
+      desc: 'Interactive supporters and community group. Starting XI reactions, matchday travel coordination, fan debates, and youth academy discussions.'
+    },
+    whatsappChannel: {
+      name: waChannelName,
+      handle: `${waChannelName} (Official)`,
+      url: waChannelUrl,
+      fallbackJoinUrl: `https://wa.me/${waPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello Daystar United FC Oluko, please send me the direct link to the ${waChannelName} WhatsApp Channel!`)}`,
+      desc: 'Official 1-way verified broadcast channel. Instant breaking news, confirmed lineups, live score alerts, and club press bulletins directly on WhatsApp.'
+    },
+    youtube: {
+      name: ytName,
+      handle: `${ytName} (Daystar TV)`,
+      url: ytUrl,
+      searchUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(ytName)}`,
+      desc: 'Watch full-length match highlights, goal replays, Coach Otuti Ronald tactical interviews, and youth academy skill development series.'
+    },
+    twitter: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: twHandle,
+      url: twUrl,
+      desc: 'Live minute-by-minute matchday commentary, half-time and full-time scores, and regional league table alerts.'
+    },
+    instagram: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: igUrl,
+      desc: 'Matchday photo albums, squad training reels, and behind-the-scenes celebrations from Alua Playground.'
+    },
+    tiktok: {
+      name: 'DAYSTAR UNITED FC OLUKO',
+      handle: '@DaystarUnitedFC',
+      url: ttUrl,
+      desc: 'Viral grassroots skills, trick shots, matchday celebrations, and youth academy highlights from Ayivu East.'
+    },
+    whatsappPhone: waPhone,
+    inquiryMessage: waMsg
+  };
+
+  savePublicContent(content);
+  logActivity('update', 'Updated official club social media channel links across all public pages');
+  toast('Social media channel links successfully saved! Live across all public website pages.', 'success');
+  render();
+}
+
+window.saveSocialChannelsForm = saveSocialChannelsForm;
 
 // Start
 initApp();

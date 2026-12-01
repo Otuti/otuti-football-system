@@ -5,6 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071d3b">
   <title>West Nile Regional League Standings | DAYSTAR UNITED FC</title>
+  <meta name="description" content="Official 2026/2027 West Nile Regional League (Ayivu East Zone) standings table, form guide, goal difference, top scorers and promotion playoffs for Daystar United FC.">
+  <meta name="keywords" content="West Nile Regional League table, Daystar United FC standings, Arua football league, Ayivu East zone table, FUFA regional league">
+  <link rel="icon" type="image/svg+xml" href="assets/daystar-crest.svg">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="assets/daystar-logo.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="canonical" href="./standings.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="West Nile Regional League Standings | DAYSTAR UNITED FC">
+  <meta property="og:description" content="Daystar United FC leads the Ayivu East Zone with 34 points from 14 matches. Follow our promotional campaign to the Big League.">
+  <meta property="og:image" content="assets/daystar-logo.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="League Standings | DAYSTAR UNITED FC">
+  <meta name="twitter:description" content="Official West Nile Regional League Standings table and golden boot leaders.">
+  <meta name="twitter:image" content="assets/daystar-logo.png">
+
   <link rel="stylesheet" href="public-style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,12 +35,18 @@
   <!-- Top Announcement & Matchday Ticker -->
   <aside class="top-ticker" aria-label="Club Announcements">
     <div class="ticker-content">
-      <span class="ticker-tag">LEAGUE STANDINGS</span>
+      <span class="ticker-tag">LEAGUE LEADERS</span>
       <span>West Nile Regional League: <b>Daystar United FC leads Ayivu East Zone</b> with 34 Points · 14 Matches Played · Unbeaten at Alua Playground</span>
     </div>
     <div class="ticker-actions">
+      <button type="button" class="ticker-donate-btn" onclick="openSupporterModal()" style="background:#16a34a;color:#fff" title="Join Official Daystar FC Supporters Club">
+        <span>🤝 Join Fans Club</span>
+      </button>
+      <button type="button" class="ticker-donate-btn" onclick="openDonationModal()" title="Support Daystar United FC via Bank or Mobile Money">
+        <span>💛 Donate</span>
+      </button>
       <a href="portal.html" class="ticker-portal-link" title="Club Officials & Staff Login">
-        <span>🔒 Management Portal Login</span>
+        <span>🔒 Portal Login</span>
         <span>→</span>
       </a>
     </div>
@@ -30,7 +56,7 @@
   <header class="site-header">
     <div class="nav-container">
       <a href="index.html" class="brand-group" aria-label="Daystar United FC Homepage">
-        <img src="assets/daystar-logo.jpg" alt="Daystar United FC Official Crest" class="brand-crest" onerror="this.src='https://via.placeholder.com/60/071d3b/ffffff?text=DFC'">
+        <img src="assets/daystar-logo.png" alt="Daystar United FC Official Crest" class="brand-crest" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
         <div class="brand-text">
           <h1>DAYSTAR UNITED FC</h1>
           <p>COMMUNITY-BASED ORGANISATION · NEVER GIVE UP · ARUA CITY</p>
@@ -51,6 +77,12 @@
         <a href="standings.html" class="nav-link active">Standings</a>
         <a href="squad.html" class="nav-link">Squad</a>
         <a href="academy.html" class="nav-link">Youth Academy</a>
+        <button type="button" class="nav-donate-cta" onclick="openSupporterModal()" style="background:transparent;border:1px solid var(--gold);color:var(--gold)" title="Join Official Supporters Club">
+          <span>🤝 Fans Club</span>
+        </button>
+        <button type="button" class="nav-donate-cta" onclick="openDonationModal()" title="Donate / Support Daystar United FC">
+          <span>💛 Donate</span>
+        </button>
         <a href="portal.html" class="portal-cta" title="Staff & Management Login">
           <span>🛡️</span>
           <span>Official Portal</span>
@@ -72,26 +104,26 @@
     <div class="kpi-strip-4">
       <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;border-left:4px solid var(--gold)">
         <small style="text-transform:uppercase;font-size:11px;font-weight:700;color:var(--text-muted)">Current Position</small>
-        <div style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">1st Place ⭐</div>
-        <small style="color:#16a34a;font-weight:700;font-size:11px">Zone Leaders (+2 Pts Clear)</small>
+        <div id="standingsKpiPos" style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">1st Place ⭐</div>
+        <small id="standingsKpiPosSub" style="color:#16a34a;font-weight:700;font-size:11px">Zone Leaders (+2 Pts Clear)</small>
       </div>
 
       <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;border-left:4px solid var(--navy)">
         <small style="text-transform:uppercase;font-size:11px;font-weight:700;color:var(--text-muted)">Total Points</small>
-        <div style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">34 Pts</div>
-        <small style="color:var(--text-muted);font-size:11px">From 14 League Fixtures</small>
+        <div id="standingsKpiPts" style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">33 Pts</div>
+        <small id="standingsKpiPtsSub" style="color:var(--text-muted);font-size:11px">From 14 League Fixtures</small>
       </div>
 
       <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;border-left:4px solid #16a34a">
         <small style="text-transform:uppercase;font-size:11px;font-weight:700;color:var(--text-muted)">Match Record</small>
-        <div style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">10W - 4D - 0L</div>
-        <small style="color:#16a34a;font-weight:700;font-size:11px">Undefeated Season</small>
+        <div id="standingsKpiRecord" style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">10W - 3D - 1L</div>
+        <small id="standingsKpiRecordSub" style="color:#16a34a;font-weight:700;font-size:11px">10 Victories Recorded</small>
       </div>
 
       <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px;border-left:4px solid var(--red)">
         <small style="text-transform:uppercase;font-size:11px;font-weight:700;color:var(--text-muted)">Goal Differential</small>
-        <div style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">+19 GD</div>
-        <small style="color:var(--text-muted);font-size:11px">27 Scored · 8 Conceded</small>
+        <div id="standingsKpiGd" style="font-size:26px;font-weight:900;color:var(--navy);margin-top:4px">+18 GD</div>
+        <small id="standingsKpiGdSub" style="color:var(--text-muted);font-size:11px">26 Scored · 8 Conceded</small>
       </div>
     </div>
 
@@ -230,7 +262,7 @@
                 <span style="font-weight:900;color:var(--gold);font-size:16px;width:24px">1</span>
                 <div>
                   <b style="color:var(--navy);font-size:14px">Daystar United FC</b>
-                  <div style="font-size:11px;color:var(--text-muted)">Goalkeeper: Felix Ondoma</div>
+                  <div style="font-size:11px;color:var(--text-muted)">Goalkeeper: Alex Koma</div>
                 </div>
               </div>
               <div style="text-align:right">
@@ -303,15 +335,40 @@
   <footer class="site-footer">
     <div class="footer-container">
       
-      <!-- Col 1: About -->
+      <!-- Col 1: About & Social -->
       <div class="footer-col">
         <h4>DAYSTAR UNITED FC</h4>
         <p>
           Daystar United Football Club is a registered Community-Based Organisation (CBO) dedicated to nurturing talent, empowering young people through football, fostering community solidarity, and competing at the highest level of Ugandan sports.
         </p>
-        <p style="margin-top:10px;color:var(--gold);font-weight:700">
-          MOTTO: "NEVER GIVE UP"
+        <p style="margin-top:8px;color:var(--gold);font-weight:700">
+          MOTTO: "NEVER GIVE UP" · FOUNDED 2015
         </p>
+        
+        <!-- Social Media Channels Strip -->
+        <div class="social-links-strip">
+          <a href="https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V" data-social="whatsapp-channel" target="_blank" rel="noopener" class="social-icon-btn whatsapp-channel" title="Official WhatsApp Channel: DAYSTAR UNITED FC OLUKO">
+            📢
+          </a>
+          <a href="https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2" data-social="whatsapp-group" target="_blank" rel="noopener" class="social-icon-btn whatsapp-group" title="WhatsApp Fans Group: DAYSTAR UNITED FC OLUKO">
+            💬
+          </a>
+          <a href="https://www.facebook.com/share/g/1DiT8HZDSH/" data-social="facebook" target="_blank" rel="noopener" class="social-icon-btn facebook" title="Facebook Group: DAYSTAR UNITED FC OLUKO">
+            f
+          </a>
+          <a href="https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX" data-social="youtube" target="_blank" rel="noopener" class="social-icon-btn youtube" title="YouTube Channel: DAYSTAR UNITED FC OLUKO">
+            ▶
+          </a>
+          <a href="https://twitter.com/DaystarFC_Arua" data-social="twitter" target="_blank" rel="noopener" class="social-icon-btn twitter" title="Follow on X / Twitter">
+            𝕏
+          </a>
+          <a href="https://instagram.com/DaystarUnitedFC" data-social="instagram" target="_blank" rel="noopener" class="social-icon-btn instagram" title="Follow on Instagram">
+            📸
+          </a>
+          <a href="https://tiktok.com/@DaystarUnitedFC" data-social="tiktok" target="_blank" rel="noopener" class="social-icon-btn tiktok" title="Follow on TikTok">
+            🎵
+          </a>
+        </div>
       </div>
 
       <!-- Col 2: Navigation Links -->
@@ -319,22 +376,23 @@
         <h4>Club Pages</h4>
         <ul class="footer-links">
           <li><a href="index.html">Home</a></li>
-          <li><a href="news.html">News & Reports</a></li>
+          <li><a href="news.html">News & Match Reports</a></li>
           <li><a href="fixtures.html">Fixtures & Results</a></li>
           <li><a href="standings.html">League Standings</a></li>
           <li><a href="squad.html">First Team Squad</a></li>
-          <li><a href="academy.html">Youth Academy</a></li>
+          <li><a href="academy.html">Youth Football Academy</a></li>
         </ul>
       </div>
 
-      <!-- Col 3: Club Administration -->
+      <!-- Col 3: Community & Fans -->
       <div class="footer-col">
-        <h4>Club Administration</h4>
+        <h4>Supporters & Community</h4>
         <ul class="footer-links">
-          <li><a href="portal.html" style="color:var(--gold);font-weight:700">🔒 Official Management Portal</a></li>
-          <li><a href="portal.html">CEO & Executive Login</a></li>
-          <li><a href="portal.html">Technical Team Portal</a></li>
-          <li><a href="portal.html">Youth Academy Desk</a></li>
+          <li><button type="button" class="footer-link-btn" onclick="openDonationModal()" style="color:var(--gold);font-weight:700">💛 Donate to Club (MoMo/Bank)</button></li>
+          <li><button type="button" class="footer-link-btn" onclick="openSupporterModal()" style="color:#dcfce7;font-weight:700">🤝 Join Official Supporters Club</button></li>
+          <li><a href="academy.html#enrollmentFormSection">🌱 Academy Trial Enrollment</a></li>
+          <li><button type="button" class="footer-link-btn" onclick="openContactModal()">✉️ Contact Secretariat</button></li>
+          <li><a href="portal.html" style="color:var(--gold)">🔒 Management Portal Login</a></li>
         </ul>
       </div>
 
@@ -348,8 +406,9 @@
           Arua City, West Nile Region, Uganda
         </p>
         <p style="margin-top:8px">
-          <b>General Inquiries:</b><br>
-          info@daystarunitedfc.org · +256 (0) 700 000 000
+          <b>Club Secretariat Hotline:</b><br>
+          <a href="tel:+256772123456" style="color:#fff;font-weight:700">+256 772 123 456</a><br>
+          <a href="mailto:info@daystarunitedfc.org" style="color:var(--gold)">info@daystarunitedfc.org</a>
         </p>
       </div>
 
@@ -363,6 +422,7 @@
     </div>
   </footer>
 
+  <script src="config.js"></script>
   <script src="public.js"></script>
 </body>
 </html>
