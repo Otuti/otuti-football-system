@@ -667,11 +667,26 @@ function updateStatusBadge(isOnline) {
   }
 }
 
+function setPasswordVisibility(visible) {
+  const pass = document.getElementById('passwordInput');
+  const toggleBtn = document.getElementById('togglePasswordBtn');
+  if (!pass || !toggleBtn) return;
+  pass.type = visible ? 'text' : 'password';
+  toggleBtn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+  toggleBtn.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+  toggleBtn.title = visible ? 'Hide password' : 'Show password';
+  const openIcon = toggleBtn.querySelector('.eye-open');
+  const closedIcon = toggleBtn.querySelector('.eye-closed');
+  if (openIcon) openIcon.style.display = visible ? 'none' : '';
+  if (closedIcon) closedIcon.style.display = visible ? '' : 'none';
+}
+
 function showLogin() {
   document.getElementById('loginScreen').style.display = 'grid';
   document.getElementById('appContainer').style.display = 'none';
   const pass = document.getElementById('passwordInput');
   if (pass) pass.value = '';
+  setPasswordVisibility(false);
 }
 
 function showApp() {
@@ -714,75 +729,90 @@ function showApp() {
 // Strict Authentication Handler (Supports Laravel Sanctum API + Standalone Fallback)
 async function handleLogin(username, password) {
   const errBox = document.getElementById('loginError');
+  const loginBtn = document.getElementById('loginBtn');
+  const btnText = loginBtn?.querySelector('.login-btn-text');
+  const defaultBtnText = btnText ? btnText.textContent : 'Sign In to Management Portal';
+
   errBox.style.display = 'none';
+  if (loginBtn) {
+    loginBtn.disabled = true;
+    if (btnText) btnText.textContent = 'Verifying Credentials...';
+  }
 
-  const userKey = username.trim().toLowerCase();
+  try {
+    const userKey = username.trim().toLowerCase();
 
-  // If Laravel API backend is reachable, authenticate via Sanctum API first
-  if (isConnectedToBackend) {
-    try {
-      const resp = await apiRequest('/login', {
-        method: 'POST',
-        body: JSON.stringify({ username: userKey, password })
-      });
-      if (resp && resp.token && resp.user) {
-        const localConf = AUTHORIZED_ACCOUNTS[resp.user.username] || AUTHORIZED_ACCOUNTS[userKey] || {
-          role: resp.user.role,
-          title: resp.user.department || resp.user.role,
-          badgeClass: (resp.user.role || 'viewer').toLowerCase().replace(/\s+/g, '')
-        };
-        setSession({
-          id: resp.user.id,
-          username: resp.user.username,
-          fullName: resp.user.full_name || resp.user.username,
-          role: resp.user.role,
-          title: localConf.title || resp.user.department || resp.user.role,
-          badgeClass: localConf.badgeClass || 'admin',
-          token: resp.token
+    // If Laravel API backend is reachable, authenticate via Sanctum API first
+    if (isConnectedToBackend) {
+      try {
+        const resp = await apiRequest('/login', {
+          method: 'POST',
+          body: JSON.stringify({ username: userKey, password })
         });
-        logActivity('login', `User @${resp.user.username} (${resp.user.full_name} - ${resp.user.role}) signed in via Laravel API`);
-        toast(`Welcome back, ${resp.user.full_name}!`, 'success');
-        await syncFromBackend();
-        showApp();
-        return;
+        if (resp && resp.token && resp.user) {
+          const localConf = AUTHORIZED_ACCOUNTS[resp.user.username] || AUTHORIZED_ACCOUNTS[userKey] || {
+            role: resp.user.role,
+            title: resp.user.department || resp.user.role,
+            badgeClass: (resp.user.role || 'viewer').toLowerCase().replace(/\s+/g, '')
+          };
+          setSession({
+            id: resp.user.id,
+            username: resp.user.username,
+            fullName: resp.user.full_name || resp.user.username,
+            role: resp.user.role,
+            title: localConf.title || resp.user.department || resp.user.role,
+            badgeClass: localConf.badgeClass || 'admin',
+            token: resp.token
+          });
+          logActivity('login', `User @${resp.user.username} (${resp.user.full_name} - ${resp.user.role}) signed in via Laravel API`);
+          toast(`Welcome back, ${resp.user.full_name}!`, 'success');
+          await syncFromBackend();
+          showApp();
+          return;
+        }
+      } catch (apiErr) {
+        if (apiErr.status === 401 || apiErr.status === 403) {
+          errBox.textContent = apiErr.message || 'Invalid username or password.';
+          errBox.style.display = 'block';
+          return;
+        }
+        // Network/other error: gracefully fall through to standalone check
       }
-    } catch (apiErr) {
-      if (apiErr.status === 401 || apiErr.status === 403) {
-        errBox.textContent = apiErr.message || 'Invalid username or password.';
-        errBox.style.display = 'block';
-        return;
-      }
-      // Network/other error: gracefully fall through to standalone check
+    }
+
+    const acc = AUTHORIZED_ACCOUNTS[userKey];
+
+    // Must match authorized user and exact password
+    if (!acc) {
+      errBox.textContent = 'Unauthorized username. Access is restricted to registered club officials.';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    if (acc.password !== password) {
+      errBox.textContent = 'Incorrect password. You cannot log in using another user\'s credentials.';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    // Set session
+    setSession({
+      username: userKey,
+      fullName: acc.fullName,
+      role: acc.role,
+      title: acc.title,
+      badgeClass: acc.badgeClass
+    });
+
+    logActivity('login', `User @${userKey} (${acc.fullName} - ${acc.role}) signed in`);
+    toast(`Welcome back, ${acc.fullName}!`, 'success');
+    showApp();
+  } finally {
+    if (loginBtn) {
+      loginBtn.disabled = false;
+      if (btnText) btnText.textContent = defaultBtnText;
     }
   }
-
-  const acc = AUTHORIZED_ACCOUNTS[userKey];
-
-  // Must match authorized user and exact password
-  if (!acc) {
-    errBox.textContent = 'Unauthorized username. Access is restricted to registered club officials.';
-    errBox.style.display = 'block';
-    return;
-  }
-
-  if (acc.password !== password) {
-    errBox.textContent = 'Incorrect password. You cannot log in using another user\'s credentials.';
-    errBox.style.display = 'block';
-    return;
-  }
-
-  // Set session
-  setSession({
-    username: userKey,
-    fullName: acc.fullName,
-    role: acc.role,
-    title: acc.title,
-    badgeClass: acc.badgeClass
-  });
-
-  logActivity('login', `User @${userKey} (${acc.fullName} - ${acc.role}) signed in`);
-  toast(`Welcome back, ${acc.fullName}!`, 'success');
-  showApp();
 }
 
 async function syncFromBackend() {
@@ -888,16 +918,13 @@ function setupEventListeners() {
     });
   }
 
-  // Account selector buttons (Sets username only, never caches or autofills password)
-  document.querySelectorAll('.demo-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.getElementById('usernameInput').value = btn.dataset.demoUser || '';
+  const togglePassBtn = document.getElementById('togglePasswordBtn');
+  if (togglePassBtn) {
+    togglePassBtn.addEventListener('click', () => {
       const passField = document.getElementById('passwordInput');
-      passField.value = '';
-      passField.focus();
-      document.getElementById('loginError').style.display = 'none';
+      if (passField) setPasswordVisibility(passField.type === 'password');
     });
-  });
+  }
 
   const logoutBtn = document.getElementById('logoutBtn');
   if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
