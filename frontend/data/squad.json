@@ -1,0 +1,31 @@
+{
+  "club": "Daystar United FC",
+  "season": "2026-2027",
+  "goalkeepers": [
+    { "name": "Alex Koma", "number": "1", "role": "First Choice Goalkeeper", "age": 24, "appearances": 14, "cleanSheets": 8 },
+    { "name": "David Andama", "number": "18", "role": "Goalkeeper", "age": 21, "appearances": 2, "cleanSheets": 1 }
+  ],
+  "defenders": [
+    { "name": "Rashid Ezama", "number": "3", "role": "Center Back (Vice Captain)", "age": 26, "appearances": 14, "cleanSheets": 8 },
+    { "name": "Geoffrey Bada", "number": "4", "role": "Center Back / Stopper", "age": 23, "appearances": 13, "cleanSheets": 7 },
+    { "name": "Derrick Draniku", "number": "2", "role": "Right Back (Academy Graduate)", "age": 19, "appearances": 11, "cleanSheets": 6 },
+    { "name": "Innocent Candia", "number": "5", "role": "Left Back", "age": 22, "appearances": 12, "cleanSheets": 6 }
+  ],
+  "midfielders": [
+    { "name": "Emmanuel Drani", "number": "8", "role": "Central Midfielder / Playmaker", "age": 22, "appearances": 14, "goals": 6 },
+    { "name": "Denis Aliga", "number": "7", "role": "Attacking Winger / Vice Captain", "age": 23, "appearances": 14, "goals": 8 },
+    { "name": "Patrick Anguyo", "number": "6", "role": "Defensive Midfielder / Anchor", "age": 25, "appearances": 13, "goals": 1 },
+    { "name": "Stephen Mundua", "number": "16", "role": "Attacking Midfielder", "age": 20, "appearances": 9, "goals": 3 }
+  ],
+  "forwards": [
+    { "name": "Otuti Ronald", "number": "10", "role": "Forward / Club Captain", "age": 25, "appearances": 14, "goals": 11 },
+    { "name": "Samuel Draniku", "number": "9", "role": "Center Forward / Striker", "age": 22, "appearances": 12, "goals": 7 },
+    { "name": "Ronald Otuti Junior", "number": "19", "role": "Forward (Academy Scholar)", "age": 19, "appearances": 8, "goals": 4 }
+  ],
+  "technicalStaff": [
+    { "name": "Otuti Ronald", "role": "Head Coach & Team Manager" },
+    { "name": "Coach Denis Aliga", "role": "Assistant Coach & Conditioning Lead" },
+    { "name": "Dr. Michael Dralega", "role": "Team Medical Officer / Physiotherapist" },
+    { "name": "Moses Bada", "role": "Equipment & Logistics Manager" }
+  ]
+}

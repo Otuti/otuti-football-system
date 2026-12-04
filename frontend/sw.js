@@ -3,7 +3,7 @@
  * Caches core shell pages, stylesheets, scripts, and club crest assets
  * so supporters and officials can browse seamlessly even on low-bandwidth connections.
  */
-const CACHE_NAME = 'daystar-fc-v2.1';
+const CACHE_NAME = 'daystar-fc-v2.3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,24 @@ const CORE_ASSETS = [
   './public-style.css',
   './styles.css',
   './manifest.json',
+  './llms.txt',
+  './llms-full.txt',
+  './ai.txt',
+  './humans.txt',
+  './feed.xml',
+  './sitemap.xml',
+  './robots.txt',
+  './data/club-profile.json',
+  './data/clubs-arua-city-zone.json',
+  './data/season-2026-2027-fixtures.json',
+  './data/season-2026-2027-fixtures.csv',
+  './data/season-2026-2027.ics',
+  './data/official-fixtures-2026-2027.html',
+  './data/standings.json',
+  './data/squad.json',
+  './data/academy.json',
+  './data/news.json',
+  './data/faq.json',
   './assets/daystar-crest.svg',
   './assets/daystar-logo.png',
   './assets/favicon.png',

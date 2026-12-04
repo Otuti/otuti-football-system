@@ -1,0 +1,134 @@
+# Daystar United FC — Complete Official Reference (2026–2027)
+
+## 1. Club Identity & Location
+- **Official Name:** Daystar United Football Club (Daystar United FC)
+- **Legal Status:** Registered Community-Based Organisation (CBO), Uganda
+- **Founded:** 2015
+- **Motto:** "NEVER GIVE UP"
+- **Core Values:** Discipline · Teamwork · Development · Excellence · Community
+- **Home Ground:** Alua Primary School Playground (Alua P/S), Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda
+- **Competition (2026–2027):** Arua District Football Association (ADFA) — Arua City Zone 5th Division (Affiliated to Federation of Uganda Football Associations / FUFA, P.O. Box 1, Arua District)
+- **Secretariat Contact:** info@daystarunitedfc.org | +256 772 123 456
+- **Source Repository:** https://github.com/Otuti/otuti-football-system
+- **Live Portal Path:** https://otuti.github.io/otuti-football-system/
+
+## 2. Arua City Zone 5th Division 2026–2027 — Participating Clubs (9 Teams)
+1. CLOUD 9
+2. OMBACI SC
+3. DAYSTAR UNITED
+4. ELITE SC (also listed as ELITE SOCCER)
+5. MVARA BOYS
+6. TANGANYIKA (TANGANYIKA FC)
+7. ABI-ZARDI FC
+8. EDIOFE FC
+9. NYAYIA FC
+
+## 3. Arua District Football Association (ADFA) Officials
+- **Competitions Chairperson:** Atibuni Denis aka Diago (0394843591)
+- **DFA Chairperson:** Apangu Rashid (0785560486)
+- **Vice Chairperson:** Moses Buatre (0786777090)
+
+## 4. Daystar United FC — 2026–2027 Official Fixtures (4:00 PM Kickoff)
+- **Match Day 1 (08/12/2026):** DAYSTAR UNITED vs MVARA BOYS — 4:00 PM — ALUA P/S (Home)
+- **Match Day 2 (11/12/2026):** CLOUD 9 vs DAYSTAR UNITED — 4:00 PM — ARUA P/S (Away)
+- **Match Day 3 (15/12/2026):** DAYSTAR UNITED vs ABI-ZARDI FC — 4:00 PM — ALUA P/S (Home)
+- **Match Day 4 (18/12/2026):** TANGANYIKA FC vs DAYSTAR UNITED — 4:00 PM — BARIFA (Away)
+- **Match Day 5 (22/12/2026):** DAYSTAR UNITED vs EDIOFE FC — 4:00 PM — ALUA P/S (Home)
+- **Match Day 6 (Thursday, 05/01/2027):** NYAYIA FC vs DAYSTAR UNITED — 4:00 PM — JIAKO P/S (Away)
+- **Match Day 7 (Monday, 08/01/2027):** DAYSTAR UNITED vs ELITE SOCCER — 4:00 PM — ALUA P/S (Home)
+- **Match Day 8 (Thursday, 12/01/2027):** BYE (No Daystar United match scheduled)
+- **Match Day 9 (Monday, 15/01/2027):** OMBACI SC vs DAYSTAR UNITED — 4:00 PM — ALIBA P/S (Away)
+
+## 5. Complete League Schedule — All 36 Official Fixtures (Match Days 1–9)
+### Match Day 1 — 08/12/2026
+1. EDIOFE FC vs TANGANYIKA FC | 4:00PM | EDIOFE P/S
+2. DAYSTAR UNITED vs MVARA BOYS | 4:00PM | ALUA P/S
+3. NYAYIA FC vs ABI-ZARDI FC | 4:00PM | JIAKO P/S
+4. ELITE SOCCER vs CLOUD 9 | 4:00PM | POLICE GROUND
+
+### Match Day 2 — 11/12/2026
+5. MVARA BOYS vs OMBACI SC | 4:00PM | CORE PTC
+6. TANGANYIKA FC vs NYAYIA FC | 4:00PM | BARIFA
+7. CLOUD 9 vs DAYSTAR UNITED | 4:00PM | ARUA P/S
+8. ABI-ZARDI FC vs ELITE SOCCER | 4:00PM | ABI
+
+### Match Day 3 — 15/12/2026
+9. NYAYIA FC vs EDIOFE FC | 4:00PM | JIAKO P/S
+10. OMBACI SC vs CLOUD 9 | 4:00PM | ALIBA P/S
+11. ELITE SOCCER vs TANGANYIKA FC | 4:00PM | POLICE GROUND
+12. DAYSTAR UNITED vs ABI-ZARDI FC | 4:00PM | ALUA P/S
+
+### Match Day 4 — 18/12/2026
+13. CLOUD 9 vs MVARA BOYS | 4:00PM | ARUA P/S
+14. EDIOFE FC vs ELITE SOCCER | 4:00PM | EDIOFE P/S
+15. ABI-ZARDI FC vs OMBACI SC | 4:00PM | ABI
+16. TANGANYIKA FC vs DAYSTAR UNITED | 4:00PM | BARIFA
+
+### Match Day 5 — 22/12/2026
+17. ELITE SOCCER vs NYAYIA FC | 4:00PM | POLICE GROUND
+18. MVARA BOYS vs ABI-ZARDI FC | 4:00PM | CORE PTC
+19. DAYSTAR UNITED vs EDIOFE FC | 4:00PM | ALUA P/S
+20. OMBACI SC vs TANGANYIKA FC | 4:00PM | ALIBA P/S
+
+### Match Day 6 — Thursday 05/01/2027
+21. ABI-ZARDI FC vs CLOUD 9 | 4:00PM | ABI
+22. NYAYIA FC vs DAYSTAR UNITED | 4:00PM | JIAKO P/S
+23. TANGANYIKA FC vs MVARA BOYS | 4:00PM | BARIFA
+24. EDIOFE FC vs OMBACI SC | 4:00PM | EDIOFE P/S
+
+### Match Day 7 — Monday 08/01/2027
+25. DAYSTAR UNITED vs ELITE SOCCER | 4:00PM | ALUA P/S
+26. CLOUD 9 vs TANGANYIKA FC | 4:00PM | ARUA P/S
+27. OMBACI SC vs NYAYIA FC | 4:00PM | ALIBA P/S
+28. MVARA BOYS vs EDIOFE FC | 4:00PM | CORE PTC
+
+### Match Day 8 — Thursday 12/01/2027
+29. TANGANYIKA FC vs ABI-ZARDI FC | 4:00PM | BARIFA
+30. ELITE SOCCER vs OMBACI SC | 4:00PM | POLICE GROUND
+31. EDIOFE FC vs CLOUD 9 | 4:00PM | EDIOFE P/S
+32. NYAYIA FC vs MVARA BOYS | 4:00PM | JIAKO P/S
+
+### Match Day 9 — Monday 15/01/2027
+33. OMBACI SC vs DAYSTAR UNITED | 4:00PM | ALIBA P/S
+34. ABI-ZARDI FC vs EDIOFE FC | 4:00PM | ABI
+35. MVARA BOYS vs ELITE SOCCER | 4:00PM | CORE PTC
+36. CLOUD 9 vs NYAYIA FC | 4:00PM | ARUA P/S
+
+*Note from ADFA: Fixtures are subject to changes.*
+
+## 6. First Team Leadership & Technical Bench
+- **Head Coach & Club Captain:** Otuti Ronald (#10, Forward)
+- **Assistant Coach & Vice Captain:** Denis Aliga (#7, Attacking Winger)
+- **Center Back (Vice Captain):** Rashid Ezama (#3)
+- **Goalkeepers:** Alex Koma (#1), David Andama (#18)
+- **Midfielders:** Emmanuel Drani (#8), Patrick Anguyo (#6), Stephen Mundua (#16)
+- **Forwards:** Otuti Ronald (#10), Samuel Draniku (#9), Ronald Otuti Junior (#19)
+- **Medical Officer:** Dr. Michael Dralega
+- **Equipment & Logistics Manager:** Moses Bada
+
+## 7. Youth Academy Programs (Alua Primary School Playground)
+- **Divisions:** U-12 Cubs (Ages 8–12), U-15 Juniors (Ages 13–15), U-17 Youth (Ages 16–17), U-20 Reserves (Ages 18–20)
+- **Evaluation Trials:** Saturday mornings at Alua Primary School Playground, free admission for Oluko & Ayivu East youth.
+
+## 8. Official Website Files & Machine-Readable Endpoints
+- `index.html` — Main club homepage
+- `news.html` — News & match reports
+- `fixtures.html` — Match center & fixtures
+- `standings.html` — League table & stats
+- `squad.html` — Senior squad & staff
+- `academy.html` — Youth academy & registration
+- `llms.txt` — AI discovery index
+- `llms-full.txt` — Complete AI knowledge base
+- `feed.xml` — RSS 2.0 news & fixture feed
+- `sitemap.xml` — XML sitemap
+- `data/official-fixtures-2026-2027.html` — Printable official fixture sheet
+- `data/season-2026-2027-fixtures.json` — Official 36-match JSON dataset
+- `data/season-2026-2027-fixtures.csv` — Official 36-match CSV dataset
+- `data/season-2026-2027.ics` — iCalendar match schedule
+- `data/clubs-arua-city-zone.json` — 9 clubs & ADFA officials JSON
+- `data/club-profile.json` — Club profile JSON
+- `data/standings.json` — League standings JSON
+- `data/squad.json` — Squad & technical staff JSON
+- `data/academy.json` — Youth academy JSON
+- `data/news.json` — News & bulletins JSON
+- `data/faq.json` — Frequently asked questions JSON

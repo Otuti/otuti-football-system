@@ -1,0 +1,36 @@
+{
+  "publisher": "Daystar United FC Media",
+  "updated": "2026-12-03",
+  "articles": [
+    {
+      "id": "story_hero",
+      "tag": "FEATURED STORY · MATCHDAY PREVIEW",
+      "category": "Match Report",
+      "date": "2026-12-03",
+      "author": "Daystar Media Team",
+      "location": "Alua Primary School Playground (Alua P/S), Oluko, Arua City",
+      "title": "DAYSTAR UNITED OPEN 2026-2027 ARUA CITY ZONE 5TH DIVISION CAMPAIGN AGAINST MVARA BOYS AT ALUA P/S",
+      "excerpt": "Daystar United FC kick off Match Day 1 of the Arua District Football Association (ADFA) Arua City Zone 5th Division 2026-2027 season on Tuesday, December 8, 2026 at 4:00 PM at Alua P/S against Mvara Boys."
+    },
+    {
+      "id": "story_nebbi",
+      "tag": "OFFICIAL SCHEDULE RELEASE",
+      "category": "Club News",
+      "date": "2026-12-03",
+      "author": "Daystar Secretariat",
+      "location": "Arua City, West Nile Region",
+      "title": "ADFA Releases Official 2026-2027 Arua City Zone 5th Division Fixtures Across Match Days 1 to 9",
+      "excerpt": "Nine clubs — Cloud 9, Ombaci SC, Daystar United, Elite SC, Mvara Boys, Tanganyika FC, Abi-Zardi FC, Ediofe FC, and Nyayia FC — will contest 36 fixtures from December 8, 2026 to January 15, 2027."
+    },
+    {
+      "id": "story_outreach",
+      "tag": "COMMUNITY & ACADEMY",
+      "category": "Youth Academy",
+      "date": "2026-11-30",
+      "author": "Academy Desk",
+      "location": "Alua Primary School, Ayivu East",
+      "title": "Grassroots Outreach: Over 120 Youths Participate in Daystar Football Clinic at Alua",
+      "excerpt": "More than 120 boys and girls gathered at Alua Primary School Playground for football drills, leadership mentoring, and scholastic support in Oluko Subcounty."
+    }
+  ]
+}

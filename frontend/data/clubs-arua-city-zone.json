@@ -1,0 +1,35 @@
+{
+  "association": "Arua District Football Association (Affiliated to Federation of Uganda Football Association)",
+  "poBox": "P.O. Box 1, Arua District",
+  "zone": "Arua City Zone",
+  "division": "5th Division",
+  "season": "2026-2027",
+  "officials": [
+    {
+      "role": "Competitions Chairperson",
+      "name": "Atibuni Denis aka Diago",
+      "phone": "0394843591"
+    },
+    {
+      "role": "DFA Chairperson",
+      "name": "Apangu Rashid",
+      "phone": "0785560486"
+    },
+    {
+      "role": "Vice Chairperson",
+      "name": "Moses Buatre",
+      "phone": "0786777090"
+    }
+  ],
+  "clubs": [
+    { "number": 1, "name": "CLOUD 9", "homeGround": "ARUA P/S" },
+    { "number": 2, "name": "OMBACI SC", "homeGround": "ALIBA P/S" },
+    { "number": 3, "name": "DAYSTAR UNITED", "homeGround": "ALUA P/S", "isHostClub": true },
+    { "number": 4, "name": "ELITE SC", "alternateName": "ELITE SOCCER", "homeGround": "POLICE GROUND" },
+    { "number": 5, "name": "MVARA BOYS", "homeGround": "CORE PTC" },
+    { "number": 6, "name": "TANGANYIKA", "alternateName": "TANGANYIKA FC", "homeGround": "BARIFA" },
+    { "number": 7, "name": "ABI-ZARDI FC", "homeGround": "ABI" },
+    { "number": 8, "name": "EDIOFE FC", "homeGround": "EDIOFE P/S" },
+    { "number": 9, "name": "NYAYIA FC", "homeGround": "JIAKO P/S" }
+  ]
+}

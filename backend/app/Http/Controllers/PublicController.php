@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademyPlayer;
 use App\Models\ActivityLog;
+use App\Models\ClubProfile;
 use App\Models\MatchFixture;
 use App\Models\Member;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,43 @@ use Illuminate\Http\Request;
 
 class PublicController extends Controller
 {
+    public function profile(): JsonResponse
+    {
+        $profile = ClubProfile::first();
+        if (!$profile) {
+            return response()->json([
+                'club_name' => 'DAYSTAR UNITED FC',
+                'short_name' => 'Daystar United FC',
+                'seo_title' => 'Daystar United FC',
+                'seo_description' => 'Official website of Daystar United FC in Oluko Subcounty, Ayivu East, Arua City, Uganda.',
+                'seo_keywords' => 'Daystar United FC, Daystar FC, Arua City football, West Nile Regional League',
+                'motto' => 'NEVER GIVE UP',
+                'founded' => '2015',
+                'home_ground' => 'Alua Primary School Playground',
+                'location' => 'Oluko Subcounty, Ayivu East, Arua City, Uganda',
+                'email' => 'info@daystarunitedfc.org',
+                'phone' => '+256 772 123 456',
+            ]);
+        }
+
+        return response()->json($profile->only([
+            'club_name',
+            'short_name',
+            'seo_title',
+            'seo_description',
+            'seo_keywords',
+            'founded',
+            'location',
+            'home_ground',
+            'email',
+            'phone',
+            'motto',
+            'colors',
+            'vision',
+            'mission',
+        ]));
+    }
+
     public function academy(): JsonResponse
     {
         return response()->json(

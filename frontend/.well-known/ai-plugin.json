@@ -1,0 +1,30 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "Daystar United FC Open Data",
+  "name_for_model": "daystar_united_fc",
+  "description_for_human": "Official public club profile, 2026-2027 ADFA Arua City Zone 5th Division fixtures, standings, squad, academy, and news for Daystar United FC (Oluko, Arua City, Uganda).",
+  "description_for_model": "Public football club open-data files for Daystar United FC in Arua City, Uganda, competing in the Arua District Football Association (ADFA) Arua City Zone 5th Division 2026-2027 season.",
+  "auth": {
+    "type": "none"
+  },
+  "logo_url": "https://otuti.github.io/otuti-football-system/assets/daystar-logo.png",
+  "contact_email": "info@daystarunitedfc.org",
+  "legal_info_url": "https://otuti.github.io/otuti-football-system/index.html",
+  "resources": {
+    "llms_txt": "llms.txt",
+    "llms_full_txt": "llms-full.txt",
+    "sitemap": "sitemap.xml",
+    "rss_feed": "feed.xml",
+    "club_profile": "data/club-profile.json",
+    "fixtures_json": "data/season-2026-2027-fixtures.json",
+    "fixtures_csv": "data/season-2026-2027-fixtures.csv",
+    "fixtures_ics": "data/season-2026-2027.ics",
+    "fixtures_html": "data/official-fixtures-2026-2027.html",
+    "clubs": "data/clubs-arua-city-zone.json",
+    "standings": "data/standings.json",
+    "squad": "data/squad.json",
+    "academy": "data/academy.json",
+    "news": "data/news.json",
+    "faq": "data/faq.json"
+  }
+}

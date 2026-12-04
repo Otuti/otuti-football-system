@@ -34,6 +34,7 @@ Route::get('/health', function () {
     ]);
 });
 
+Route::get('/public/profile', [PublicController::class, 'profile']);
 Route::get('/public/articles', [ArticleController::class, 'index']);
 Route::get('/public/articles/{article}', [ArticleController::class, 'show']);
 Route::get('/public/academy', [PublicController::class, 'academy']);

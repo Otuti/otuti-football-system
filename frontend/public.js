@@ -194,15 +194,16 @@ const DEFAULT_PUBLIC_CONTENT = {
   ],
 
   matchCenter: {
-    competition: 'West Nile Regional League · Matchday 15',
+    badge: 'MATCH DAY 1',
+    competition: 'ADFA Arua City Zone 5th Division · 2026/27',
     homeTeam: 'Daystar United',
     homeCrest: 'assets/daystar-logo.png',
-    awayTeam: 'Arua Hill Youth',
-    awayAbbr: 'AHY',
-    venue: 'Alua Primary School Playground',
+    awayTeam: 'Mvara Boys',
+    awayAbbr: 'MB',
+    venue: 'Alua Primary School Playground (Alua P/S)',
     venueSub: 'Oluko Subcounty, Ayivu East, Arua City',
-    dateLabel: 'Saturday, Nov 14, 2026 · 4:00 PM EAT',
-    targetDate: '2026-11-14T16:00:00'
+    dateLabel: 'Tuesday, Dec 08, 2026 · 4:00 PM EAT',
+    targetDate: '2026-12-08T16:00:00'
   },
 
   latestResult: {
@@ -210,35 +211,37 @@ const DEFAULT_PUBLIC_CONTENT = {
     homeScore: '2',
     awayTeam: 'Nebbi Central FC',
     awayScore: '1',
-    scorers: '⚽ D. Aliga 74\', E. Drani 88\' (Daystar) | O. Patrick 31\' (Nebbi)'
+    scorers: 'Pre-Season Friendly · D. Aliga 74\', E. Drani 88\''
   },
 
   fixtures: [
-    { id: 'fix_1', date: 'Nov 14, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Arua Hill Youth', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_2', date: 'Nov 21, 2026 · 4:00 PM', homeTeam: 'Onduparaka Junior', awayTeam: 'Daystar United', venue: 'Greenlight Stadium Annex (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_3', date: 'Nov 28, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Total FC', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_4', date: 'Dec 05, 2026 · 4:00 PM', homeTeam: 'Koboko Rising Stars', awayTeam: 'Daystar United', venue: 'Koboko Boma Ground (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_5', date: 'Nov 10, 2026', homeTeam: 'Daystar United', awayTeam: 'Nebbi Central', score: '2 - 1', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
-    { id: 'fix_6', date: 'Oct 28, 2026', homeTeam: 'Paidha Black Angels Dev', awayTeam: 'Daystar United', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
-    { id: 'fix_7', date: 'Oct 15, 2026', homeTeam: 'Daystar United', awayTeam: 'Moyo Town Council', score: '3 - 0', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
+    { id: 'fix_1', date: '08/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MVARA BOYS', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 1 (S/No 2)', status: 'Upcoming' },
+    { id: 'fix_2', date: '11/12/2026 · 4:00 PM', homeTeam: 'CLOUD 9', awayTeam: 'DAYSTAR UNITED', venue: 'ARUA P/S (Away)', comp: 'ADFA 5th Division · Match Day 2 (S/No 7)', status: 'Upcoming' },
+    { id: 'fix_3', date: '15/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ABI-ZARDI FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 3 (S/No 12)', status: 'Upcoming' },
+    { id: 'fix_4', date: '18/12/2026 · 4:00 PM', homeTeam: 'TANGANYIKA FC', awayTeam: 'DAYSTAR UNITED', venue: 'BARIFA (Away)', comp: 'ADFA 5th Division · Match Day 4 (S/No 16)', status: 'Upcoming' },
+    { id: 'fix_5', date: '22/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'EDIOFE FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 5 (S/No 19)', status: 'Upcoming' },
+    { id: 'fix_6', date: '05/01/2027 · 4:00 PM', homeTeam: 'NYAYIA FC', awayTeam: 'DAYSTAR UNITED', venue: 'JIAKO P/S (Away)', comp: 'ADFA 5th Division · Match Day 6 (S/No 22)', status: 'Upcoming' },
+    { id: 'fix_7', date: '08/01/2027 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ELITE SOCCER', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 7 (S/No 25)', status: 'Upcoming' },
+    { id: 'fix_8', date: '15/01/2027 · 4:00 PM', homeTeam: 'OMBACI SC', awayTeam: 'DAYSTAR UNITED', venue: 'ALIBA P/S (Away)', comp: 'ADFA 5th Division · Match Day 9 (S/No 33)', status: 'Upcoming' }
   ],
 
   venueAdmission: {
     title: '🏟️ Match Venue & Supporter Admission',
-    venueName: 'Alua Primary School Playground',
+    venueName: 'Alua Primary School Playground (Alua P/S)',
     location: 'Oluko Subcounty, Ayivu East Constituency, Arua City',
-    description: 'All Daystar United FC home matches are hosted at Alua Primary School Playground in Oluko Subcounty. General admission is free for local community members. Come cheer on the Stars in your navy and red colors!'
+    description: 'All Daystar United FC home matches in the ADFA Arua City Zone 5th Division 2026-2027 Season are hosted at Alua Primary School Playground (Alua P/S) at 4:00 PM EAT. General admission is free for local community members.'
   },
 
   standings: [
-    { pos: 1, name: '⭐ Daystar United FC', played: 14, won: 10, drawn: 3, lost: 1, gf: 26, ga: 8, gd: '+18', pts: 33, isHighlight: true, form: ['w', 'w', 'd', 'w', 'w'] },
-    { pos: 2, name: 'Onduparaka Junior Team', played: 14, won: 9, drawn: 4, lost: 1, gf: 23, ga: 8, gd: '+15', pts: 31, isHighlight: false, form: ['w', 'w', 'w', 'd', 'd'] },
-    { pos: 3, name: 'Paidha Black Angels Dev', played: 14, won: 9, drawn: 2, lost: 3, gf: 20, ga: 8, gd: '+12', pts: 29, isHighlight: false, form: ['l', 'w', 'w', 'w', 'd'] },
-    { pos: 4, name: 'Nebbi Central FC', played: 14, won: 8, drawn: 3, lost: 3, gf: 19, ga: 10, gd: '+9', pts: 27, isHighlight: false, form: ['l', 'w', 'd', 'w', 'w'] },
-    { pos: 5, name: 'Arua Hill Youth FC', played: 14, won: 7, drawn: 4, lost: 3, gf: 18, ga: 11, gd: '+7', pts: 25, isHighlight: false, form: ['w', 'd', 'd', 'l', 'w'] },
-    { pos: 6, name: 'Total FC (Arua)', played: 14, won: 6, drawn: 3, lost: 5, gf: 16, ga: 14, gd: '+2', pts: 21, isHighlight: false, form: ['w', 'l', 'd', 'w', 'l'] },
-    { pos: 7, name: 'Koboko Rising Stars', played: 14, won: 5, drawn: 4, lost: 5, gf: 14, ga: 15, gd: '-1', pts: 19, isHighlight: false, form: ['d', 'w', 'l', 'l', 'w'] },
-    { pos: 8, name: 'Moyo Town Council FC', played: 14, won: 3, drawn: 2, lost: 9, gf: 11, ga: 22, gd: '-11', pts: 11, isHighlight: false, form: ['l', 'l', 'w', 'l', 'l'] }
+    { pos: 1, name: '⭐ DAYSTAR UNITED', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: true, form: [] },
+    { pos: 2, name: 'ABI-ZARDI FC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 3, name: 'CLOUD 9', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 4, name: 'EDIOFE FC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 5, name: 'ELITE SC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 6, name: 'MVARA BOYS', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 7, name: 'NYAYIA FC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 8, name: 'OMBACI SC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] },
+    { pos: 9, name: 'TANGANYIKA FC', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '+0', pts: 0, isHighlight: false, form: [] }
   ],
 
   squad: {
@@ -448,7 +451,8 @@ function getPublicContent() {
         }
         return sc;
       })(),
-      bulletins: (parsed.bulletins && parsed.bulletins.length) ? parsed.bulletins : DEFAULT_PUBLIC_CONTENT.bulletins
+      bulletins: (parsed.bulletins && parsed.bulletins.length) ? parsed.bulletins : DEFAULT_PUBLIC_CONTENT.bulletins,
+      brandIdentity: parsed.brandIdentity || null
     };
   } catch (e) {
     return DEFAULT_PUBLIC_CONTENT;
@@ -642,25 +646,29 @@ function renderFixturesPage() {
 
     ${filteredUpcoming.length ? `
       <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:20px 0 14px;border-bottom:2px solid var(--red);padding-bottom:6px">
-        📅 Upcoming Fixtures (West Nile Regional League)
+        📅 Daystar United FC — 2026/2027 Official Fixtures (ADFA Arua City Zone 5th Division)
       </h3>
-      ${filteredUpcoming.map(f => `
+      ${filteredUpcoming.map(f => {
+        const isDaystarHome = String(f.homeTeam || '').toUpperCase().includes('DAYSTAR');
+        const isDaystarAway = String(f.awayTeam || '').toUpperCase().includes('DAYSTAR');
+        return `
         <div class="fixture-row-card">
           <div class="fixture-date-box">
             <b>${escapeHtml(f.date)}</b>
             <span>${escapeHtml(f.comp)}</span>
           </div>
           <div class="fixture-teams-box">
-            <span style="${f.homeTeam.includes('Daystar') ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.homeTeam)}</span>
+            <span style="${isDaystarHome ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.homeTeam)}</span>
             <span style="background:var(--red);color:#fff;font-size:10px;padding:3px 8px;border-radius:4px">VS</span>
-            <span style="${f.awayTeam.includes('Daystar') ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.awayTeam)}</span>
+            <span style="${isDaystarAway ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.awayTeam)}</span>
           </div>
           <div class="fixture-venue-box">
             <b>📍 ${escapeHtml(f.venue)}</b>
-            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px">Alua Playground · Kickoff 4:00 PM EAT</div>
+            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px">Official Kickoff · 4:00 PM EAT</div>
           </div>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     ` : ''}
 
     ${filteredPlayed.length ? `
@@ -709,9 +717,10 @@ function renderStandingsPage() {
   if (!tableBody) return;
 
   tableBody.innerHTML = data.standings.map(row => {
-    const formHtml = (row.form || ['w', 'w', 'd', 'w', 'w'])
-      .map(ch => `<span class="form-chip ${ch}" title="${ch === 'w' ? 'Win' : ch === 'd' ? 'Draw' : 'Loss'}">${ch.toUpperCase()}</span>`)
-      .join('');
+    const formArr = Array.isArray(row.form) ? row.form : [];
+    const formHtml = formArr.length
+      ? formArr.map(ch => `<span class="form-chip ${ch}" title="${ch === 'w' ? 'Win' : ch === 'd' ? 'Draw' : 'Loss'}">${ch.toUpperCase()}</span>`).join('')
+      : '<span style="color:var(--muted,#64748b);font-size:11px">Pre-Season</span>';
     const displayName = String(row.name || '').replace(/^⭐\s*/, '');
 
     return `
@@ -745,15 +754,19 @@ function renderStandingsPage() {
     const gdEl = document.getElementById('standingsKpiGd');
     const gdSubEl = document.getElementById('standingsKpiGdSub');
 
-    if (posEl) posEl.textContent = `${dsRow.pos}${dsRow.pos === 1 ? 'st' : dsRow.pos === 2 ? 'nd' : dsRow.pos === 3 ? 'rd' : 'th'} Place ⭐`;
+    if (posEl) posEl.textContent = (dsRow.played || 0) === 0 ? '9 Clubs ⭐' : `${dsRow.pos}${dsRow.pos === 1 ? 'st' : dsRow.pos === 2 ? 'nd' : dsRow.pos === 3 ? 'rd' : 'th'} Place ⭐`;
     if (posSubEl && leader && runnerUp) {
-      const gap = (Number(dsRow.pts) || 0) - (Number(runnerUp.pts) || 0);
-      posSubEl.textContent = dsRow.pos === 1 && gap >= 0 ? `Zone Leaders (+${gap} Pts Clear)` : `${dsRow.pts} Points Earned`;
+      if ((dsRow.played || 0) === 0) {
+        posSubEl.textContent = '2026/27 Season Opens Dec 8';
+      } else {
+        const gap = (Number(dsRow.pts) || 0) - (Number(runnerUp.pts) || 0);
+        posSubEl.textContent = dsRow.pos === 1 && gap >= 0 ? `Zone Leaders (+${gap} Pts Clear)` : `${dsRow.pts} Points Earned`;
+      }
     }
     if (ptsEl) ptsEl.textContent = `${dsRow.pts} Pts`;
-    if (ptsSubEl) ptsSubEl.textContent = `From ${dsRow.played} League Fixtures`;
+    if (ptsSubEl) ptsSubEl.textContent = (dsRow.played || 0) === 0 ? '8 Daystar League Fixtures' : `From ${dsRow.played} League Fixtures`;
     if (recEl) recEl.textContent = `${dsRow.won || 0}W - ${dsRow.drawn || 0}D - ${dsRow.lost || 0}L`;
-    if (recSubEl) recSubEl.textContent = (dsRow.lost || 0) === 0 ? 'Undefeated Season' : `${dsRow.won || 0} Victories Recorded`;
+    if (recSubEl) recSubEl.textContent = (dsRow.played || 0) === 0 ? 'Match Day 1 vs Mvara Boys' : ((dsRow.lost || 0) === 0 ? 'Undefeated Season' : `${dsRow.won || 0} Victories Recorded`);
     if (gdEl) gdEl.textContent = `${dsRow.gd} GD`;
     if (gdSubEl) gdSubEl.textContent = `${dsRow.gf || 0} Scored · ${dsRow.ga || 0} Conceded`;
   }
@@ -2647,13 +2660,237 @@ function closeBulletinViewModal() {
   document.body.style.overflow = '';
 }
 
+function renderFullLeagueSchedule() {
+  const container = document.getElementById('fullLeagueFixturesContainer');
+  if (!container) return;
+
+  fetch('data/season-2026-2027-fixtures.json')
+    .then(r => (r.ok ? r.json() : Promise.reject(new Error('Failed to load schedule'))))
+    .then(schedule => {
+      const fixtures = Array.isArray(schedule.fixtures) ? schedule.fixtures : [];
+      if (!fixtures.length) return;
+
+      const byMd = {};
+      fixtures.forEach(f => {
+        const key = f.matchday || 1;
+        if (!byMd[key]) byMd[key] = [];
+        byMd[key].push(f);
+      });
+
+      const mdHtml = Object.keys(byMd).sort((a, b) => Number(a) - Number(b)).map(md => {
+        const rows = byMd[md];
+        const first = rows[0] || {};
+        return `
+          <div style="margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff">
+            <div style="background:#071d3b;color:#fff;padding:10px 16px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+              <span>MATCH DAY ${escapeHtml(md)}</span>
+              <span style="color:var(--gold)">${escapeHtml(first.displayDate || '')}${first.day ? ' · ' + escapeHtml(first.day) : ''}</span>
+            </div>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px">
+                <thead>
+                  <tr style="background:#f8fafc;color:var(--text-muted);text-align:left;border-bottom:1px solid var(--border)">
+                    <th style="padding:8px 12px;width:54px">S/No</th>
+                    <th style="padding:8px 12px">Home Team</th>
+                    <th style="padding:8px 12px;width:44px;text-align:center">Vs</th>
+                    <th style="padding:8px 12px">Away Team</th>
+                    <th style="padding:8px 12px">Time</th>
+                    <th style="padding:8px 12px">Venue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map(m => {
+                    const isDs = String(m.home || '').includes('DAYSTAR') || String(m.away || '').includes('DAYSTAR');
+                    return `
+                      <tr style="border-bottom:1px solid #f1f5f9;${isDs ? 'background:#fff5f5;font-weight:800;color:var(--navy)' : ''}">
+                        <td style="padding:8px 12px">${escapeHtml(m.sno)}.</td>
+                        <td style="padding:8px 12px;${String(m.home || '').includes('DAYSTAR') ? 'color:var(--red)' : ''}">${escapeHtml(m.home)}</td>
+                        <td style="padding:8px 12px;text-align:center;color:var(--text-muted)">Vs</td>
+                        <td style="padding:8px 12px;${String(m.away || '').includes('DAYSTAR') ? 'color:var(--red)' : ''}">${escapeHtml(m.away)}</td>
+                        <td style="padding:8px 12px">${escapeHtml(m.time || '4:00PM')}</td>
+                        <td style="padding:8px 12px">${escapeHtml(m.venue)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div style="margin-top:36px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:2px solid var(--navy);padding-bottom:10px">
+            <div>
+              <span class="academy-head-tag">OFFICIAL ADFA FIXTURE SHEET · 2026–2027</span>
+              <h3 style="font-size:19px;font-weight:900;color:var(--navy);margin:4px 0 2px">Complete Arua City Zone 5th Division Schedule (All 36 Fixtures)</h3>
+              <p style="font-size:12px;color:var(--text-muted);margin:0">9 Participating Clubs · Match Days 1–9 · ${escapeHtml(schedule.note || 'Fixtures are subject to changes')}</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a href="data/official-fixtures-2026-2027.html" class="hero-btn" style="padding:8px 13px;font-size:11px">📄 Printable Official Sheet</a>
+              <a href="data/season-2026-2027-fixtures.csv" download class="hero-btn" style="background:#0f766e;padding:8px 13px;font-size:11px">⬇ CSV</a>
+              <a href="data/season-2026-2027.ics" download class="hero-btn" style="background:var(--navy);padding:8px 13px;font-size:11px">📅 Calendar (.ics)</a>
+            </div>
+          </div>
+          ${mdHtml}
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-size:12px;color:var(--navy);display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between">
+            <span><b>Competitions Chairperson:</b> Atibuni Denis aka Diago (0394843591)</span>
+            <span><b>DFA Chairperson:</b> Apangu Rashid (0785560486)</span>
+            <span><b>Vice Chairperson:</b> Moses Buatre (0786777090)</span>
+          </div>
+        </div>
+      `;
+    })
+    .catch(() => {});
+}
+
+function getBrandIdentity() {
+  const fallback = {
+    clubName: 'DAYSTAR UNITED FC',
+    shortName: 'Daystar United FC',
+    seoTitle: 'Daystar United FC',
+    seoDescription: 'Official website of Daystar United FC in Oluko Subcounty, Ayivu East, Arua City, Uganda. Fixtures, standings, squad and youth academy.',
+    seoKeywords: 'Daystar United FC, Daystar FC, Arua City football, West Nile Regional League, Oluko, Ayivu East',
+    motto: 'NEVER GIVE UP'
+  };
+  try {
+    const content = getPublicContent();
+    if (content && content.brandIdentity) {
+      return { ...fallback, ...content.brandIdentity };
+    }
+    const rawDb = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+    if (rawDb) {
+      const parsedDb = JSON.parse(rawDb);
+      if (parsedDb && parsedDb.profile) {
+        return {
+          ...fallback,
+          clubName: parsedDb.profile.clubName || fallback.clubName,
+          shortName: parsedDb.profile.shortName || parsedDb.profile.clubName || fallback.shortName,
+          seoTitle: parsedDb.profile.seoTitle || parsedDb.profile.shortName || fallback.seoTitle,
+          seoDescription: parsedDb.profile.seoDescription || fallback.seoDescription,
+          seoKeywords: parsedDb.profile.seoKeywords || fallback.seoKeywords,
+          motto: parsedDb.profile.motto || fallback.motto
+        };
+      }
+    }
+  } catch (e) {}
+  return fallback;
+}
+
+function setMetaContent(selector, content) {
+  if (!content) return;
+  const el = document.querySelector(selector);
+  if (el) el.setAttribute('content', content);
+}
+
+function syncClubBrandingAcrossDOM(overrideBrand = null) {
+  const b = overrideBrand ? { ...getBrandIdentity(), ...overrideBrand } : getBrandIdentity();
+  const displayName = (b.clubName || 'DAYSTAR UNITED FC').trim();
+  const shortName = (b.shortName || displayName).trim();
+  const seoTitle = (b.seoTitle || shortName).trim();
+  const motto = (b.motto || 'NEVER GIVE UP').trim();
+
+  // Header & Footer Brand Text
+  const brandH1 = document.querySelector('.brand-text h1');
+  if (brandH1) brandH1.textContent = displayName;
+
+  const brandSub = document.querySelector('.brand-text p');
+  if (brandSub) brandSub.textContent = `COMMUNITY-BASED ORGANISATION · ${motto} · ARUA CITY`;
+
+  const footerBrand = document.querySelector('.site-footer .footer-col:first-child h4');
+  if (footerBrand) footerBrand.textContent = displayName;
+
+  const footerBottomFirst = document.querySelector('.footer-bottom > div:first-child');
+  if (footerBottomFirst) footerBottomFirst.innerHTML = `&copy; ${new Date().getFullYear()} ${escapeHtml(shortName)} (CBO). All Rights Reserved.`;
+
+  // Concise Search & AI Title + Meta Tags
+  const path = (window.location.pathname || '').toLowerCase();
+  let pagePrefix = '';
+  if (path.includes('news.html')) pagePrefix = 'News';
+  else if (path.includes('fixtures.html')) pagePrefix = 'Fixtures';
+  else if (path.includes('standings.html')) pagePrefix = 'Standings';
+  else if (path.includes('squad.html')) pagePrefix = 'Squad';
+  else if (path.includes('academy.html')) pagePrefix = 'Academy';
+  else if (path.includes('404.html')) pagePrefix = 'Page Not Found';
+
+  const resolvedTitle = pagePrefix ? `${pagePrefix} | ${shortName}` : seoTitle;
+  document.title = resolvedTitle;
+
+  setMetaContent('meta[name="application-name"]', shortName);
+  setMetaContent('meta[property="og:site_name"]', shortName);
+  setMetaContent('meta[property="og:title"]', resolvedTitle);
+  setMetaContent('meta[name="twitter:title"]', resolvedTitle);
+  if (b.seoDescription) {
+    setMetaContent('meta[name="description"]', b.seoDescription);
+    setMetaContent('meta[property="og:description"]', b.seoDescription);
+    setMetaContent('meta[name="twitter:description"]', b.seoDescription);
+  }
+  if (b.seoKeywords) {
+    setMetaContent('meta[name="keywords"]', b.seoKeywords);
+  }
+
+  // Update JSON-LD Structured Data for AI & Search Crawlers
+  document.querySelectorAll('script[type="application/ld+json"]').forEach(script => {
+    try {
+      const json = JSON.parse(script.textContent || '{}');
+      if (json['@type'] === 'WebSite') {
+        json.name = shortName;
+        json.alternateName = Array.from(new Set([displayName, shortName].filter(Boolean)));
+        script.textContent = JSON.stringify(json, null, 2);
+      } else if (json['@type'] === 'SportsTeam') {
+        json.name = shortName;
+        json.slogan = motto;
+        if (b.seoDescription) json.description = b.seoDescription;
+        json.alternateName = Array.from(new Set([displayName, shortName, ...(json.alternateName || [])].filter(Boolean)));
+        script.textContent = JSON.stringify(json, null, 2);
+      } else if (json.publisher && json.publisher['@type'] === 'SportsTeam') {
+        json.publisher.name = shortName;
+        script.textContent = JSON.stringify(json, null, 2);
+      } else if (json.parentOrganization && json.parentOrganization['@type'] === 'SportsTeam') {
+        json.parentOrganization.name = shortName;
+        script.textContent = JSON.stringify(json, null, 2);
+      }
+    } catch (e) {}
+  });
+}
+
+function fetchPublicProfileFromApi() {
+  if (!window.location.protocol.startsWith('http')) return;
+  fetch(`${PUBLIC_API_BASE}/public/profile`, { signal: AbortSignal.timeout(1500) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(prof => {
+      if (!prof || typeof prof !== 'object') return;
+      const mapped = {
+        clubName: prof.club_name || 'DAYSTAR UNITED FC',
+        shortName: prof.short_name || prof.club_name || 'Daystar United FC',
+        seoTitle: prof.seo_title || prof.short_name || prof.club_name || 'Daystar United FC',
+        seoDescription: prof.seo_description || '',
+        seoKeywords: prof.seo_keywords || '',
+        motto: prof.motto || 'NEVER GIVE UP'
+      };
+      try {
+        const current = getPublicContent();
+        current.brandIdentity = { ...(current.brandIdentity || {}), ...mapped };
+        localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(current));
+      } catch (e) {}
+      syncClubBrandingAcrossDOM(mapped);
+    })
+    .catch(() => {});
+}
+
 // Auto-detect page and initialize
 document.addEventListener('DOMContentLoaded', () => {
   initMobileNavigation();
+  syncClubBrandingAcrossDOM();
+  fetchPublicProfileFromApi();
   syncSocialLinksAcrossDOM();
   if (document.getElementById('homeHeroBanner')) renderHomePage();
   if (document.getElementById('newsHeroBanner')) renderNewsPage();
-  if (document.getElementById('fixturesListContainer')) renderFixturesPage();
+  if (document.getElementById('fixturesListContainer')) {
+    renderFixturesPage();
+    renderFullLeagueSchedule();
+  }
   if (document.querySelector('#fullStandingsTable')) renderStandingsPage();
   if (document.getElementById('squadFullRosterContainer')) renderSquadPage();
   if (document.getElementById('academyPageContent')) renderAcademyPage();

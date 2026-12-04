@@ -12,6 +12,10 @@ class ProfileController extends Controller
     {
         $profile = ClubProfile::firstOrCreate([], [
             'club_name' => 'DAYSTAR UNITED FC',
+            'short_name' => 'Daystar United FC',
+            'seo_title' => 'Daystar United FC',
+            'seo_description' => 'Official website of Daystar United FC in Oluko Subcounty, Ayivu East, Arua City, Uganda. Fixtures, standings, squad and youth academy.',
+            'seo_keywords' => 'Daystar United FC, Daystar FC, Arua City football, West Nile Regional League, Oluko, Ayivu East',
             'founded' => '2015',
             'location' => 'Oluko Subcounty, Ayivu East Constituency, Arua / Ayivu / Oluko',
             'home_ground' => 'Alua Primary School Playground',
@@ -33,6 +37,10 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'club_name' => 'nullable|string|max:255',
+            'short_name' => 'nullable|string|max:100',
+            'seo_title' => 'nullable|string|max:120',
+            'seo_description' => 'nullable|string|max:320',
+            'seo_keywords' => 'nullable|string|max:320',
             'founded' => 'nullable|string|max:10',
             'location' => 'nullable|string|max:255',
             'home_ground' => 'nullable|string|max:255',

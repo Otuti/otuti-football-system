@@ -1,0 +1,46 @@
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Who is Daystar United FC?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Daystar United Football Club is a registered Community-Based Organisation (CBO) founded in 2015 in Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda. Its motto is 'NEVER GIVE UP'."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which league does Daystar United FC play in for the 2026-2027 season?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Daystar United competes in the Arua District Football Association (ADFA) Arua City Zone 5th Division 2026-2027 Season alongside Cloud 9, Ombaci SC, Elite SC, Mvara Boys, Tanganyika, Abi-Zardi FC, Ediofe FC, and Nyayia FC."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where does Daystar United FC play its home matches?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "All Daystar United FC home matches are played at Alua Primary School Playground (Alua P/S) in Oluko Subcounty, Ayivu East Constituency, Arua City, Uganda, with 4:00 PM EAT kickoffs and free general community admission."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "When is Daystar United FC's first match of the 2026-2027 season?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Match Day 1 is on Tuesday, 08/12/2026 at 4:00 PM: Daystar United vs Mvara Boys at Alua Primary School Playground (Alua P/S)."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can young players join the Daystar Youth Football Academy?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Youth aged 8 to 20 (U-12 Cubs, U-15 Juniors, U-17 Youth, and U-20 Reserves) can register online on academy.html or attend Saturday morning evaluation trials at Alua Primary School Playground."
+      }
+    }
+  ]
+}

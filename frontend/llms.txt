@@ -1,0 +1,27 @@
+# Daystar United FC (Oluko, Ayivu East, Arua City, Uganda)
+
+> Official website, match center, youth football academy, and open-data repository for Daystar United Football Club — a registered Community-Based Organisation (CBO) founded in 2015, playing home matches at Alua Primary School Playground in Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda. Motto: "NEVER GIVE UP". Competing in the Arua District Football Association (ADFA) Arua City Zone 5th Division 2026–2027 Season (affiliated to FUFA).
+
+## Core Public Pages
+- [Home & Club Overview](index.html): Featured club news, next match countdown, latest results, standings preview, youth academy spotlight, and official club bulletins.
+- [News & Match Reports](news.html): Official matchday previews, full-time match reports, grassroots clinic stories, and executive announcements.
+- [Fixtures & Results (2026–2027 Season)](fixtures.html): Complete ADFA Arua City Zone 5th Division 2026–2027 schedule (Match Days 1–9, 36 official fixtures), live countdown, and venue admission guide.
+- [League Standings](standings.html): Arua City Zone 5th Division table, team records, goal differential, and season leaders.
+- [First Team Squad & Technical Staff](squad.html): Senior squad roster, jersey numbers, positions, appearances, goals, clean sheets, and coaching bench led by Head Coach & Captain Otuti Ronald.
+- [Daystar Youth Football Academy](academy.html): Grassroots football & academic mentorship cohorts (U-12 Cubs, U-15 Juniors, U-17 Youth, U-20 Reserves) with Saturday morning trials at Alua Primary School Playground.
+
+## Official Open Data & Machine-Readable Files
+- [Complete AI Knowledge Base (Markdown)](llms-full.txt): Full structured text reference with club profile, all 9 clubs, all 36 official 2026–2027 fixtures, DFA officials, squad, and academy details.
+- [Official Printable 2026–2027 Fixture Sheet](data/official-fixtures-2026-2027.html): Complete ADFA Arua City Zone 5th Division 2026–2027 fixture sheet across Match Days 1–9.
+- [2026–2027 Season Fixtures (JSON)](data/season-2026-2027-fixtures.json): All 36 official fixtures, dates, kickoff times (4:00 PM), venues, and ADFA officials.
+- [2026–2027 Season Fixtures (CSV)](data/season-2026-2027-fixtures.csv): Downloadable spreadsheet of all 36 fixtures in Arua City Zone 5th Division.
+- [Daystar United 2026–2027 Match Calendar (ICS)](data/season-2026-2027.ics): Importable iCalendar schedule for Daystar United FC matches.
+- [Arua City Zone 5th Division Clubs (JSON)](data/clubs-arua-city-zone.json): All 9 participating clubs and ADFA leadership contacts.
+- [Club Profile (JSON)](data/club-profile.json): Registered CBO identity, motto, home ground, secretariat contact, and social channels.
+- [League Standings Data (JSON)](data/standings.json): Current 9-club league standings dataset.
+- [First Team Squad Data (JSON)](data/squad.json): Complete player roster and technical staff dataset.
+- [Youth Academy Data (JSON)](data/academy.json): Divisions, trial schedule, and safeguarding charter.
+- [Club News Data (JSON)](data/news.json): Full news articles and official bulletins.
+- [Club FAQ for AI & Search (JSON)](data/faq.json): Verified answers to common questions about Daystar United FC.
+- [RSS 2.0 Feed](feed.xml): Latest club announcements and matchday updates.
+- [XML Sitemap](sitemap.xml): Complete index of public pages and data endpoints.

@@ -1,0 +1,46 @@
+{
+  "@context": "https://schema.org",
+  "@type": "SportsTeam",
+  "name": "Daystar United FC",
+  "alternateName": ["Daystar United Football Club", "Daystar United", "Daystar FC Oluko"],
+  "sport": "Association Football",
+  "foundingDate": "2015",
+  "slogan": "NEVER GIVE UP",
+  "description": "Daystar United Football Club is a registered Community-Based Organisation (CBO) founded in 2015 in Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda, competing in the Arua District Football Association (ADFA) Arua City Zone 5th Division.",
+  "legalStatus": "Registered Community-Based Organisation (CBO)",
+  "memberOf": {
+    "@type": "SportsOrganization",
+    "name": "Arua District Football Association (ADFA) — Arua City Zone 5th Division",
+    "parentOrganization": {
+      "@type": "SportsOrganization",
+      "name": "Federation of Uganda Football Associations (FUFA)"
+    }
+  },
+  "location": {
+    "@type": "Place",
+    "name": "Alua Primary School Playground (Alua P/S)",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Alua Primary School Playground, Oluko Subcounty",
+      "addressLocality": "Ayivu East, Arua City",
+      "addressRegion": "West Nile Region",
+      "addressCountry": "UG"
+    }
+  },
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "telephone": "+256772123456",
+    "email": "info@daystarunitedfc.org",
+    "contactType": "Club Secretariat"
+  },
+  "sameAs": [
+    "https://github.com/Otuti/otuti-football-system",
+    "https://whatsapp.com/channel/0029Vb7FBv2F6smuWt0nRB1V",
+    "https://chat.whatsapp.com/KKgrq2TVrYV92dT6dgmdLQ?s=sh&p=a&iam=2",
+    "https://www.facebook.com/share/g/1DiT8HZDSH/",
+    "https://youtube.com/@daystarunitedfcoluko8716?si=MFIQadNdad23oqTX",
+    "https://twitter.com/DaystarFC_Arua",
+    "https://instagram.com/DaystarUnitedFC",
+    "https://tiktok.com/@DaystarUnitedFC"
+  ]
+}

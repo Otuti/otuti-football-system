@@ -1,0 +1,70 @@
+{
+  "association": "Arua District Football Association",
+  "affiliation": "Federation of Uganda Football Associations (FUFA)",
+  "address": "P.O. Box 1, Arua District",
+  "competition": "Arua City Zone — 5th Division",
+  "season": "2026-2027",
+  "note": "Fixtures are subject to changes",
+  "officials": {
+    "competitionsChairperson": { "name": "Atibuni Denis aka Diago", "phone": "0394843591" },
+    "dfaChairperson": { "name": "Apangu Rashid", "phone": "0785560486" },
+    "viceChairperson": { "name": "Moses Buatre", "phone": "0786777090" }
+  },
+  "clubs": [
+    "CLOUD 9",
+    "OMBACI SC",
+    "DAYSTAR UNITED",
+    "ELITE SC",
+    "MVARA BOYS",
+    "TANGANYIKA",
+    "ABI-ZARDI FC",
+    "EDIOFE FC",
+    "NYAYIA FC"
+  ],
+  "fixtures": [
+    { "sno": 1, "matchday": 1, "date": "2026-12-08", "displayDate": "08/12/2026", "day": "Tuesday", "home": "EDIOFE FC", "away": "TANGANYIKA FC", "time": "4:00PM", "venue": "EDIOFE P/S" },
+    { "sno": 2, "matchday": 1, "date": "2026-12-08", "displayDate": "08/12/2026", "day": "Tuesday", "home": "DAYSTAR UNITED", "away": "MVARA BOYS", "time": "4:00PM", "venue": "ALUA P/S" },
+    { "sno": 3, "matchday": 1, "date": "2026-12-08", "displayDate": "08/12/2026", "day": "Tuesday", "home": "NYAYIA FC", "away": "ABI-ZARDI FC", "time": "4:00PM", "venue": "JIAKO P/S" },
+    { "sno": 4, "matchday": 1, "date": "2026-12-08", "displayDate": "08/12/2026", "day": "Tuesday", "home": "ELITE SOCCER", "away": "CLOUD 9", "time": "4:00PM", "venue": "POLICE GROUND" },
+
+    { "sno": 5, "matchday": 2, "date": "2026-12-11", "displayDate": "11/12/2026", "day": "Friday", "home": "MVARA BOYS", "away": "OMBACI SC", "time": "4:00PM", "venue": "CORE PTC" },
+    { "sno": 6, "matchday": 2, "date": "2026-12-11", "displayDate": "11/12/2026", "day": "Friday", "home": "TANGANYIKA FC", "away": "NYAYIA FC", "time": "4:00PM", "venue": "BARIFA" },
+    { "sno": 7, "matchday": 2, "date": "2026-12-11", "displayDate": "11/12/2026", "day": "Friday", "home": "CLOUD 9", "away": "DAYSTAR UNITED", "time": "4:00PM", "venue": "ARUA P/S" },
+    { "sno": 8, "matchday": 2, "date": "2026-12-11", "displayDate": "11/12/2026", "day": "Friday", "home": "ABI-ZARDI FC", "away": "ELITE SOCCER", "time": "4:00PM", "venue": "ABI" },
+
+    { "sno": 9, "matchday": 3, "date": "2026-12-15", "displayDate": "15/12/2026", "day": "Tuesday", "home": "NYAYIA FC", "away": "EDIOFE FC", "time": "4:00PM", "venue": "JIAKO P/S" },
+    { "sno": 10, "matchday": 3, "date": "2026-12-15", "displayDate": "15/12/2026", "day": "Tuesday", "home": "OMBACI SC", "away": "CLOUD 9", "time": "4:00PM", "venue": "ALIBA P/S" },
+    { "sno": 11, "matchday": 3, "date": "2026-12-15", "displayDate": "15/12/2026", "day": "Tuesday", "home": "ELITE SOCCER", "away": "TANGANYIKA FC", "time": "4:00PM", "venue": "POLICE GROUND" },
+    { "sno": 12, "matchday": 3, "date": "2026-12-15", "displayDate": "15/12/2026", "day": "Tuesday", "home": "DAYSTAR UNITED", "away": "ABI-ZARDI FC", "time": "4:00PM", "venue": "ALUA P/S" },
+
+    { "sno": 13, "matchday": 4, "date": "2026-12-18", "displayDate": "18/12/2026", "day": "Friday", "home": "CLOUD 9", "away": "MVARA BOYS", "time": "4:00PM", "venue": "ARUA P/S" },
+    { "sno": 14, "matchday": 4, "date": "2026-12-18", "displayDate": "18/12/2026", "day": "Friday", "home": "EDIOFE FC", "away": "ELITE SOCCER", "time": "4:00PM", "venue": "EDIOFE P/S" },
+    { "sno": 15, "matchday": 4, "date": "2026-12-18", "displayDate": "18/12/2026", "day": "Friday", "home": "ABI-ZARDI FC", "away": "OMBACI SC", "time": "4:00PM", "venue": "ABI" },
+    { "sno": 16, "matchday": 4, "date": "2026-12-18", "displayDate": "18/12/2026", "day": "Friday", "home": "TANGANYIKA FC", "away": "DAYSTAR UNITED", "time": "4:00PM", "venue": "BARIFA" },
+
+    { "sno": 17, "matchday": 5, "date": "2026-12-22", "displayDate": "22/12/2026", "day": "Tuesday", "home": "ELITE SOCCER", "away": "NYAYIA FC", "time": "4:00PM", "venue": "POLICE GROUND" },
+    { "sno": 18, "matchday": 5, "date": "2026-12-22", "displayDate": "22/12/2026", "day": "Tuesday", "home": "MVARA BOYS", "away": "ABI-ZARDI FC", "time": "4:00PM", "venue": "CORE PTC" },
+    { "sno": 19, "matchday": 5, "date": "2026-12-22", "displayDate": "22/12/2026", "day": "Tuesday", "home": "DAYSTAR UNITED", "away": "EDIOFE FC", "time": "4:00PM", "venue": "ALUA P/S" },
+    { "sno": 20, "matchday": 5, "date": "2026-12-22", "displayDate": "22/12/2026", "day": "Tuesday", "home": "OMBACI SC", "away": "TANGANYIKA FC", "time": "4:00PM", "venue": "ALIBA P/S" },
+
+    { "sno": 21, "matchday": 6, "date": "2027-01-05", "displayDate": "05/01/2027", "day": "Thursday (as listed)", "home": "ABI-ZARDI FC", "away": "CLOUD 9", "time": "4:00PM", "venue": "ABI" },
+    { "sno": 22, "matchday": 6, "date": "2027-01-05", "displayDate": "05/01/2027", "day": "Thursday (as listed)", "home": "NYAYIA FC", "away": "DAYSTAR UNITED", "time": "4:00PM", "venue": "JIAKO P/S" },
+    { "sno": 23, "matchday": 6, "date": "2027-01-05", "displayDate": "05/01/2027", "day": "Thursday (as listed)", "home": "TANGANYIKA FC", "away": "MVARA BOYS", "time": "4:00PM", "venue": "BARIFA" },
+    { "sno": 24, "matchday": 6, "date": "2027-01-05", "displayDate": "05/01/2027", "day": "Thursday (as listed)", "home": "EDIOFE FC", "away": "OMBACI SC", "time": "4:00PM", "venue": "EDIOFE P/S" },
+
+    { "sno": 25, "matchday": 7, "date": "2027-01-08", "displayDate": "08/01/2027", "day": "Monday (as listed)", "home": "DAYSTAR UNITED", "away": "ELITE SOCCER", "time": "4:00PM", "venue": "ALUA P/S" },
+    { "sno": 26, "matchday": 7, "date": "2027-01-08", "displayDate": "08/01/2027", "day": "Monday (as listed)", "home": "CLOUD 9", "away": "TANGANYIKA FC", "time": "4:00PM", "venue": "ARUA P/S" },
+    { "sno": 27, "matchday": 7, "date": "2027-01-08", "displayDate": "08/01/2027", "day": "Monday (as listed)", "home": "OMBACI SC", "away": "NYAYIA FC", "time": "4:00PM", "venue": "ALIBA P/S" },
+    { "sno": 28, "matchday": 7, "date": "2027-01-08", "displayDate": "08/01/2027", "day": "Monday (as listed)", "home": "MVARA BOYS", "away": "EDIOFE FC", "time": "4:00PM", "venue": "CORE PTC" },
+
+    { "sno": 29, "matchday": 8, "date": "2027-01-12", "displayDate": "12/01/2027", "day": "Thursday (as listed)", "home": "TANGANYIKA FC", "away": "ABI-ZARDI FC", "time": "4:00PM", "venue": "BARIFA" },
+    { "sno": 30, "matchday": 8, "date": "2027-01-12", "displayDate": "12/01/2027", "day": "Thursday (as listed)", "home": "ELITE SOCCER", "away": "OMBACI SC", "time": "4:00PM", "venue": "POLICE GROUND" },
+    { "sno": 31, "matchday": 8, "date": "2027-01-12", "displayDate": "12/01/2027", "day": "Thursday (as listed)", "home": "EDIOFE FC", "away": "CLOUD 9", "time": "4:00PM", "venue": "EDIOFE P/S" },
+    { "sno": 32, "matchday": 8, "date": "2027-01-12", "displayDate": "12/01/2027", "day": "Thursday (as listed)", "home": "NYAYIA FC", "away": "MVARA BOYS", "time": "4:00PM", "venue": "JIAKO P/S" },
+
+    { "sno": 33, "matchday": 9, "date": "2027-01-15", "displayDate": "15/01/2027", "day": "Monday (as listed)", "home": "OMBACI SC", "away": "DAYSTAR UNITED", "time": "4:00PM", "venue": "ALIBA P/S" },
+    { "sno": 34, "matchday": 9, "date": "2027-01-15", "displayDate": "15/01/2027", "day": "Monday (as listed)", "home": "ABI-ZARDI FC", "away": "EDIOFE FC", "time": "4:00PM", "venue": "ABI" },
+    { "sno": 35, "matchday": 9, "date": "2027-01-15", "displayDate": "15/01/2027", "day": "Monday (as listed)", "home": "MVARA BOYS", "away": "ELITE SOCCER", "time": "4:00PM", "venue": "CORE PTC" },
+    { "sno": 36, "matchday": 9, "date": "2027-01-15", "displayDate": "15/01/2027", "day": "Monday (as listed)", "home": "CLOUD 9", "away": "NYAYIA FC", "time": "4:00PM", "venue": "ARUA P/S" }
+  ]
+}

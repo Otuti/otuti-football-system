@@ -1,0 +1,12 @@
+{
+  "name": "Daystar Youth Football Academy",
+  "homeGround": "Alua Primary School Playground, Oluko Subcounty, Ayivu East, Arua City, Uganda",
+  "trials": "Free open evaluation trials every Saturday morning at Alua Primary School Playground",
+  "divisions": [
+    { "code": "U-12", "title": "U-12 Cubs", "ages": "8-12", "focus": "Ball mastery, coordination, teamwork & fun" },
+    { "code": "U-15", "title": "U-15 Juniors", "ages": "13-15", "focus": "Tactical foundations, passing & positional discipline" },
+    { "code": "U-17", "title": "U-17 Youth", "ages": "16-17", "focus": "Elite regional competition & physical conditioning" },
+    { "code": "U-20", "title": "U-20 Reserves", "ages": "18-20", "focus": "Senior first-team feeder squad & leadership" }
+  ],
+  "enrollmentUrl": "../academy.html#enrollmentFormSection"
+}

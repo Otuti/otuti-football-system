@@ -14,6 +14,10 @@ const AUDIT_KEY = 'daystar_audit_log';
 
 const DEFAULT_PROFILE = {
   clubName: 'DAYSTAR UNITED FC',
+  shortName: 'Daystar United FC',
+  seoTitle: 'Daystar United FC',
+  seoDescription: 'Official website of Daystar United FC in Oluko Subcounty, Ayivu East, Arua City, Uganda. Fixtures, standings, squad and youth academy.',
+  seoKeywords: 'Daystar United FC, Daystar FC, Arua City football, West Nile Regional League, Oluko, Ayivu East',
   founded: '2015',
   location: 'Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda',
   homeGround: 'Alua Primary School Playground',
@@ -557,6 +561,154 @@ function saveDB() {
   }
 }
 
+function applyBrandToPortalDOM(profile = db.profile) {
+  const p = { ...DEFAULT_PROFILE, ...(profile || {}) };
+  const displayName = (p.clubName || DEFAULT_PROFILE.clubName).trim();
+  const shortName = (p.shortName || displayName || 'Daystar United FC').trim();
+  const motto = (p.motto || DEFAULT_PROFILE.motto).trim();
+
+  const topTitle = document.getElementById('topbarClubTitle') || document.querySelector('.topbar h1');
+  if (topTitle) topTitle.textContent = displayName;
+
+  const topSub = document.getElementById('topbarClubSub') || document.querySelector('.topbar p');
+  if (topSub) topSub.innerHTML = `COMMUNITY-BASED ORGANISATION <i>•</i> ${esc(motto)}`;
+
+  const sideBrand = document.querySelector('.sidebar .brand strong');
+  if (sideBrand) sideBrand.textContent = displayName;
+
+  const sideFoot = document.querySelector('.sidebar-foot small');
+  if (sideFoot) sideFoot.textContent = `${displayName} · OPERATIONS`;
+
+  const sideMotto = document.querySelector('.sidebar-foot b');
+  if (sideMotto) sideMotto.textContent = motto;
+
+  const loginName = document.querySelector('.login-club-name');
+  if (loginName) loginName.textContent = displayName;
+
+  const loginMobileName = document.querySelector('.login-mobile-brand strong');
+  if (loginMobileName) loginMobileName.textContent = displayName;
+
+  const loginMotto = document.querySelector('.login-motto-badge');
+  if (loginMotto) loginMotto.textContent = `"${motto}"`;
+
+  document.title = `Portal | ${shortName}`;
+}
+
+function syncBrandEverywhere(updatedFields = {}, opts = {}) {
+  db.profile = { ...DEFAULT_PROFILE, ...(db.profile || {}), ...updatedFields };
+  saveDB();
+
+  try {
+    const content = loadPublicContent();
+    content.brandIdentity = {
+      clubName: db.profile.clubName,
+      shortName: db.profile.shortName || db.profile.clubName,
+      seoTitle: db.profile.seoTitle || db.profile.shortName || db.profile.clubName,
+      seoDescription: db.profile.seoDescription || DEFAULT_PROFILE.seoDescription,
+      seoKeywords: db.profile.seoKeywords || DEFAULT_PROFILE.seoKeywords,
+      motto: db.profile.motto || DEFAULT_PROFILE.motto,
+      founded: db.profile.founded || DEFAULT_PROFILE.founded,
+      location: db.profile.location || DEFAULT_PROFILE.location,
+      homeGround: db.profile.homeGround || DEFAULT_PROFILE.homeGround,
+      email: db.profile.email || DEFAULT_PROFILE.email,
+      phone: db.profile.phone || DEFAULT_PROFILE.phone,
+      updatedAt: new Date().toISOString()
+    };
+    savePublicContent(content);
+  } catch (e) {}
+
+  applyBrandToPortalDOM(db.profile);
+
+  if (!opts.skipApi && isConnectedToBackend && currentUser?.token) {
+    apiRequest('/profile', {
+      method: 'PUT',
+      body: JSON.stringify({
+        club_name: db.profile.clubName,
+        short_name: db.profile.shortName,
+        seo_title: db.profile.seoTitle,
+        seo_description: db.profile.seoDescription,
+        seo_keywords: db.profile.seoKeywords,
+        founded: db.profile.founded,
+        location: db.profile.location,
+        home_ground: db.profile.homeGround,
+        po_box: db.profile.poBox,
+        email: db.profile.email,
+        phone: db.profile.phone,
+        motto: db.profile.motto,
+        colors: db.profile.colors,
+        vision: db.profile.vision,
+        mission: db.profile.mission
+      })
+    }).catch(() => {});
+  }
+}
+
+function buildClubProfileSchemaObject(profile = db.profile) {
+  const p = { ...DEFAULT_PROFILE, ...(profile || {}) };
+  const shortName = (p.shortName || p.clubName || 'Daystar United FC').trim();
+  const keywords = String(p.seoKeywords || '').split(',').map(s => s.trim()).filter(Boolean);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SportsTeam',
+    name: shortName,
+    alternateName: Array.from(new Set([p.clubName, shortName, ...keywords.slice(0, 4)].filter(Boolean))),
+    sport: 'Association Football',
+    foundingDate: p.founded || '2015',
+    slogan: p.motto || 'NEVER GIVE UP',
+    description: p.seoDescription || DEFAULT_PROFILE.seoDescription,
+    legalStatus: 'Registered Community-Based Organisation (CBO)',
+    memberOf: {
+      '@type': 'SportsOrganization',
+      name: 'Arua District Football Association (ADFA) — Arua City Zone 5th Division',
+      parentOrganization: {
+        '@type': 'SportsOrganization',
+        name: 'Federation of Uganda Football Associations (FUFA)'
+      }
+    },
+    location: {
+      '@type': 'Place',
+      name: p.homeGround || 'Alua Primary School Playground (Alua P/S)',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: p.homeGround || 'Alua Primary School Playground, Oluko Subcounty',
+        addressLocality: p.location || 'Ayivu East, Arua City',
+        addressRegion: 'West Nile Region',
+        addressCountry: 'UG'
+      }
+    },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: p.phone || '+256772123456',
+      email: p.email || 'info@daystarunitedfc.org',
+      contactType: 'Club Secretariat'
+    }
+  };
+}
+
+function exportClubProfileJson() {
+  const schemaObj = buildClubProfileSchemaObject(db.profile);
+  const blob = new Blob([JSON.stringify(schemaObj, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'club-profile.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Downloaded updated club-profile.json for search engines & AI crawlers!', 'success');
+}
+
+function copyLlmsHeaderSnippet() {
+  const p = { ...DEFAULT_PROFILE, ...(db.profile || {}) };
+  const shortName = (p.shortName || p.clubName || 'Daystar United FC').trim();
+  const snippet = `# ${shortName}\n\n> ${p.seoDescription || DEFAULT_PROFILE.seoDescription} Official name: ${p.clubName}. Motto: "${p.motto}". Home ground: ${p.homeGround}.`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(snippet).then(() => {
+      toast('Copied AI llms.txt header snippet to clipboard!', 'success');
+    }).catch(() => toast('Could not copy automatically.', 'error'));
+  } else {
+    toast('Clipboard API unavailable in this browser.', 'error');
+  }
+}
+
 function loadAuditLogs() {
   try {
     const raw = localStorage.getItem(AUDIT_KEY);
@@ -635,6 +787,9 @@ async function initApp() {
     isConnectedToBackend = false;
     updateStatusBadge(false);
   }
+
+  // Apply saved club branding immediately
+  applyBrandToPortalDOM(db.profile);
 
   // Check existing session
   const session = getSession();
@@ -723,7 +878,10 @@ function showApp() {
     }
   });
 
+  applyBrandToPortalDOM(db.profile);
+  startAlarmMonitor();
   setPage('dashboard');
+  updateNotificationBell(true);
 }
 
 // Strict Authentication Handler (Supports Laravel Sanctum API + Standalone Fallback)
@@ -837,6 +995,28 @@ async function syncFromBackend() {
       }
     } catch (e) { /* Role-restricted endpoints return 403; skip silently */ }
   }));
+  try {
+    const prof = await apiRequest('/profile');
+    if (prof && typeof prof === 'object') {
+      syncBrandEverywhere({
+        clubName: prof.club_name || db.profile.clubName,
+        shortName: prof.short_name || db.profile.shortName,
+        seoTitle: prof.seo_title || db.profile.seoTitle,
+        seoDescription: prof.seo_description || db.profile.seoDescription,
+        seoKeywords: prof.seo_keywords || db.profile.seoKeywords,
+        founded: prof.founded || db.profile.founded,
+        location: prof.location || db.profile.location,
+        homeGround: prof.home_ground || db.profile.homeGround,
+        poBox: prof.po_box || db.profile.poBox,
+        email: prof.email || db.profile.email,
+        phone: prof.phone || db.profile.phone,
+        motto: prof.motto || db.profile.motto,
+        colors: prof.colors || db.profile.colors,
+        vision: prof.vision || db.profile.vision,
+        mission: prof.mission || db.profile.mission
+      }, { skipApi: true });
+    }
+  } catch (e) { /* Non-admin/secretary roles skip silently */ }
   saveDB();
 }
 
@@ -948,7 +1128,548 @@ function setupEventListeners() {
   if (todayEl) {
     todayEl.textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
   }
+
+  initNotificationBell();
 }
+
+/* ==========================================================================
+   NOTIFICATION BELL & REAL-TIME ALARM ENGINE
+   ========================================================================== */
+const NOTIF_STATE_KEY = 'daystar_notif_state_v1';
+const ADMIN_ALARMS_KEY = 'daystar_admin_alarms_v1';
+let alarmMonitorTimer = null;
+let notifDropdownOpen = false;
+
+function loadNotifState() {
+  try {
+    const raw = localStorage.getItem(NOTIF_STATE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      readIds: Array.isArray(parsed.readIds) ? parsed.readIds : [],
+      dismissedIds: Array.isArray(parsed.dismissedIds) ? parsed.dismissedIds : [],
+      soundEnabled: parsed.soundEnabled !== false,
+      lastChimeMap: parsed.lastChimeMap && typeof parsed.lastChimeMap === 'object' ? parsed.lastChimeMap : {}
+    };
+  } catch (e) {
+    return { readIds: [], dismissedIds: [], soundEnabled: true, lastChimeMap: {} };
+  }
+}
+
+function saveNotifState(state) {
+  try {
+    localStorage.setItem(NOTIF_STATE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function loadAdminAlarms() {
+  try {
+    const raw = localStorage.getItem(ADMIN_ALARMS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveAdminAlarms(alarms) {
+  try {
+    localStorage.setItem(ADMIN_ALARMS_KEY, JSON.stringify(alarms));
+  } catch (e) {}
+}
+
+function playAlarmChime(severity = 'urgent', force = false) {
+  const state = loadNotifState();
+  if (!state.soundEnabled && !force) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = severity === 'urgent'
+      ? [880, 1046.5, 880, 1174.66]
+      : [659.25, 880];
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = severity === 'urgent' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      gain.gain.setValueAtTime(0.001, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.16);
+    });
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 1200);
+  } catch (e) {}
+}
+
+function collectSystemNotifications() {
+  if (!currentUser) return [];
+  const state = loadNotifState();
+  const dismissed = new Set(state.dismissedIds);
+  const read = new Set(state.readIds);
+  const role = currentUser.role;
+  const alerts = [];
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+
+  // 1. Custom Admin / Official Scheduled Alarms
+  const customAlarms = loadAdminAlarms();
+  customAlarms.forEach(a => {
+    const triggerTime = a.triggerAt ? new Date(a.triggerAt) : null;
+    const isDue = !triggerTime || isNaN(triggerTime.getTime()) || triggerTime <= now;
+    if (!a.acknowledged && isDue) {
+      alerts.push({
+        id: `custom_alarm_${a.id}`,
+        customAlarmId: a.id,
+        severity: a.severity || 'urgent',
+        icon: '⏰',
+        title: `ALARM: ${a.title}`,
+        desc: `${a.notes ? a.notes + ' · ' : ''}${a.triggerAt ? 'Scheduled: ' + new Date(a.triggerAt).toLocaleString() : 'Immediate reminder'}`,
+        page: a.targetPage || 'dashboard',
+        isCustomAlarm: true,
+        isRinging: true,
+        unread: !read.has(`custom_alarm_${a.id}`)
+      });
+    }
+  });
+
+  // 2. Default Password Security Alarm (Admin)
+  if (role === 'Admin' && AUTHORIZED_ACCOUNTS.admin?.password === 'password') {
+    alerts.push({
+      id: 'sec_default_password',
+      severity: 'urgent',
+      icon: '🔐',
+      title: 'Security Alarm: Default Admin Password Active',
+      desc: 'Your hosted admin account still uses the starter password. Change it now to protect club records.',
+      actionFn: 'openChangeMyPasswordModal',
+      isRinging: true,
+      unread: !read.has('sec_default_password')
+    });
+  }
+
+  // 3. Search & AI Name Width Check (Admin / Secretary)
+  if (canAccessPage('profile')) {
+    const shortLen = (db.profile.shortName || db.profile.clubName || '').trim().length;
+    const seoLen = (db.profile.seoTitle || db.profile.shortName || db.profile.clubName || '').trim().length;
+    if (shortLen > 28 || seoLen > 55) {
+      alerts.push({
+        id: 'seo_wide_name',
+        severity: 'warning',
+        icon: '🏷️',
+        title: 'Search Name Too Wide for Google & AI',
+        desc: `Current search title is ${seoLen} chars (short name: ${shortLen} chars). Keep it concise so search engines display a clean club name.`,
+        page: 'dashboard',
+        focusId: 'dashboardBrandSection',
+        unread: !read.has('seo_wide_name')
+      });
+    }
+  }
+
+  // 4. Upcoming Matches within 7 days & Overdue Match Results
+  if (canAccessPage('matches')) {
+    const upcomingSoon = (db.matches || []).filter(m => {
+      if (m.status !== 'Scheduled' || !m.date) return false;
+      const diffDays = (new Date(m.date + 'T16:00:00') - now) / (1000 * 60 * 60 * 24);
+      return diffDays >= -0.25 && diffDays <= 7;
+    });
+    if (upcomingSoon.length) {
+      const nextM = upcomingSoon[0];
+      const isToday = nextM.date === todayStr;
+      alerts.push({
+        id: `match_soon_${nextM.id}_${nextM.date}`,
+        severity: isToday ? 'urgent' : 'warning',
+        icon: '⚽',
+        title: isToday ? `Matchday Alarm Today: vs ${nextM.opponent}` : `Upcoming Match (${fmtDate(nextM.date)}): vs ${nextM.opponent}`,
+        desc: `${nextM.venue || db.profile.homeGround} · Confirm squad readiness & matchday logistics.`,
+        page: 'matches',
+        isRinging: isToday,
+        unread: !read.has(`match_soon_${nextM.id}_${nextM.date}`)
+      });
+    }
+
+    const overdueMatches = (db.matches || []).filter(m => m.status === 'Scheduled' && m.date && m.date < todayStr);
+    if (overdueMatches.length) {
+      alerts.push({
+        id: `overdue_matches_${overdueMatches.length}`,
+        severity: 'warning',
+        icon: '📝',
+        title: `${overdueMatches.length} Scheduled Match(es) Missing Score`,
+        desc: `Update final scores or mark postponed for past fixtures (e.g. vs ${overdueMatches[0].opponent}).`,
+        page: 'matches',
+        unread: !read.has(`overdue_matches_${overdueMatches.length}`)
+      });
+    }
+  }
+
+  // 5. Public Inquiries Waiting Reply
+  if (canAccessPage('inquiries')) {
+    try {
+      const inq = JSON.parse(localStorage.getItem('daystar_contact_inquiries') || '[]');
+      const openInq = Array.isArray(inq) ? inq.filter(x => x.status !== 'Resolved') : [];
+      if (openInq.length) {
+        alerts.push({
+          id: `open_inquiries_${openInq.length}`,
+          severity: 'warning',
+          icon: '✉️',
+          title: `${openInq.length} Public Inquiry Message(s)`,
+          desc: `Latest from ${openInq[0].name || 'Visitor'}: "${String(openInq[0].subject || openInq[0].message || '').slice(0, 55)}"`,
+          page: 'inquiries',
+          unread: !read.has(`open_inquiries_${openInq.length}`)
+        });
+      }
+    } catch (e) {}
+  }
+
+  // 6. Pending Youth Academy Trial Applications
+  if (canAccessPage('academy')) {
+    try {
+      const apps = loadAcademyApplications();
+      const pendingApps = apps.filter(a => !a.status || a.status === 'Pending' || a.status === 'Pending Review');
+      if (pendingApps.length) {
+        alerts.push({
+          id: `pending_academy_${pendingApps.length}`,
+          severity: 'info',
+          icon: '🌱',
+          title: `${pendingApps.length} Pending Academy Trial Application(s)`,
+          desc: `Review parent registration for ${pendingApps[0].childName || pendingApps[0].fullName || 'new applicant'}.`,
+          page: 'academy',
+          unread: !read.has(`pending_academy_${pendingApps.length}`)
+        });
+      }
+    } catch (e) {}
+  }
+
+  // 7. Injured / Suspended Players
+  if (canAccessPage('players')) {
+    const unavailable = (db.players || []).filter(p => p.status === 'Injured' || p.status === 'Suspended');
+    if (unavailable.length) {
+      alerts.push({
+        id: `players_unavail_${unavailable.length}`,
+        severity: 'info',
+        icon: '🩺',
+        title: `${unavailable.length} Player(s) Injured or Suspended`,
+        desc: `${unavailable.slice(0, 2).map(p => p.fullName).join(', ')}${unavailable.length > 2 ? '…' : ''}`,
+        page: 'players',
+        unread: !read.has(`players_unavail_${unavailable.length}`)
+      });
+    }
+  }
+
+  // 8. Financial Pledges / Negative Balance Alarm
+  if (canAccessPage('contributions')) {
+    const out = allOutstanding();
+    const bal = balance();
+    if (bal < 0) {
+      alerts.push({
+        id: `neg_balance_${Math.round(bal)}`,
+        severity: 'urgent',
+        icon: '🚨',
+        title: `Treasury Alert: Negative Balance (${fmtMoney(bal)})`,
+        desc: 'Recorded expenses exceed received income. Review contributions and budgets.',
+        page: 'expenses',
+        isRinging: true,
+        unread: !read.has(`neg_balance_${Math.round(bal)}`)
+      });
+    } else if (out > 0) {
+      alerts.push({
+        id: `outstanding_pledges_${Math.round(out)}`,
+        severity: 'info',
+        icon: '💳',
+        title: `Outstanding Pledges: ${fmtMoney(out)}`,
+        desc: 'Follow up on partially paid or pledged community contributions.',
+        page: 'contributions',
+        unread: !read.has(`outstanding_pledges_${Math.round(out)}`)
+      });
+    }
+  }
+
+  return alerts.filter(a => !dismissed.has(a.id));
+}
+
+function updateNotificationBell(triggerAudio = false) {
+  const bellBtn = document.getElementById('notifBellBtn');
+  const badge = document.getElementById('notifBadge');
+  if (!bellBtn || !badge) return;
+
+  const alerts = collectSystemNotifications();
+  const unreadAlerts = alerts.filter(a => a.unread);
+  const urgentAlerts = unreadAlerts.filter(a => a.severity === 'urgent' || a.isRinging);
+
+  if (unreadAlerts.length > 0) {
+    badge.textContent = unreadAlerts.length > 99 ? '99+' : String(unreadAlerts.length);
+    badge.style.display = 'grid';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  bellBtn.classList.toggle('has-urgent', urgentAlerts.length > 0);
+  bellBtn.classList.toggle('ringing', urgentAlerts.some(a => a.isRinging));
+
+  if (triggerAudio && urgentAlerts.length > 0) {
+    const state = loadNotifState();
+    const nowTs = Date.now();
+    const freshUrgent = urgentAlerts.find(a => {
+      const last = state.lastChimeMap[a.id] || 0;
+      return nowTs - last > 10 * 60 * 1000;
+    });
+    if (freshUrgent) {
+      state.lastChimeMap[freshUrgent.id] = nowTs;
+      saveNotifState(state);
+      playAlarmChime('urgent');
+    }
+  }
+
+  if (notifDropdownOpen) renderNotificationDropdown();
+}
+
+function renderNotificationDropdown() {
+  const dd = document.getElementById('notifDropdown');
+  if (!dd) return;
+  const state = loadNotifState();
+  const alerts = collectSystemNotifications();
+
+  dd.innerHTML = `
+    <div class="notif-head">
+      <h4>🔔 Club Alarms &amp; Alerts (${alerts.length})</h4>
+      <div class="notif-controls">
+        <button type="button" class="notif-mini-btn ${state.soundEnabled ? 'active-sound' : 'muted-sound'}" onclick="toggleAlarmSound()" title="Toggle alarm chime sound">
+          ${state.soundEnabled ? '🔊 Sound On' : '🔇 Muted'}
+        </button>
+        <button type="button" class="notif-mini-btn" onclick="testAlarmChime()" title="Test notification alarm chime">▶ Test</button>
+        <button type="button" class="notif-mini-btn" onclick="openCreateAlarmModal()" title="Set a custom club alarm">+ Alarm</button>
+      </div>
+    </div>
+    <div class="notif-list">
+      ${alerts.length ? alerts.map(a => `
+        <div class="notif-item ${a.severity} ${a.unread ? 'unread' : ''}">
+          <div class="notif-icon">${a.icon}</div>
+          <div class="notif-body">
+            <div class="notif-title">
+              <span>${esc(a.title)}</span>
+              <span class="notif-sev ${a.severity}">${a.isRinging ? 'ALARM' : a.severity}</span>
+            </div>
+            <div class="notif-desc">${esc(a.desc)}</div>
+            <div class="notif-actions">
+              <button type="button" class="btn light small" style="padding:3px 8px;font-size:10px" onclick="handleNotifAction('${esc(a.id)}')">Open →</button>
+              ${a.isCustomAlarm
+                ? `<button type="button" class="btn red small" style="padding:3px 8px;font-size:10px" onclick="acknowledgeCustomAlarm('${esc(a.customAlarmId)}')">✓ Stop Alarm</button>`
+                : `<button type="button" class="btn light small" style="padding:3px 8px;font-size:10px" onclick="dismissNotification('${esc(a.id)}')">Dismiss</button>`}
+            </div>
+          </div>
+        </div>
+      `).join('') : `
+        <div style="text-align:center;padding:28px 16px;color:#64748b;font-size:12px">
+          <div style="font-size:26px;margin-bottom:6px">✅</div>
+          <b>All clear!</b> No active alarms or pending alerts right now.
+        </div>`}
+    </div>
+    <div class="notif-foot">
+      <button type="button" class="btn light small" onclick="markAllNotificationsRead()">✓ Mark all read</button>
+      <button type="button" class="btn blue small" onclick="openCreateAlarmModal()">⏰ Schedule Club Alarm</button>
+    </div>
+  `;
+}
+
+function initNotificationBell() {
+  const bellBtn = document.getElementById('notifBellBtn');
+  const wrap = document.getElementById('notifWrap');
+  const dd = document.getElementById('notifDropdown');
+  if (!bellBtn || !dd) return;
+
+  if (!bellBtn.dataset.wired) {
+    bellBtn.dataset.wired = '1';
+    bellBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      notifDropdownOpen = !notifDropdownOpen;
+      dd.style.display = notifDropdownOpen ? 'flex' : 'none';
+      bellBtn.setAttribute('aria-expanded', notifDropdownOpen ? 'true' : 'false');
+      if (notifDropdownOpen) renderNotificationDropdown();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (notifDropdownOpen && wrap && !wrap.contains(e.target)) {
+        notifDropdownOpen = false;
+        dd.style.display = 'none';
+        bellBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+}
+
+function startAlarmMonitor() {
+  if (alarmMonitorTimer) clearInterval(alarmMonitorTimer);
+  alarmMonitorTimer = setInterval(() => {
+    if (currentUser) updateNotificationBell(true);
+  }, 30000);
+}
+
+window.toggleAlarmSound = function() {
+  const state = loadNotifState();
+  state.soundEnabled = !state.soundEnabled;
+  saveNotifState(state);
+  if (state.soundEnabled) playAlarmChime('info', true);
+  toast(state.soundEnabled ? '🔊 Notification alarm sound enabled.' : '🔇 Notification alarm sound muted.', 'info');
+  renderNotificationDropdown();
+};
+
+window.testAlarmChime = function() {
+  playAlarmChime('urgent', true);
+  toast('🔔 Alarm chime tested!', 'info');
+};
+
+window.markAllNotificationsRead = function() {
+  const state = loadNotifState();
+  const alerts = collectSystemNotifications();
+  const set = new Set(state.readIds);
+  alerts.forEach(a => set.add(a.id));
+  state.readIds = Array.from(set);
+  saveNotifState(state);
+  updateNotificationBell(false);
+  if (page === 'dashboard') render();
+};
+
+window.dismissNotification = function(alertId) {
+  const state = loadNotifState();
+  if (!state.dismissedIds.includes(alertId)) state.dismissedIds.push(alertId);
+  saveNotifState(state);
+  updateNotificationBell(false);
+  if (page === 'dashboard') render();
+};
+
+window.acknowledgeCustomAlarm = function(alarmId) {
+  const alarms = loadAdminAlarms();
+  const target = alarms.find(a => String(a.id) === String(alarmId));
+  if (target) {
+    target.acknowledged = true;
+    saveAdminAlarms(alarms);
+  }
+  toast('Alarm stopped and acknowledged.', 'success');
+  updateNotificationBell(false);
+  if (page === 'dashboard') render();
+};
+
+window.handleNotifAction = function(alertId) {
+  const alerts = collectSystemNotifications();
+  const item = alerts.find(a => a.id === alertId);
+  if (!item) return;
+
+  const state = loadNotifState();
+  if (!state.readIds.includes(alertId)) {
+    state.readIds.push(alertId);
+    saveNotifState(state);
+  }
+
+  notifDropdownOpen = false;
+  const dd = document.getElementById('notifDropdown');
+  if (dd) dd.style.display = 'none';
+
+  if (item.actionFn === 'openChangeMyPasswordModal') {
+    openChangeMyPasswordModal();
+  } else if (item.page) {
+    setPage(item.page);
+    if (item.focusId) {
+      setTimeout(() => {
+        const el = document.getElementById(item.focusId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
+  }
+  updateNotificationBell(false);
+};
+
+window.openCreateAlarmModal = function() {
+  const modal = document.getElementById('modalRoot');
+  if (!modal) return;
+  const defaultDt = new Date(Date.now() + 5 * 60000);
+  const localIso = new Date(defaultDt.getTime() - defaultDt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:520px">
+        <div class="modal-head">
+          <h3>⏰ Set Club Alarm / Reminder</h3>
+          <button class="btn light" type="button" id="closeAlarmModalBtn">✕ Close</button>
+        </div>
+        <form id="createAlarmForm">
+          <div class="form-grid" style="grid-template-columns:1fr;gap:12px">
+            <div class="field">
+              <label>Alarm Title *</label>
+              <input type="text" id="alarmTitleInput" required placeholder="e.g. Confirm ADFA Matchday Squad & Referees">
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Trigger Date &amp; Time *</label>
+                <input type="datetime-local" id="alarmTimeInput" required value="${localIso}">
+              </div>
+              <div class="field">
+                <label>Priority *</label>
+                <select id="alarmSeverityInput">
+                  <option value="urgent">🚨 Urgent Alarm (Rings Bell + Chime)</option>
+                  <option value="warning">⚠️ Warning Reminder</option>
+                  <option value="info">ℹ️ Info Notice</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Link to Portal Module</label>
+              <select id="alarmTargetPageInput">
+                <option value="dashboard">Dashboard</option>
+                <option value="matches">Matches &amp; Fixtures</option>
+                <option value="players">Players Management</option>
+                <option value="contributions">Contributions &amp; Support</option>
+                <option value="expenses">Expenses &amp; Budget</option>
+                <option value="academy">Youth Academy</option>
+                <option value="inquiries">Public Inquiries</option>
+                <option value="profile">Club Profile &amp; SEO</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Notes (Optional)</label>
+              <textarea id="alarmNotesInput" placeholder="Details for when the alarm rings..."></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn light" id="cancelAlarmModalBtn">Cancel</button>
+            <button type="submit" class="btn red">🔔 Save &amp; Arm Alarm</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  `;
+
+  document.getElementById('closeAlarmModalBtn').onclick = () => { modal.innerHTML = ''; };
+  document.getElementById('cancelAlarmModalBtn').onclick = () => { modal.innerHTML = ''; };
+  document.getElementById('createAlarmForm').onsubmit = (e) => {
+    e.preventDefault();
+    const title = document.getElementById('alarmTitleInput').value.trim();
+    const triggerAt = document.getElementById('alarmTimeInput').value;
+    const severity = document.getElementById('alarmSeverityInput').value;
+    const targetPage = document.getElementById('alarmTargetPageInput').value;
+    const notes = document.getElementById('alarmNotesInput').value.trim();
+    if (!title) return;
+
+    const alarms = loadAdminAlarms();
+    alarms.unshift({
+      id: id(),
+      title,
+      triggerAt,
+      severity,
+      targetPage,
+      notes,
+      acknowledged: false,
+      createdAt: new Date().toISOString()
+    });
+    saveAdminAlarms(alarms);
+    logActivity('create', `Armed club alarm "${title}" (${severity})`);
+    modal.innerHTML = '';
+    toast(`⏰ Alarm "${title}" armed!`, 'success');
+    updateNotificationBell(true);
+    if (page === 'dashboard') render();
+  };
+};
 
 // Navigation & Rendering
 function setPage(p) {
@@ -1037,6 +1758,7 @@ function render() {
 
   wireCommon();
   wirePage();
+  updateNotificationBell(false);
 }
 
 function accessDeniedHTML() {
@@ -1256,12 +1978,29 @@ window.deleteInquiry = function(inqId) {
   render();
 };
 
-// 1. Super Admin / CEO Dashboard (Full Oversight + Live Audit Feed)
+// 1. Super Admin / CEO Dashboard (Full Oversight + Brand/SEO Identity + Live Alarms)
 function superAdminDashboardHTML() {
   const activeMembers = db.members.filter(x => x.status !== 'Inactive').length;
   const activePlayers = db.players.filter(x => x.status === 'Active').length;
   const received = db.contributions.reduce((s, r) => s + num(r.paid), 0);
   const recent = [...db.matches].filter(x => x.status === 'Played').sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+  const upcoming = [...db.matches].filter(x => x.status === 'Scheduled').sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const nextMatch = upcoming[0] || null;
+  const openInquiries = loadContactInquiries().filter(x => x.status !== 'Resolved').length;
+  const pendingAcademy = loadAcademyApplications().filter(a => !a.status || a.status === 'Pending' || a.status === 'Pending Review').length;
+  const injuredCount = db.players.filter(p => p.status === 'Injured' || p.status === 'Suspended').length;
+
+  const p = { ...DEFAULT_PROFILE, ...(db.profile || {}) };
+  const shortName = (p.shortName || p.clubName || 'Daystar United FC').trim();
+  const seoTitle = (p.seoTitle || shortName).trim();
+  const seoDesc = (p.seoDescription || DEFAULT_PROFILE.seoDescription).trim();
+  const shortLen = shortName.length;
+  const titleLen = seoTitle.length;
+  const shortMeterCls = shortLen <= 28 ? 'ok' : shortLen <= 36 ? 'warn' : 'bad';
+  const titleMeterCls = titleLen <= 55 ? 'ok' : titleLen <= 62 ? 'warn' : 'bad';
+
+  const alerts = collectSystemNotifications();
+  const ringingAlarms = alerts.filter(a => a.isRinging || a.severity === 'urgent');
 
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'];
   const monthly = months.map((m, i) => ({
@@ -1276,14 +2015,34 @@ function superAdminDashboardHTML() {
     <div class="page-heading">
       <div>
         <h2>Welcome, ${esc(currentUser.fullName)}</h2>
-        <p>👑 ${esc(currentUser.title)} · Full Executive Oversight · ${esc(db.profile.clubName)}</p>
+        <p>👑 ${esc(currentUser.title)} · Full Executive Oversight · ${esc(p.clubName)}</p>
       </div>
       <div class="heading-actions">
+        <button type="button" class="btn light small" onclick="openCreateAlarmModal()">⏰ Set Alarm</button>
+        <button type="button" class="btn blue small" onclick="document.getElementById('dashboardBrandSection')?.scrollIntoView({behavior:'smooth'})">🏷️ Team Name &amp; AI SEO</button>
         <span class="status-chip" style="background:#fce8e6;color:#c91525;border-color:#f5c2c7">
           <span class="live-dot" style="background:#c91525"></span> Full Administrative Privileges
         </span>
       </div>
     </div>
+
+    ${ringingAlarms.length ? `
+      <div class="alarm-banner" role="alert">
+        <div class="alarm-banner-left">
+          <span class="alarm-pulse" aria-hidden="true"></span>
+          <div>
+            <strong style="font-size:13px;display:block">🔔 ${ringingAlarms.length} Active Alarm${ringingAlarms.length > 1 ? 's' : ''}: ${esc(ringingAlarms[0].title)}</strong>
+            <span style="font-size:11px;opacity:.92">${esc(ringingAlarms[0].desc)}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn light small" onclick="testAlarmChime()">🔊 Chime</button>
+          <button type="button" class="btn light small" onclick="handleNotifAction('${esc(ringingAlarms[0].id)}')">Open Alert →</button>
+          ${ringingAlarms[0].isCustomAlarm
+            ? `<button type="button" class="btn small" style="background:#111827;color:#fff" onclick="acknowledgeCustomAlarm('${esc(ringingAlarms[0].customAlarmId)}')">✓ Stop Alarm</button>`
+            : `<button type="button" class="btn small" style="background:#111827;color:#fff" onclick="dismissNotification('${esc(ringingAlarms[0].id)}')">Acknowledge</button>`}
+        </div>
+      </div>` : ''}
 
     <!-- Default Password Security Advisory -->
     ${AUTHORIZED_ACCOUNTS.admin?.password === 'password' ? `
@@ -1296,12 +2055,12 @@ function superAdminDashboardHTML() {
       <div class="kpi">
         <div class="kpi-label">Registered Players</div>
         <div class="kpi-value">${db.players.length}</div>
-        <div class="kpi-note">${activePlayers} active squad members</div>
+        <div class="kpi-note">${activePlayers} active · ${injuredCount} unavailable</div>
       </div>
       <div class="kpi red">
         <div class="kpi-label">Members & Supporters</div>
         <div class="kpi-value">${activeMembers}</div>
-        <div class="kpi-note">${db.members.length} registered in community</div>
+        <div class="kpi-note">${db.members.length} registered · ${openInquiries} open inquiries</div>
       </div>
       <div class="kpi green">
         <div class="kpi-label">Contributions Received</div>
@@ -1311,7 +2070,7 @@ function superAdminDashboardHTML() {
       <div class="kpi gold">
         <div class="kpi-label">Net Club Balance</div>
         <div class="kpi-value" style="font-size:21px">${fmtMoney(balance())}</div>
-        <div class="kpi-note">Received income less recorded expenses</div>
+        <div class="kpi-note">${pendingAcademy} pending academy trial(s)</div>
       </div>
     </div>
 
@@ -1327,6 +2086,7 @@ function superAdminDashboardHTML() {
         <button class="quick-btn" data-new="expenses"><span>▤</span>Approve Expense</button>
         <button class="quick-btn" data-new="players"><span>♟</span>Register Player</button>
         <button class="quick-btn" data-new="matches"><span>⚽</span>Schedule Match</button>
+        <button class="quick-btn" onclick="openCreateAlarmModal()" style="border-color:#d97706;background:#fffbeb"><span>⏰</span>Set Club Alarm</button>
         <button class="quick-btn" onclick="goToCmsMatchCenter()" style="border-color:#0284c7;background:#f0f9ff"><span>⚽</span>Match Center & Fixtures</button>
         <button class="quick-btn" onclick="goToCmsSocial()" style="border-color:#1877f2;background:#f0f7ff"><span>🌐</span>Social Media Channels</button>
         <button class="quick-btn" onclick="goToCmsBulletins()" style="border-color:#e21d2b;background:#fff5f5"><span>📣</span>Front-End Bulletins</button>
@@ -1334,19 +2094,103 @@ function superAdminDashboardHTML() {
       </div>
     </section>
 
+    <!-- Admin Team Name, Search Engine & AI Identity Manager -->
+    <section class="panel" id="dashboardBrandSection">
+      <div class="panel-head">
+        <div>
+          <h3>🏷️ Team Name, Search Engine &amp; AI Visibility</h3>
+          <div class="panel-sub">Change the team name and concise search title seen on the hosted website, Google/Bing search results, and AI assistants.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn light small" onclick="copyLlmsHeaderSnippet()">📋 Copy AI Header</button>
+          <button type="button" class="btn light small" onclick="exportClubProfileJson()">📥 Export club-profile.json</button>
+        </div>
+      </div>
+
+      <form id="dashboardBrandForm">
+        <div class="dash-split" style="margin-bottom:0">
+          <div class="form-grid">
+            <div class="field">
+              <label>Dashboard &amp; Header Team Name *</label>
+              <input type="text" id="dashClubName" value="${esc(p.clubName)}" required maxlength="80" placeholder="e.g. DAYSTAR UNITED FC">
+              <small class="hint">Shown in the portal header, sidebar, and website banner.</small>
+            </div>
+            <div class="field">
+              <label>
+                Search &amp; AI Short Name *
+                <span class="seo-meter ${shortMeterCls}" id="shortNameMeter">${shortLen}/28 chars</span>
+              </label>
+              <input type="text" id="dashShortName" value="${esc(shortName)}" required maxlength="60" placeholder="e.g. Daystar United FC">
+              <small class="hint">Used for <code>og:site_name</code> and Schema.org so the site name isn't wide.</small>
+            </div>
+            <div class="field">
+              <label>
+                Search Engine Page Title *
+                <span class="seo-meter ${titleMeterCls}" id="seoTitleMeter">${titleLen}/55 chars</span>
+              </label>
+              <input type="text" id="dashSeoTitle" value="${esc(seoTitle)}" required maxlength="90" placeholder="e.g. Daystar United FC">
+              <small class="hint">Keep ≤ 55 characters so Google doesn't cut off or widen the title.</small>
+            </div>
+            <div class="field">
+              <label>Club Motto / Tagline</label>
+              <input type="text" id="dashMotto" value="${esc(p.motto)}" maxlength="80" placeholder="NEVER GIVE UP">
+            </div>
+            <div class="field full">
+              <label>Search &amp; AI Summary Description</label>
+              <textarea id="dashSeoDesc" rows="2" maxlength="260" style="min-height:60px">${esc(seoDesc)}</textarea>
+            </div>
+            <div class="field full">
+              <label>AI &amp; Search Alternate Names / Keywords</label>
+              <input type="text" id="dashSeoKeywords" value="${esc(p.seoKeywords || DEFAULT_PROFILE.seoKeywords)}" maxlength="280" placeholder="Daystar United FC, Daystar FC, Arua City football">
+            </div>
+          </div>
+
+          <div>
+            <div class="seo-preview-box" id="dashSeoPreview">
+              <div class="seo-preview-label">
+                <span>🔍 Google &amp; AI Search Result Preview</span>
+                <span class="seo-meter ${titleMeterCls}" id="seoPreviewBadge">${titleLen <= 55 ? 'Concise Width ✓' : 'Too Wide — Shorten'}</span>
+              </div>
+              <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:2px" id="previewSiteName">${esc(shortName)}</div>
+              <div class="seo-serp-url">${esc(window.location.origin === 'null' ? 'https://otuti.github.io/otuti-football-system/' : window.location.origin + '/')}</div>
+              <h4 class="seo-serp-title" id="previewSerpTitle">${esc(seoTitle)}</h4>
+              <p class="seo-serp-desc" id="previewSerpDesc">${esc(seoDesc)}</p>
+            </div>
+            <div class="notice" style="margin-top:12px">
+              <b>🤖 How Search &amp; AI Crawlers See Changes:</b> Saving updates your live portal, public site meta tags, <code>og:site_name</code>, JSON-LD structured data, and backend API (<code>/api/public/profile</code>). On static GitHub Pages without a backend, click <b>Export club-profile.json</b> to commit static crawler files too.
+            </div>
+            <div class="form-actions" style="margin-top:12px">
+              <button type="submit" class="btn red">💾 Save &amp; Apply Name Everywhere</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </section>
+
     <!-- Operational Summaries -->
     <div class="dashboard-grid">
       <section class="panel">
         <div class="panel-head">
-          <h3>Recent Matches</h3>
+          <h3>Matchday &amp; Club Readiness</h3>
           <div style="display:flex;gap:6px">
-            <button class="btn blue small" onclick="goToCmsMatchCenter()">⚽ Public Match Center & Fixtures</button>
-            <button class="btn light small" data-goto="matches">View all</button>
+            <button class="btn blue small" onclick="goToCmsMatchCenter()">⚽ Match Center</button>
+            <button class="btn light small" data-goto="matches">Fixtures</button>
           </div>
+        </div>
+        ${nextMatch ? `
+          <div style="background:#f8fafc;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:12px;margin-bottom:12px">
+            <div style="font-size:10px;font-weight:800;color:var(--red);text-transform:uppercase">Next Scheduled Fixture</div>
+            <div style="font-size:14px;font-weight:800;color:var(--navy);margin:3px 0">${esc(p.clubName)} vs ${esc(nextMatch.opponent)}</div>
+            <div style="font-size:11px;color:var(--muted)">📅 ${fmtDate(nextMatch.date)} · 📍 ${esc(nextMatch.venue || p.homeGround)}</div>
+          </div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px">
+          <div class="report-box" style="padding:10px"><span class="muted" style="font-size:10px">Open Inquiries</span><b style="font-size:17px">${openInquiries}</b></div>
+          <div class="report-box" style="padding:10px"><span class="muted" style="font-size:10px">Academy Trials</span><b style="font-size:17px">${pendingAcademy}</b></div>
+          <div class="report-box" style="padding:10px"><span class="muted" style="font-size:10px">Active Alerts</span><b style="font-size:17px;color:${alerts.length ? 'var(--red)' : 'var(--green)'}">${alerts.length}</b></div>
         </div>
         ${recent.length ? `
           <div class="match-list">
-            ${recent.map(m => {
+            ${recent.slice(0, 3).map(m => {
               const g = num(m.daystarGoals), o = num(m.opponentGoals);
               const cls = g > o ? 'win' : g < o ? 'loss' : '';
               return `
@@ -1982,9 +2826,13 @@ function auditLogHTML() {
 function profileHTML() {
   if (!canAccessPage('profile')) return accessDeniedHTML();
 
-  const p = db.profile;
+  const p = { ...DEFAULT_PROFILE, ...(db.profile || {}) };
   const fields = [
-    ['clubName', 'Official club name', 'text'],
+    ['clubName', 'Official club name (Header & Dashboard)', 'text'],
+    ['shortName', 'Search & AI short name (≤ 28 chars recommended)', 'text'],
+    ['seoTitle', 'Search engine page title (≤ 55 chars recommended)', 'text'],
+    ['seoKeywords', 'Search & AI keywords / alternate names', 'text'],
+    ['seoDescription', 'Search & AI summary description', 'textarea'],
     ['founded', 'Year founded', 'text'],
     ['location', 'Location / Address', 'text'],
     ['homeGround', 'Home ground', 'text'],
@@ -2171,10 +3019,75 @@ function wirePage() {
   if (pf) {
     pf.addEventListener('submit', e => {
       e.preventDefault();
-      for (const [k, v] of new FormData(pf)) db.profile[k] = v;
-      saveDB();
-      logActivity('update', 'Updated club profile details');
-      toast('Club profile saved successfully.', 'success');
+      const updated = {};
+      for (const [k, v] of new FormData(pf)) updated[k] = v;
+      syncBrandEverywhere(updated);
+      logActivity('update', `Updated club profile & search identity (${db.profile.clubName})`);
+      toast('Club profile & AI/search identity saved everywhere!', 'success');
+      render();
+    });
+  }
+
+  const dbf = document.getElementById('dashboardBrandForm');
+  if (dbf) {
+    const clubEl = document.getElementById('dashClubName');
+    const shortEl = document.getElementById('dashShortName');
+    const titleEl = document.getElementById('dashSeoTitle');
+    const descEl = document.getElementById('dashSeoDesc');
+
+    const updateSeoPreview = () => {
+      const sVal = (shortEl?.value || clubEl?.value || '').trim();
+      const tVal = (titleEl?.value || sVal).trim();
+      const dVal = (descEl?.value || '').trim();
+
+      const sMeter = document.getElementById('shortNameMeter');
+      const tMeter = document.getElementById('seoTitleMeter');
+      const pBadge = document.getElementById('seoPreviewBadge');
+      const pSite = document.getElementById('previewSiteName');
+      const pTitle = document.getElementById('previewSerpTitle');
+      const pDesc = document.getElementById('previewSerpDesc');
+
+      if (sMeter) {
+        sMeter.textContent = `${sVal.length}/28 chars`;
+        sMeter.className = 'seo-meter ' + (sVal.length <= 28 ? 'ok' : sVal.length <= 36 ? 'warn' : 'bad');
+      }
+      if (tMeter) {
+        tMeter.textContent = `${tVal.length}/55 chars`;
+        tMeter.className = 'seo-meter ' + (tVal.length <= 55 ? 'ok' : tVal.length <= 62 ? 'warn' : 'bad');
+      }
+      if (pBadge) {
+        pBadge.textContent = tVal.length <= 55 ? 'Concise Width ✓' : 'Too Wide — Shorten';
+        pBadge.className = 'seo-meter ' + (tVal.length <= 55 ? 'ok' : tVal.length <= 62 ? 'warn' : 'bad');
+      }
+      if (pSite) pSite.textContent = sVal || 'Daystar United FC';
+      if (pTitle) pTitle.textContent = tVal || 'Daystar United FC';
+      if (pDesc) pDesc.textContent = dVal;
+    };
+
+    [clubEl, shortEl, titleEl, descEl].forEach(el => {
+      if (el) el.addEventListener('input', updateSeoPreview);
+    });
+
+    dbf.addEventListener('submit', e => {
+      e.preventDefault();
+      const clubName = clubEl?.value.trim() || DEFAULT_PROFILE.clubName;
+      const shortName = shortEl?.value.trim() || clubName;
+      const seoTitle = titleEl?.value.trim() || shortName;
+      const motto = document.getElementById('dashMotto')?.value.trim() || DEFAULT_PROFILE.motto;
+      const seoDescription = descEl?.value.trim() || DEFAULT_PROFILE.seoDescription;
+      const seoKeywords = document.getElementById('dashSeoKeywords')?.value.trim() || DEFAULT_PROFILE.seoKeywords;
+
+      syncBrandEverywhere({
+        clubName,
+        shortName,
+        seoTitle,
+        motto,
+        seoDescription,
+        seoKeywords
+      });
+
+      logActivity('update', `Updated club team name & SEO/AI identity: "${clubName}" (Search: "${seoTitle}")`);
+      toast(`✅ Updated team name to "${clubName}" and search/AI name to "${shortName}"!`, 'success');
       render();
     });
   }

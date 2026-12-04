@@ -1,0 +1,17 @@
+{
+  "competition": "Arua District Football Association (ADFA) — Arua City Zone 5th Division",
+  "season": "2026-2027",
+  "updated": "2026-12-03",
+  "note": "Season kicks off on Match Day 1 (08/12/2026). All 9 participating clubs start level before kickoff.",
+  "standings": [
+    { "pos": 1, "name": "DAYSTAR UNITED", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": true },
+    { "pos": 2, "name": "ABI-ZARDI FC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 3, "name": "CLOUD 9", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 4, "name": "EDIOFE FC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 5, "name": "ELITE SC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 6, "name": "MVARA BOYS", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 7, "name": "NYAYIA FC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 8, "name": "OMBACI SC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false },
+    { "pos": 9, "name": "TANGANYIKA FC", "played": 0, "won": 0, "drawn": 0, "lost": 0, "gf": 0, "ga": 0, "gd": "+0", "pts": 0, "isHighlight": false }
+  ]
+}

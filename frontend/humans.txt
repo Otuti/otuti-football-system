@@ -1,0 +1,12 @@
+/* TEAM */
+Club: Daystar United Football Club (CBO)
+Motto: NEVER GIVE UP
+Founded: 2015
+Location: Alua Primary School Playground, Oluko Subcounty, Ayivu East Constituency, Arua City, West Nile Region, Uganda
+Competition: Arua District Football Association (ADFA) - Arua City Zone 5th Division (Affiliated to FUFA)
+Contact: info@daystarunitedfc.org | +256 772 123 456
+
+/* PLATFORM */
+Standards: HTML5, CSS3, Vanilla JS, PWA (Service Worker + Manifest), Schema.org JSON-LD, RSS 2.0, Sitemap XML, llms.txt, iCalendar (.ics), CSV, JSON Open Data
+Repository: https://github.com/Otuti/otuti-football-system
+Last Update: 2026-12-03

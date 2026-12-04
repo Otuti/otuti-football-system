@@ -1,6 +1,66 @@
-# Robots.txt for Daystar United FC
+# Robots.txt for Daystar United FC (Oluko, Ayivu East, Arua City, Uganda)
+# Welcomes all Search Engines & AI Search / Answer Engine Crawlers
+
 User-agent: *
 Allow: /
 Disallow: /portal.html
 
-Sitemap: sitemap.xml
+# Major Search Engines
+User-agent: Googlebot
+Allow: /
+Disallow: /portal.html
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /portal.html
+
+User-agent: Bingbot
+Allow: /
+Disallow: /portal.html
+
+User-agent: Applebot
+Allow: /
+Disallow: /portal.html
+
+# AI Search & Answer Engines
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /portal.html
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /portal.html
+
+User-agent: GPTBot
+Allow: /
+Disallow: /portal.html
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /portal.html
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /portal.html
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /portal.html
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /portal.html
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /portal.html
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /portal.html
+
+# Discovery Feeds & Sitemaps
+Sitemap: https://otuti.github.io/otuti-football-system/sitemap.xml
+# LLMs Index: llms.txt
+# Full AI Knowledge Base: llms-full.txt
+# RSS News Feed: feed.xml

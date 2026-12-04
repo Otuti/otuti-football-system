@@ -1,0 +1,25 @@
+# ai.txt - AI Crawler & Answer Engine Permissions for Daystar United FC
+# Official Website: Daystar United Football Club (Oluko, Ayivu East, Arua City, Uganda)
+
+User-Agent: *
+Allow: /
+Allow: /index.html
+Allow: /news.html
+Allow: /fixtures.html
+Allow: /standings.html
+Allow: /squad.html
+Allow: /academy.html
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /feed.xml
+Allow: /sitemap.xml
+Allow: /data/
+Disallow: /portal.html
+
+# Canonical AI Resources
+LLMs-Txt: llms.txt
+LLMs-Full-Txt: llms-full.txt
+Sitemap: sitemap.xml
+RSS-Feed: feed.xml
+Attribution: "Daystar United FC (Oluko, Arua City, Uganda)"
+Contact: mailto:info@daystarunitedfc.org
