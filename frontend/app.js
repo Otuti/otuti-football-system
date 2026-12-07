@@ -2387,13 +2387,20 @@ window.deleteInquiry = function(inqId) {
   render();
 };
 
+let reqInitialFilter = '';
+
+window.openRequisitionsFiltered = function(statusFilter = '') {
+  reqInitialFilter = statusFilter;
+  setPage('requisitions');
+};
+
 function requisitionApprovalStatusCardHTML(isAdmin) {
   const reqs = Array.isArray(db.requisitions) ? db.requisitions : [];
   const pending = reqs.filter(r => r.status === 'Pending Approval');
   const approved = reqs.filter(r => r.status === 'Approved');
   const returned = reqs.filter(r => r.status === 'Returned');
   const drafts = reqs.filter(r => r.status === 'Draft');
-  const displayRows = [...pending, ...returned, ...approved, ...drafts].slice(0, 5);
+  const displayRows = [...pending, ...returned, ...approved, ...drafts].slice(0, 6);
   const unreadNotifs = collectSystemNotifications().filter(a => a.unread).length;
 
   return `
@@ -2406,28 +2413,28 @@ function requisitionApprovalStatusCardHTML(isAdmin) {
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button type="button" class="btn light small" onclick="openNotificationsPanel()">🔔 Notifications${unreadNotifs ? ` (${unreadNotifs})` : ''}</button>
           <button type="button" class="btn light small" onclick="testAlarmChime()">🔊 Test Alarm</button>
-          ${!isAdmin ? `<button type="button" class="btn red small" onclick="openRequisitionFormModal()">＋ New Requisition</button>` : ''}
-          <button type="button" class="btn blue small" data-goto="requisitions">All Requisitions →</button>
+          <button type="button" class="btn red small" onclick="openRequisitionFormModal()">＋ New Requisition</button>
+          <button type="button" class="btn blue small" onclick="openRequisitionsFiltered('')">All Requisitions →</button>
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 14px">
-        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px">
+        <button type="button" onclick="openRequisitionsFiltered('Pending Approval')" style="text-align:left;cursor:pointer;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px">
           <div style="font-size:10.5px;font-weight:800;color:#b45309;text-transform:uppercase">⏳ Pending Approval</div>
           <div style="font-size:20px;font-weight:900;color:#92400e;margin-top:2px">${pending.length}</div>
-        </div>
-        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px">
+        </button>
+        <button type="button" onclick="openRequisitionsFiltered('Approved')" style="text-align:left;cursor:pointer;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px">
           <div style="font-size:10.5px;font-weight:800;color:#15803d;text-transform:uppercase">✅ Approved &amp; Stamped</div>
           <div style="font-size:20px;font-weight:900;color:#166534;margin-top:2px">${approved.length}</div>
-        </div>
-        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px">
+        </button>
+        <button type="button" onclick="openRequisitionsFiltered('Returned')" style="text-align:left;cursor:pointer;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px">
           <div style="font-size:10.5px;font-weight:800;color:#b91c1c;text-transform:uppercase">↩ Returned</div>
           <div style="font-size:20px;font-weight:900;color:#991b1b;margin-top:2px">${returned.length}</div>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px">
+        </button>
+        <button type="button" onclick="openRequisitionsFiltered('Draft')" style="text-align:left;cursor:pointer;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px">
           <div style="font-size:10.5px;font-weight:800;color:#475569;text-transform:uppercase">📝 Drafts</div>
           <div style="font-size:20px;font-weight:900;color:#334155;margin-top:2px">${drafts.length}</div>
-        </div>
+        </button>
       </div>
 
       ${displayRows.length ? `
@@ -2445,6 +2452,7 @@ function requisitionApprovalStatusCardHTML(isAdmin) {
             <tbody>
               ${displayRows.map(r => {
                 const total = num(r.totalAmount ?? computeRequisitionTotal(r.items));
+                const canModify = r.status === 'Draft' || r.status === 'Returned' || (isAdmin && r.status !== 'Approved');
                 return `
                   <tr>
                     <td><b>${esc(r.reqNo)}</b></td>
@@ -2454,10 +2462,12 @@ function requisitionApprovalStatusCardHTML(isAdmin) {
                     <td class="row-actions">
                       <button type="button" class="icon-btn" onclick="openRequisitionViewModal('${esc(r.id)}')">👁️ ${isAdmin && r.status === 'Pending Approval' ? 'Review' : 'View'}</button>
                       ${isAdmin && r.status === 'Pending Approval' ? `<button type="button" class="icon-btn" style="color:#15803d;font-weight:800" onclick="approveRequisition('${esc(r.id)}')">✅ Approve</button>` : ''}
-                      ${!isAdmin && (r.status === 'Draft' || r.status === 'Returned') ? `<button type="button" class="icon-btn" style="color:#0369a1;font-weight:700" onclick="openRequisitionFormModal('${esc(r.id)}')">✏️ Edit</button>` : ''}
-                      ${!isAdmin && r.status === 'Draft' ? `<button type="button" class="icon-btn" style="color:#c8001a;font-weight:700" onclick="submitRequisitionToAdmin('${esc(r.id)}')">📤 Submit</button>` : ''}
-                      ${r.status === 'Approved' ? `<button type="button" class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')">⬇ PDF</button>` : ''}
-                      ${r.status === 'Approved' ? `<button type="button" class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')">🖨️ Print</button>` : ''}
+                      ${isAdmin && r.status === 'Pending Approval' ? `<button type="button" class="icon-btn" style="color:#b91c1c" onclick="returnRequisition('${esc(r.id)}')">↩ Return</button>` : ''}
+                      ${canModify ? `<button type="button" class="icon-btn" style="color:#0369a1;font-weight:700" onclick="openRequisitionFormModal('${esc(r.id)}')">✏️ Edit</button>` : ''}
+                      ${(r.status === 'Draft' || r.status === 'Returned') ? `<button type="button" class="icon-btn" style="color:#c8001a;font-weight:700" onclick="submitRequisitionToAdmin('${esc(r.id)}')">📤 Submit</button>` : ''}
+                      <button type="button" class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')" title="Download PDF">⬇ PDF</button>
+                      <button type="button" class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')" title="Print Requisition">🖨️ Print</button>
+                      ${r.status === 'Approved' && !r.postedExpenseId ? `<button type="button" class="icon-btn" style="color:#0369a1;font-weight:700" onclick="postRequisitionToExpenses('${esc(r.id)}')" title="Record into Expenses">📒 Expense</button>` : ''}
                     </td>
                   </tr>`;
               }).join('')}
@@ -2557,14 +2567,14 @@ function superAdminDashboardHTML() {
         <div class="kpi-note">${db.members.length} registered · ${openInquiries} open inquiries</div>
       </div>
       <div class="kpi green">
-        <div class="kpi-label">Contributions Received</div>
-        <div class="kpi-value" style="font-size:21px">${fmtMoney(received)}</div>
-        <div class="kpi-note">${fmtMoney(allOutstanding())} outstanding pledges</div>
+        <div class="kpi-label">Total Club Income</div>
+        <div class="kpi-value" style="font-size:21px">${fmtMoney(totalIncome())}</div>
+        <div class="kpi-note">${fmtMoney(received)} contrib. + ${fmtMoney(db.sponsors.reduce((s, r) => s + num(r.received), 0))} sponsor · ${fmtMoney(allOutstanding())} due</div>
       </div>
       <div class="kpi gold">
         <div class="kpi-label">Net Club Balance</div>
         <div class="kpi-value" style="font-size:21px">${fmtMoney(balance())}</div>
-        <div class="kpi-note">${pendingAcademy} pending academy trial(s)</div>
+        <div class="kpi-note">${fmtMoney(totalExpenses())} expenses · ${pendingAcademy} academy trial(s)</div>
       </div>
     </div>
 
@@ -2576,6 +2586,7 @@ function superAdminDashboardHTML() {
       </div>
       <div class="quick-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
         <button class="quick-btn" data-new="contributions"><span>＋</span>Record Contribution</button>
+        <button class="quick-btn" data-goto="sponsors" style="border-color:#0284c7;background:#f0f9ff"><span>🤝</span>Sponsors & Grants</button>
         <button class="quick-btn" onclick="goToCmsDonations()" style="border-color:#16a34a;background:#f0fdf4"><span>💳</span>Donation & Bank Accounts</button>
         <button class="quick-btn" data-new="expenses"><span>▤</span>Approve Expense</button>
         <button class="quick-btn" data-goto="requisitions" style="border-color:#c8001a;background:#fff5f5"><span>📑</span>Requisitions${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length ? ` (${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length})` : ''}</button>
@@ -2820,24 +2831,24 @@ function treasurerDashboardHTML() {
     <!-- Treasury KPIs -->
     <div class="kpi-grid">
       <div class="kpi green">
-        <div class="kpi-label">Contributions Received</div>
-        <div class="kpi-value" style="font-size:21px">${fmtMoney(received)}</div>
-        <div class="kpi-note">${fmtMoney(pledged)} total pledged</div>
+        <div class="kpi-label">Total Club Income</div>
+        <div class="kpi-value" style="font-size:21px">${fmtMoney(totalIncome())}</div>
+        <div class="kpi-note">${fmtMoney(received)} contributions + ${fmtMoney(sponsorReceived)} sponsors</div>
       </div>
       <div class="kpi red">
         <div class="kpi-label">Outstanding Pledges</div>
         <div class="kpi-value" style="font-size:21px">${fmtMoney(allOutstanding())}</div>
-        <div class="kpi-note">Pending collection</div>
+        <div class="kpi-note">${fmtMoney(pledged)} pledged · pending collection</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Total Expenses</div>
         <div class="kpi-value" style="font-size:21px">${fmtMoney(totalExp)}</div>
-        <div class="kpi-note">${db.expenses.length} expense vouchers</div>
+        <div class="kpi-note">${db.expenses.length} vouchers (auto-linked to requisitions)</div>
       </div>
       <div class="kpi gold">
         <div class="kpi-label">Net Club Balance</div>
         <div class="kpi-value" style="font-size:21px">${fmtMoney(netBal)}</div>
-        <div class="kpi-note">Cash & Bank recorded surplus</div>
+        <div class="kpi-note">Total Income minus Expenses</div>
       </div>
     </div>
 
@@ -3145,7 +3156,11 @@ function moduleHTML(key) {
 
   const s = SCHEMAS[key];
   if (!s) return '<section class="panel">Unknown module.</section>';
-  const total = key === 'contributions' ? db.contributions.reduce((a, r) => a + num(r.paid), 0) : key === 'expenses' ? totalExpenses() : null;
+  const contribReceived = db.contributions.reduce((a, r) => a + num(r.paid), 0);
+  const sponsorReceived = db.sponsors.reduce((a, r) => a + num(r.received), 0);
+  const sponsorPledged = db.sponsors.reduce((a, r) => a + num(r.pledged), 0);
+  const combinedIncome = totalIncome();
+  const total = key === 'contributions' ? contribReceived : key === 'sponsors' ? sponsorReceived : key === 'expenses' ? totalExpenses() : null;
   const editable = canEdit(key);
 
   return `
@@ -3156,10 +3171,24 @@ function moduleHTML(key) {
       </div>
       <div class="heading-actions">
         ${key === 'contributions' ? `
+          <button class="btn light" data-goto="sponsors">🤝 Sponsors</button>
+          <button class="btn light" data-goto="expenses">▤ Expenses</button>
+          <button class="btn light" data-goto="reports">📊 Reports</button>
           <button class="btn green" onclick="goToCmsDonations()" style="background:#16a34a;color:#fff;border-color:#15803d;display:inline-flex;align-items:center;gap:6px"><span>💳</span> Public Bank & MoMo Accounts ↗</button>
+        ` : ''}
+        ${key === 'sponsors' ? `
+          <button class="btn light" data-goto="contributions">💰 Contributions</button>
+          <button class="btn light" data-goto="expenses">▤ Expenses</button>
+          <button class="btn light" data-goto="reports">📊 Reports</button>
+        ` : ''}
+        ${key === 'expenses' ? `
+          <button class="btn light" data-goto="requisitions">📑 Matchday Requisitions</button>
+          <button class="btn light" data-goto="contributions">💰 Club Income</button>
+          <button class="btn light" data-goto="reports">📊 Reports</button>
         ` : ''}
         ${key === 'matches' ? `
           <button class="btn blue" onclick="goToCmsMatchCenter()">⚽ Public Match Center & Fixtures ↗</button>
+          <button class="btn green" onclick="openFixturesPdfImportModal()" style="background:#0f766e;color:#fff;border-color:#115e59">📄 Upload Fixtures PDF</button>
         ` : ''}
         ${key === 'academy' ? `
           <button class="btn blue" onclick="openAcademyApplicationsModal()">📩 Online Applications (${loadAcademyApplications().length})</button>
@@ -3216,16 +3245,25 @@ function moduleHTML(key) {
 
     ${key === 'contributions' ? `
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-label">Total Pledged</div><div class="kpi-value" style="font-size:21px">${fmtMoney(db.contributions.reduce((a, r) => a + num(r.amount), 0))}</div></div>
-        <div class="kpi green"><div class="kpi-label">Received</div><div class="kpi-value" style="font-size:21px">${fmtMoney(total)}</div></div>
-        <div class="kpi red"><div class="kpi-label">Outstanding</div><div class="kpi-value" style="font-size:21px">${fmtMoney(allOutstanding())}</div></div>
-        <div class="kpi gold"><div class="kpi-label">Contributions</div><div class="kpi-value">${db.contributions.length}</div></div>
+        <div class="kpi"><div class="kpi-label">Contributions Received</div><div class="kpi-value" style="font-size:21px">${fmtMoney(total)}</div><div class="kpi-note">${fmtMoney(db.contributions.reduce((a, r) => a + num(r.amount), 0))} total pledged · ${db.contributions.length} entries</div></div>
+        <div class="kpi green"><div class="kpi-label">Total Club Income (Linked)</div><div class="kpi-value" style="font-size:21px">${fmtMoney(combinedIncome)}</div><div class="kpi-note">+ ${fmtMoney(sponsorReceived)} from Sponsors &amp; Grants</div></div>
+        <div class="kpi red"><div class="kpi-label">Outstanding Pledges</div><div class="kpi-value" style="font-size:21px">${fmtMoney(allOutstanding())}</div><div class="kpi-note">Click "✅ Mark Paid" on rows when collected</div></div>
+        <div class="kpi gold"><div class="kpi-label">Net Club Balance</div><div class="kpi-value" style="font-size:21px">${fmtMoney(balance())}</div><div class="kpi-note">After ${fmtMoney(totalExpenses())} expenses</div></div>
+      </div>` : ''}
+
+    ${key === 'sponsors' ? `
+      <div class="kpi-grid">
+        <div class="kpi green"><div class="kpi-label">Sponsor Cash Received</div><div class="kpi-value" style="font-size:21px">${fmtMoney(sponsorReceived)}</div><div class="kpi-note">${fmtMoney(sponsorPledged)} pledged · ${db.sponsors.length} partner(s)</div></div>
+        <div class="kpi"><div class="kpi-label">Total Club Income (Linked)</div><div class="kpi-value" style="font-size:21px">${fmtMoney(combinedIncome)}</div><div class="kpi-note">Includes ${fmtMoney(contribReceived)} member contributions</div></div>
+        <div class="kpi red"><div class="kpi-label">Pending Sponsor Balance</div><div class="kpi-value" style="font-size:21px">${fmtMoney(Math.max(0, sponsorPledged - sponsorReceived))}</div><div class="kpi-note">Click "✅ Mark Received" when banked</div></div>
+        <div class="kpi gold"><div class="kpi-label">Net Club Balance</div><div class="kpi-value" style="font-size:21px">${fmtMoney(balance())}</div><div class="kpi-note">Linked across Treasury &amp; Reports</div></div>
       </div>` : ''}
 
     ${key === 'expenses' ? `
       <div class="kpi-grid">
-        <div class="kpi red"><div class="kpi-label">Total Recorded Expenses</div><div class="kpi-value" style="font-size:21px">${fmtMoney(total)}</div></div>
-        <div class="kpi"><div class="kpi-label">Expense Records</div><div class="kpi-value">${db.expenses.length}</div></div>
+        <div class="kpi green"><div class="kpi-label">Total Linked Income</div><div class="kpi-value" style="font-size:21px">${fmtMoney(combinedIncome)}</div><div class="kpi-note">${fmtMoney(contribReceived)} contrib. + ${fmtMoney(sponsorReceived)} sponsors</div></div>
+        <div class="kpi red"><div class="kpi-label">Total Recorded Expenses</div><div class="kpi-value" style="font-size:21px">${fmtMoney(total)}</div><div class="kpi-note">${db.expenses.length} vouchers (${(db.requisitions || []).filter(r => r.postedExpenseId).length} auto-posted from requisitions)</div></div>
+        <div class="kpi gold"><div class="kpi-label">Net Club Balance</div><div class="kpi-value" style="font-size:21px">${fmtMoney(balance())}</div><div class="kpi-note">Automatically updated on approval &amp; receipt</div></div>
       </div>` : ''}
 
     ${key === 'users' ? `
@@ -3324,6 +3362,8 @@ function tableFor(key, rows) {
             ${fields.map(f => `<td>${fieldValue(key, r, f)}</td>`).join('')}
             <td class="row-actions">
               ${editable ? `<button class="icon-btn" data-edit="${key}" data-id="${r.id}">Edit</button>` : ''}
+              ${key === 'contributions' && editable && (num(r.paid) < num(r.amount) || r.status !== 'Paid') ? `<button class="icon-btn" style="color:#15803d;font-weight:700" onclick="markContributionPaid('${r.id}')" title="Mark full pledged amount as Paid & update income totals">✅ Mark Paid</button>` : ''}
+              ${key === 'sponsors' && editable && num(r.received) < num(r.pledged) ? `<button class="icon-btn" style="color:#15803d;font-weight:700" onclick="markSponsorReceived('${r.id}')" title="Record full sponsor pledge as Received & update club income">✅ Mark Received</button>` : ''}
               ${key === 'contributions' ? `<button class="icon-btn" data-receipt="${r.id}">Receipt</button>` : ''}
               ${key === 'academy' && editable ? `<button class="icon-btn" style="color:#0369a1;font-weight:700" onclick="promoteToSenior('${r.id}')" title="Promote to Senior First Team Squad">⬆️ Promote</button>` : ''}
               ${key === 'users' && normalizeRole(currentUser?.role) === 'Admin' ? `<button class="icon-btn" data-reset-pass="${esc(r.username || '')}" title="Reset Password for this user">🔑 Reset Password</button>` : ''}
@@ -3462,10 +3502,10 @@ function reportsHTML() {
       </div>
     </div>
     <div class="kpi-grid">
-      <div class="kpi green"><div class="kpi-label">Contribution Income Received</div><div class="kpi-value" style="font-size:20px">${fmtMoney(paid)}</div></div>
-      <div class="kpi"><div class="kpi-label">Sponsor Support Received</div><div class="kpi-value" style="font-size:20px">${fmtMoney(sponsorReceived)}</div></div>
-      <div class="kpi red"><div class="kpi-label">Total Expenses</div><div class="kpi-value" style="font-size:20px">${fmtMoney(totalExpenses())}</div></div>
-      <div class="kpi gold"><div class="kpi-label">Net Recorded Balance</div><div class="kpi-value" style="font-size:20px">${fmtMoney(balance())}</div></div>
+      <div class="kpi green"><div class="kpi-label">Combined Club Income</div><div class="kpi-value" style="font-size:20px">${fmtMoney(totalIncome())}</div><div class="kpi-note">${fmtMoney(paid)} contrib. + ${fmtMoney(sponsorReceived)} sponsor</div></div>
+      <div class="kpi"><div class="kpi-label">Outstanding Collections</div><div class="kpi-value" style="font-size:20px">${fmtMoney(allOutstanding() + Math.max(0, sponsorPledged - sponsorReceived))}</div><div class="kpi-note">${fmtMoney(allOutstanding())} member + ${fmtMoney(Math.max(0, sponsorPledged - sponsorReceived))} sponsor</div></div>
+      <div class="kpi red"><div class="kpi-label">Total Expenses</div><div class="kpi-value" style="font-size:20px">${fmtMoney(totalExpenses())}</div><div class="kpi-note">${db.expenses.length} vouchers (${(db.requisitions || []).filter(r => r.postedExpenseId).length} from requisitions)</div></div>
+      <div class="kpi gold"><div class="kpi-label">Net Recorded Balance</div><div class="kpi-value" style="font-size:20px">${fmtMoney(balance())}</div><div class="kpi-note">Live linked income − expenses</div></div>
     </div>
     <div class="grid-reports" style="display:grid;grid-template-columns:1fr 1fr;gap:15px">
       <section class="panel">
@@ -3948,6 +3988,15 @@ function openForm(key, recordId = null) {
       <small class="hint">Required so this official can sign in on the portal with their username.</small>
     </div>` : '';
 
+  const supporterPickerHtml = (key === 'contributions' && (db.members || []).length) ? `
+    <div style="margin-bottom:14px;padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label for="contribMemberPicker" style="font-size:11px;font-weight:800;color:#166534;margin:0">🔗 Link Registered Member / Supporter:</label>
+      <select id="contribMemberPicker" style="flex:1;min-width:200px;padding:7px 9px;border-radius:6px;border:1px solid #86efac;font-size:12px">
+        <option value="">— Optional: pick member to auto-fill name &amp; phone —</option>
+        ${(db.members || []).map(m => `<option value="${esc(m.id)}">${esc(m.fullName)}${m.phone ? ' · ' + esc(m.phone) : ''}${m.category ? ' (' + esc(m.category) + ')' : ''}</option>`).join('')}
+      </select>
+    </div>` : '';
+
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
     <div class="modal-backdrop" id="modalBackdrop">
@@ -3957,6 +4006,7 @@ function openForm(key, recordId = null) {
           <button class="btn light" type="button" id="closeModal">✕ Close</button>
         </div>
         <form id="recordForm">
+          ${supporterPickerHtml}
           <div class="form-grid">${fields}${userPasswordField}</div>
           <div class="form-actions">
             <button class="btn light" type="button" id="cancelModal">Cancel</button>
@@ -3970,6 +4020,21 @@ function openForm(key, recordId = null) {
   document.getElementById('closeModal').onclick = close;
   document.getElementById('cancelModal').onclick = close;
   document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
+
+  const contribPicker = document.getElementById('contribMemberPicker');
+  if (contribPicker) {
+    contribPicker.onchange = () => {
+      const m = (db.members || []).find(x => x.id === contribPicker.value);
+      if (!m) return;
+      const formEl = document.getElementById('recordForm');
+      if (formEl?.elements?.supporter) formEl.elements.supporter.value = m.fullName || '';
+      if (formEl?.elements?.phone && m.phone) formEl.elements.phone.value = m.phone;
+    };
+  }
+  if (!recordId && ['contributions', 'sponsors', 'expenses'].includes(key)) {
+    const dInput = document.querySelector('#recordForm input[type="date"]');
+    if (dInput && !dInput.value) dInput.value = new Date().toISOString().slice(0, 10);
+  }
 
   const formGenPassBtn = document.getElementById('formGenUserPass');
   if (formGenPassBtn) {
@@ -4015,11 +4080,13 @@ function openForm(key, recordId = null) {
     if (key === 'contributions') {
       obj.amount = num(obj.amount);
       obj.paid = num(obj.paid);
-      obj.status = obj.paid >= obj.amount ? 'Paid' : obj.paid > 0 ? 'Partially paid' : obj.status || 'Pledged';
+      obj.status = obj.paid >= obj.amount && obj.amount > 0 ? 'Paid' : obj.paid > 0 ? 'Partially paid' : obj.status || 'Pledged';
+      obj.linkedSource = obj.linkedSource || 'Club Contribution';
     }
     if (key === 'sponsors') {
       obj.pledged = num(obj.pledged);
       obj.received = num(obj.received);
+      obj.status = obj.pledged > 0 && obj.received >= obj.pledged ? 'Completed' : (obj.status || 'Active');
     }
     if (key === 'matches') {
       if (obj.daystarGoals !== '' && obj.opponentGoals !== '' && obj.status === 'Scheduled') obj.status = 'Played';
@@ -4104,11 +4171,56 @@ function openForm(key, recordId = null) {
       }
     }
     logActivity(recordId ? 'update' : 'create', `${recordId ? 'Updated' : 'Created'} ${s.singular}: ${obj.fullName || obj.supporter || obj.opponent || obj.title || obj.description || obj.name || 'Record'}`);
+    if (key === 'matches' && typeof syncPortalMatchesToPublicContent === 'function') {
+      syncPortalMatchesToPublicContent(true);
+    }
     close();
     render();
-    toast(`${s.singular} ${recordId ? 'updated' : 'saved'} successfully.`, 'success');
+    toast(`${s.singular} ${recordId ? 'updated' : 'saved'} successfully.${key === 'matches' ? ' Public fixtures & league table auto-updated!' : ''}`, 'success');
   });
 }
+
+window.markContributionPaid = async function(recordId) {
+  if (!canEdit('contributions')) {
+    toast('Your role does not have permission to update contributions.', 'error');
+    return;
+  }
+  const r = (db.contributions || []).find(x => x.id === recordId);
+  if (!r) return;
+  const targetAmt = Math.max(num(r.amount), num(r.paid));
+  r.amount = targetAmt;
+  r.paid = targetAmt;
+  r.status = 'Paid';
+  saveDB();
+  if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(recordId))) {
+    try {
+      await apiRequest(`/contributions/${recordId}`, { method: 'PUT', body: JSON.stringify(mapLocalRecordToApi('contributions', r)) });
+    } catch (e) {}
+  }
+  logActivity('update', `Marked contribution from ${r.supporter} as Paid (${fmtMoney(r.paid)})`);
+  render();
+  toast(`Marked ${r.supporter} (${fmtMoney(r.paid)}) as Paid! Linked to Club Income & Net Balance.`, 'success');
+};
+
+window.markSponsorReceived = async function(recordId) {
+  if (!canEdit('sponsors')) {
+    toast('Your role does not have permission to update sponsor support.', 'error');
+    return;
+  }
+  const r = (db.sponsors || []).find(x => x.id === recordId);
+  if (!r) return;
+  r.received = Math.max(num(r.pledged), num(r.received));
+  if (num(r.pledged) > 0 && r.received >= num(r.pledged)) r.status = 'Completed';
+  saveDB();
+  if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(recordId))) {
+    try {
+      await apiRequest(`/sponsors/${recordId}`, { method: 'PUT', body: JSON.stringify(mapLocalRecordToApi('sponsors', r)) });
+    } catch (e) {}
+  }
+  logActivity('update', `Recorded sponsor funds received from ${r.sponsor}: ${fmtMoney(r.received)}`);
+  render();
+  toast(`Sponsor income from ${r.sponsor} (${fmtMoney(r.received)}) linked to Total Club Income!`, 'success');
+};
 
 async function deleteRecord(key, recordId) {
   if (!canEdit(key)) {
@@ -4134,6 +4246,9 @@ async function deleteRecord(key, recordId) {
     }
     db[key] = db[key].filter(r => r.id !== recordId);
     saveDB();
+    if (key === 'matches' && typeof syncPortalMatchesToPublicContent === 'function') {
+      syncPortalMatchesToPublicContent(true);
+    }
     if (key === 'users' && row.username) {
       const uname = String(row.username).trim().toLowerCase();
       if (AUTHORIZED_ACCOUNTS[uname]) {
@@ -4364,10 +4479,12 @@ function requisitionsTableHTML(rows) {
               <td class="row-actions">
                 <button class="icon-btn" onclick="openRequisitionViewModal('${esc(r.id)}')">👁️ ${isAdmin && r.status === 'Pending Approval' ? 'Review &amp; Approve' : 'View'}</button>
                 ${isAdmin && r.status === 'Pending Approval' ? `<button class="icon-btn" style="color:#15803d;font-weight:800" onclick="approveRequisition('${esc(r.id)}')">✅ Approve</button>` : ''}
-                ${r.status === 'Approved' ? `<button class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')">⬇ PDF</button>` : ''}
-                ${r.status === 'Approved' ? `<button class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')">🖨️ Print</button>` : ''}
+                ${isAdmin && r.status === 'Pending Approval' ? `<button class="icon-btn" style="color:#b91c1c" onclick="returnRequisition('${esc(r.id)}')">↩ Return</button>` : ''}
+                <button class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')" title="Download PDF">⬇ PDF</button>
+                <button class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')" title="Print Requisition">🖨️ Print</button>
                 ${canModify ? `<button class="icon-btn" onclick="openRequisitionFormModal('${esc(r.id)}')">Edit</button>` : ''}
                 ${(r.status === 'Draft' || r.status === 'Returned') && editable ? `<button class="icon-btn" style="color:#0369a1;font-weight:700" onclick="submitRequisitionToAdmin('${esc(r.id)}')">📤 Submit</button>` : ''}
+                ${r.status === 'Approved' && !r.postedExpenseId ? `<button class="icon-btn" style="color:#0369a1;font-weight:700" onclick="postRequisitionToExpenses('${esc(r.id)}')">📒 Expense</button>` : ''}
                 ${canModify ? `<button class="icon-btn delete" onclick="deleteRequisition('${esc(r.id)}')">Delete</button>` : ''}
               </td>
             </tr>`;
@@ -4418,13 +4535,13 @@ function requisitionsHTML() {
         <input class="search" id="reqSearchBox" placeholder="Search by req no, matchday, venue, item, or official…">
         <select class="filter" id="reqStatusFilter">
           <option value="">All statuses</option>
-          <option value="Pending Approval">Pending Approval</option>
-          <option value="Approved">Approved</option>
-          <option value="Draft">Draft</option>
-          <option value="Returned">Returned</option>
+          <option value="Pending Approval" ${reqInitialFilter === 'Pending Approval' ? 'selected' : ''}>Pending Approval</option>
+          <option value="Approved" ${reqInitialFilter === 'Approved' ? 'selected' : ''}>Approved</option>
+          <option value="Draft" ${reqInitialFilter === 'Draft' ? 'selected' : ''}>Draft</option>
+          <option value="Returned" ${reqInitialFilter === 'Returned' ? 'selected' : ''}>Returned</option>
         </select>
       </div>
-      <div id="reqTableMount" class="table-wrap">${requisitionsTableHTML(reqs)}</div>
+      <div id="reqTableMount" class="table-wrap">${requisitionsTableHTML(reqInitialFilter ? reqs.filter(r => r.status === reqInitialFilter) : reqs)}</div>
     </section>`;
 }
 
@@ -4432,6 +4549,10 @@ function wireRequisitionsPage() {
   const search = document.getElementById('reqSearchBox');
   const filter = document.getElementById('reqStatusFilter');
   if (!search) return;
+  if (reqInitialFilter && filter) {
+    filter.value = reqInitialFilter;
+    reqInitialFilter = '';
+  }
 
   const refresh = () => {
     const term = search.value.toLowerCase();
@@ -4769,8 +4890,11 @@ function approveRequisition(reqId, remarksFromModal = null) {
   req.adminRemarks = remarks;
   saveDB();
 
+  // Auto-post approved requisition into Expenses & Budget so financial totals stay linked automatically
+  postRequisitionToExpenses(req.id, true);
+
   logActivity('update', `Admin (${currentUser.fullName}) approved & stamped requisition ${req.reqNo} (${fmtMoney(req.totalAmount)}) [${req.approvalCode}]`);
-  toast(`Requisition ${req.reqNo} APPROVED with Official Seal (${req.approvalCode})! You can now download or print the PDF.`, 'success');
+  toast(`Requisition ${req.reqNo} APPROVED with Official Seal (${req.approvalCode}) & auto-posted to Expenses!`, 'success');
   render();
   updateRequisitionBadge();
   updateNotificationBell(true);
@@ -4806,6 +4930,9 @@ function deleteRequisition(reqId) {
     return;
   }
   if (confirm(`Delete requisition ${req.reqNo} (${req.matchTitle})?`)) {
+    if (req.postedExpenseId) {
+      db.expenses = (db.expenses || []).filter(e => e.id !== req.postedExpenseId);
+    }
     db.requisitions = db.requisitions.filter(x => x.id !== reqId);
     saveDB();
     logActivity('delete', `Deleted requisition ${req.reqNo}`);
@@ -4814,18 +4941,24 @@ function deleteRequisition(reqId) {
   }
 }
 
-async function postRequisitionToExpenses(reqId) {
+async function postRequisitionToExpenses(reqId, silentAuto = false) {
   const req = (db.requisitions || []).find(x => x.id === reqId);
   if (!req || req.status !== 'Approved') return;
-  if (req.postedExpenseId) {
-    toast('This requisition has already been posted to Expenses & Budget.', 'info');
-    return;
-  }
   const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
+  if (req.postedExpenseId) {
+    const existingExp = (db.expenses || []).find(e => e.id === req.postedExpenseId);
+    if (existingExp) {
+      existingExp.amount = total;
+      existingExp.description = `Approved Matchday Requisition ${req.reqNo}: ${req.matchTitle}`;
+      saveDB();
+      if (!silentAuto) toast('Linked expense record refreshed in Expenses & Budget.', 'info');
+      return;
+    }
+  }
   const expObj = {
     id: id(),
     date: req.matchDate || new Date().toISOString().slice(0, 10),
-    category: 'Training',
+    category: 'Matchday Operations',
     description: `Approved Matchday Requisition ${req.reqNo}: ${req.matchTitle}`,
     amount: total,
     paidTo: req.requestedBy || 'Club Treasury',
@@ -4848,9 +4981,11 @@ async function postRequisitionToExpenses(reqId) {
     } catch (e) {}
   }
 
-  logActivity('create', `Posted approved requisition ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget`);
-  toast(`Posted ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget!`, 'success');
-  openRequisitionViewModal(req.id);
+  logActivity('create', `${silentAuto ? 'Auto-posted' : 'Posted'} approved requisition ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget`);
+  if (!silentAuto) {
+    toast(`Posted ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget!`, 'success');
+    openRequisitionViewModal(req.id);
+  }
 }
 
 function openRequisitionViewModal(reqId) {
@@ -5095,293 +5230,389 @@ function buildPdfBlobFromCanvases(canvases) {
   return new Blob(chunks, { type: 'application/pdf' });
 }
 
+function drawApprovalStampOnCanvas(ctx, cx, cy, req) {
+  const code = String(req?.approvalCode || 'APPR-DUFC-VERIFIED').toUpperCase();
+  const dt = req?.approvedAt ? new Date(req.approvedAt) : new Date();
+  const dateStr = isNaN(dt.getTime())
+    ? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
+    : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  const approver = String(req?.approvedBy || 'CLUB ADMIN').toUpperCase().slice(0, 20);
+  const clubShort = String(db.profile?.shortName || 'DAYSTAR UNITED FC').toUpperCase().slice(0, 20);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-7 * Math.PI / 180);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 96, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#c8001a';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 96, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#071d3b';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 86, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = '#c8001a';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 58, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#071d3b';
+  ctx.font = 'bold 10.5px Arial, sans-serif';
+  ctx.fillText(clubShort, 0, -64);
+
+  ctx.fillStyle = '#b45309';
+  ctx.font = 'bold 10px Arial, sans-serif';
+  ctx.fillText('★ OFFICIAL SEAL ★', 0, -40);
+
+  ctx.fillStyle = '#c8001a';
+  ctx.strokeStyle = '#071d3b';
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(-88, -22, 176, 40);
+  ctx.strokeRect(-88, -22, 176, 40);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px Arial, sans-serif';
+  ctx.fillText('APPROVED', 0, 6);
+
+  ctx.fillStyle = '#071d3b';
+  ctx.font = 'bold 11px Arial, sans-serif';
+  ctx.fillText(dateStr, 0, 36);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = 'bold 9.5px Arial, sans-serif';
+  ctx.fillText(`BY: ${approver}`, 0, 50);
+
+  ctx.fillStyle = '#071d3b';
+  ctx.font = 'bold 9px Arial, sans-serif';
+  ctx.fillText(code, 0, 72);
+
+  ctx.restore();
+}
+
 async function downloadRequisitionPDF(reqId) {
   const req = (db.requisitions || []).find(x => x.id === reqId);
-  if (!req) return;
-
-  const W = 1240;
-  const H = 1754;
-  const margin = 76;
-  const contentW = W - margin * 2;
-  const isApproved = req.status === 'Approved';
-  const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
-
-  const [crestImg, stampImg] = await Promise.all([
-    loadImageSafe('assets/daystar-logo.png').then(im => im || loadImageSafe('assets/daystar-crest.svg')),
-    isApproved ? loadImageSafe(buildApprovalStampDataUrl(req)) : Promise.resolve(null)
-  ]);
-
-  const makePageCanvas = () => {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, W, H);
-    return { c, ctx };
-  };
-
-  const pages = [];
-  let { c: curCanvas, ctx } = makePageCanvas();
-  pages.push(curCanvas);
-
-  // Header Banner
-  ctx.fillStyle = '#071d3b';
-  ctx.fillRect(0, 0, W, 154);
-  ctx.fillStyle = '#c8001a';
-  ctx.fillRect(0, 154, W, 8);
-
-  if (crestImg) {
-    ctx.drawImage(crestImg, margin, 26, 102, 102);
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 34px Arial, sans-serif';
-  ctx.fillText(String(db.profile.clubName || 'DAYSTAR UNITED FC'), margin + 122, 68);
-  ctx.font = '18px Arial, sans-serif';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(String(db.profile.location || 'Oluko Subcounty, Ayivu East, Arua City, Uganda'), margin + 122, 98);
-  ctx.fillStyle = '#f2c94c';
-  ctx.font = 'bold 16px Arial, sans-serif';
-  ctx.fillText('TREASURY & ACCOUNTING DEPARTMENT · OFFICIAL MATCHDAY REQUISITION', margin + 122, 128);
-
-  // Document Title & Req No
-  let y = 212;
-  ctx.fillStyle = '#071d3b';
-  ctx.font = 'bold 28px Arial, sans-serif';
-  ctx.fillText('MATCHDAY REQUISITION VOUCHER', margin, y);
-
-  ctx.textAlign = 'right';
-  ctx.font = 'bold 24px Arial, sans-serif';
-  ctx.fillStyle = '#c8001a';
-  ctx.fillText(String(req.reqNo || 'REQ'), W - margin, y - 4);
-  ctx.font = 'bold 16px Arial, sans-serif';
-  ctx.fillStyle = isApproved ? '#15803d' : '#b45309';
-  ctx.fillText(`STATUS: ${String(req.status || 'DRAFT').toUpperCase()}`, W - margin, y + 22);
-  ctx.textAlign = 'left';
-
-  // Metadata Box
-  y += 42;
-  ctx.fillStyle = '#f8fafc';
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 2;
-  ctx.fillRect(margin, y, contentW, 146);
-  ctx.strokeRect(margin, y, contentW, 146);
-
-  const metaPairs = [
-    ['Matchday / Fixture:', req.matchTitle || '—', 'Match Date:', fmtDate(req.matchDate)],
-    ['Venue / Stadium:', req.venue || '—', 'Competition:', req.competition || '—'],
-    ['Prepared By:', `${req.requestedBy || 'Treasurer'} (${req.requestedRole || 'Treasury'})`, 'Submitted On:', req.submittedAt ? fmtTime(req.submittedAt) : 'Draft']
-  ];
-  let my = y + 36;
-  metaPairs.forEach(([l1, v1, l2, v2]) => {
-    ctx.fillStyle = '#64748b';
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText(l1, margin + 20, my);
-    ctx.fillText(l2, margin + contentW / 2 + 12, my);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '17px Arial, sans-serif';
-    ctx.fillText(String(v1).slice(0, 38), margin + 175, my);
-    ctx.fillText(String(v2).slice(0, 36), margin + contentW / 2 + 148, my);
-    my += 40;
-  });
-
-  y += 168;
-  if (req.notes) {
-    ctx.fillStyle = '#fffbeb';
-    ctx.fillRect(margin, y, contentW, 44);
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(margin, y, 6, 44);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '16px Arial, sans-serif';
-    ctx.fillText(`Justification: ${String(req.notes).slice(0, 92)}`, margin + 18, y + 28);
-    y += 62;
+  if (!req) {
+    toast('Requisition record not found.', 'error');
+    return;
   }
 
-  // Table Header helper
-  const drawTableHeader = (startY) => {
-    ctx.fillStyle = '#071d3b';
-    ctx.fillRect(margin, startY, contentW, 44);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    ctx.fillText('#', margin + 14, startY + 28);
-    ctx.fillText('ITEM DESCRIPTION', margin + 54, startY + 28);
-    ctx.fillText('CATEGORY', margin + 455, startY + 28);
-    ctx.fillText('QTY / UNIT', margin + 655, startY + 28);
-    ctx.textAlign = 'right';
-    ctx.fillText('UNIT COST', margin + 915, startY + 28);
-    ctx.fillText('LINE TOTAL', W - margin - 14, startY + 28);
-    ctx.textAlign = 'left';
-    return startY + 44;
-  };
+  try {
+    const W = 1240;
+    const H = 1754;
+    const margin = 76;
+    const contentW = W - margin * 2;
+    const isApproved = req.status === 'Approved';
+    const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
 
-  y = drawTableHeader(y);
+    const crestImg = await loadImageSafe('assets/daystar-logo.png').then(im => im || loadImageSafe('assets/daystar-crest.svg'));
 
-  const items = Array.isArray(req.items) ? req.items : [];
-  items.forEach((it, idx) => {
-    ctx.font = '16px Arial, sans-serif';
-    const descLines = wrapCanvasText(ctx, it.name || '', 380).slice(0, 2);
-    const rowH = descLines.length > 1 ? 58 : 44;
+    const renderAllPages = (includeCrestImg) => {
+      const makePageCanvas = () => {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        return { c, ctx };
+      };
 
-    if (y + rowH > H - 360) {
-      ({ c: curCanvas, ctx } = makePageCanvas());
+      const pages = [];
+      let { c: curCanvas, ctx } = makePageCanvas();
       pages.push(curCanvas);
-      y = drawTableHeader(80);
+
+      // Header Banner
+      ctx.fillStyle = '#071d3b';
+      ctx.fillRect(0, 0, W, 154);
+      ctx.fillStyle = '#c8001a';
+      ctx.fillRect(0, 154, W, 8);
+
+      if (includeCrestImg && crestImg) {
+        try {
+          ctx.drawImage(crestImg, margin, 26, 102, 102);
+        } catch (e) {}
+      } else {
+        ctx.fillStyle = '#c8001a';
+        ctx.beginPath();
+        ctx.arc(margin + 51, 77, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('DUFC', margin + 51, 87);
+        ctx.textAlign = 'left';
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px Arial, sans-serif';
+      ctx.fillText(String(db.profile.clubName || 'DAYSTAR UNITED FC'), margin + 122, 68);
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(String(db.profile.location || 'Oluko Subcounty, Ayivu East, Arua City, Uganda'), margin + 122, 98);
+      ctx.fillStyle = '#f2c94c';
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.fillText('TREASURY & ACCOUNTING DEPARTMENT · OFFICIAL MATCHDAY REQUISITION', margin + 122, 128);
+
+      // Document Title & Req No
+      let y = 212;
+      ctx.fillStyle = '#071d3b';
+      ctx.font = 'bold 28px Arial, sans-serif';
+      ctx.fillText('MATCHDAY REQUISITION VOUCHER', margin, y);
+
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.fillStyle = '#c8001a';
+      ctx.fillText(String(req.reqNo || 'REQ'), W - margin, y - 4);
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.fillStyle = isApproved ? '#15803d' : '#b45309';
+      ctx.fillText(`STATUS: ${String(req.status || 'DRAFT').toUpperCase()}`, W - margin, y + 22);
+      ctx.textAlign = 'left';
+
+      // Metadata Box
+      y += 42;
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.fillRect(margin, y, contentW, 146);
+      ctx.strokeRect(margin, y, contentW, 146);
+
+      const metaPairs = [
+        ['Matchday / Fixture:', req.matchTitle || '—', 'Match Date:', fmtDate(req.matchDate)],
+        ['Venue / Stadium:', req.venue || '—', 'Competition:', req.competition || '—'],
+        ['Prepared By:', `${req.requestedBy || 'Treasurer'} (${req.requestedRole || 'Treasury'})`, 'Submitted On:', req.submittedAt ? fmtTime(req.submittedAt) : 'Draft']
+      ];
+      let my = y + 36;
+      metaPairs.forEach(([l1, v1, l2, v2]) => {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText(l1, margin + 20, my);
+        ctx.fillText(l2, margin + contentW / 2 + 12, my);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '17px Arial, sans-serif';
+        ctx.fillText(String(v1).slice(0, 38), margin + 175, my);
+        ctx.fillText(String(v2).slice(0, 36), margin + contentW / 2 + 148, my);
+        my += 40;
+      });
+
+      y += 168;
+      if (req.notes) {
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(margin, y, contentW, 44);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(margin, y, 6, 44);
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '16px Arial, sans-serif';
+        ctx.fillText(`Justification: ${String(req.notes).slice(0, 92)}`, margin + 18, y + 28);
+        y += 62;
+      }
+
+      const drawTableHeader = (startY) => {
+        ctx.fillStyle = '#071d3b';
+        ctx.fillRect(margin, startY, contentW, 44);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText('#', margin + 14, startY + 28);
+        ctx.fillText('ITEM DESCRIPTION', margin + 54, startY + 28);
+        ctx.fillText('CATEGORY', margin + 455, startY + 28);
+        ctx.fillText('QTY / UNIT', margin + 655, startY + 28);
+        ctx.textAlign = 'right';
+        ctx.fillText('UNIT COST', margin + 915, startY + 28);
+        ctx.fillText('LINE TOTAL', W - margin - 14, startY + 28);
+        ctx.textAlign = 'left';
+        return startY + 44;
+      };
+
+      y = drawTableHeader(y);
+
+      const items = Array.isArray(req.items) ? req.items : [];
+      items.forEach((it, idx) => {
+        ctx.font = '16px Arial, sans-serif';
+        const descLines = wrapCanvasText(ctx, it.name || '', 380).slice(0, 2);
+        const rowH = descLines.length > 1 ? 58 : 44;
+
+        if (y + rowH > H - 360) {
+          ({ c: curCanvas, ctx } = makePageCanvas());
+          pages.push(curCanvas);
+          y = drawTableHeader(80);
+        }
+
+        ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+        ctx.fillRect(margin, y, contentW, rowH);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(margin, y, contentW, rowH);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '16px Arial, sans-serif';
+        ctx.fillText(String(idx + 1), margin + 14, y + 27);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        descLines.forEach((ln, li) => ctx.fillText(ln, margin + 54, y + 25 + li * 20));
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText(String(it.category || 'Other').slice(0, 22), margin + 455, y + 27);
+        ctx.fillText(`${num(it.qty)} ${String(it.unit || 'Pcs')}`, margin + 655, y + 27);
+
+        ctx.textAlign = 'right';
+        ctx.fillText(fmtMoney(it.unitCost), margin + 915, y + 27);
+        ctx.fillStyle = '#071d3b';
+        ctx.font = 'bold 16px Arial, sans-serif';
+        ctx.fillText(fmtMoney(num(it.qty) * num(it.unitCost)), W - margin - 14, y + 27);
+        ctx.textAlign = 'left';
+
+        y += rowH;
+      });
+
+      // Grand Total Bar
+      ctx.fillStyle = '#071d3b';
+      ctx.fillRect(margin, y, contentW, 52);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText('TOTAL REQUISITION AMOUNT', margin + 20, y + 33);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f2c94c';
+      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.fillText(fmtMoney(total), W - margin - 16, y + 34);
+      ctx.textAlign = 'left';
+      y += 82;
+
+      if (y > H - 340) {
+        ({ c: curCanvas, ctx } = makePageCanvas());
+        pages.push(curCanvas);
+        y = 90;
+      }
+
+      // Signatures & Official Approval Seal Section
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(margin, y, contentW, 240);
+
+      // Left: Prepared By
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 14px Arial, sans-serif';
+      ctx.fillText('PREPARED & SUBMITTED BY (TREASURY)', margin + 24, y + 36);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText(String(req.requestedBy || 'Club Treasurer'), margin + 24, y + 84);
+      ctx.fillStyle = '#475569';
+      ctx.font = '16px Arial, sans-serif';
+      ctx.fillText(String(req.requestedRole || 'Treasurer'), margin + 24, y + 112);
+      ctx.fillText(req.submittedAt ? `Submitted: ${fmtTime(req.submittedAt)}` : 'Draft', margin + 24, y + 140);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(margin + 24, y + 195);
+      ctx.lineTo(margin + 310, y + 195);
+      ctx.stroke();
+      ctx.font = '13px Arial, sans-serif';
+      ctx.fillText('Treasury Officer Signature', margin + 24, y + 216);
+
+      // Center: Official Vector Approval Stamp / Seal
+      if (isApproved) {
+        drawApprovalStampOnCanvas(ctx, W / 2, y + 120, req);
+      } else {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(W / 2, y + 120, 74, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#94a3b8';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText('PENDING ADMIN SEAL', W / 2, y + 124);
+        ctx.textAlign = 'left';
+      }
+
+      // Right: Approved By
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 14px Arial, sans-serif';
+      ctx.fillText('AUTHORIZED & APPROVED BY (ADMIN)', W - margin - 24, y + 36);
+      if (isApproved) {
+        ctx.fillStyle = '#15803d';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText(String(req.approvedBy || 'Club Administrator'), W - margin - 24, y + 84);
+        ctx.fillStyle = '#475569';
+        ctx.font = '16px Arial, sans-serif';
+        ctx.fillText(String(req.approvedRole || 'Club CEO / Administrator'), W - margin - 24, y + 112);
+        ctx.fillStyle = '#071d3b';
+        ctx.font = 'bold 15px Arial, sans-serif';
+        ctx.fillText(`Seal ID: ${req.approvalCode || ''}`, W - margin - 24, y + 140);
+        ctx.fillStyle = '#475569';
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText(`Approved: ${fmtTime(req.approvedAt)}`, W - margin - 24, y + 166);
+      } else {
+        ctx.fillStyle = '#b45309';
+        ctx.font = 'bold 18px Arial, sans-serif';
+        ctx.fillText(String(req.status || 'Pending').toUpperCase(), W - margin - 24, y + 88);
+      }
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(W - margin - 310, y + 195);
+      ctx.lineTo(W - margin - 24, y + 195);
+      ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.font = '13px Arial, sans-serif';
+      ctx.fillText('Admin / CEO Official Signature', W - margin - 24, y + 216);
+      ctx.textAlign = 'left';
+
+      if (isApproved && req.adminRemarks) {
+        ctx.fillStyle = '#15803d';
+        ctx.font = '15px Arial, sans-serif';
+        ctx.fillText(`Admin Remarks: ${String(req.adminRemarks).slice(0, 95)}`, margin, y + 272);
+      }
+
+      // Footer on all pages
+      pages.forEach((pg, pIdx) => {
+        const pCtx = pg.getContext('2d');
+        pCtx.fillStyle = '#64748b';
+        pCtx.font = '14px Arial, sans-serif';
+        pCtx.fillText(`${db.profile.clubName || 'DAYSTAR UNITED FC'} · "${db.profile.motto || 'NEVER GIVE UP'}" · Official Accounting Voucher`, margin, H - 42);
+        pCtx.textAlign = 'right';
+        pCtx.fillText(`Page ${pIdx + 1} of ${pages.length}`, W - margin, H - 42);
+        pCtx.textAlign = 'left';
+      });
+      return pages;
+    };
+
+    let pdfBlob;
+    try {
+      pdfBlob = buildPdfBlobFromCanvases(renderAllPages(true));
+    } catch (taintErr) {
+      pdfBlob = buildPdfBlobFromCanvases(renderAllPages(false));
     }
 
-    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-    ctx.fillRect(margin, y, contentW, rowH);
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(margin, y, contentW, rowH);
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement('a');
+    const safeReqNo = String(req.reqNo || req.id).replace(/[^a-z0-9_-]/gi, '_');
+    const suffix = isApproved ? 'APPROVED' : String(req.status || 'DRAFT').toUpperCase().replace(/\s+/g, '_');
+    a.href = url;
+    a.download = `Requisition_${safeReqNo}_${suffix}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 
-    ctx.fillStyle = '#475569';
-    ctx.font = '16px Arial, sans-serif';
-    ctx.fillText(String(idx + 1), margin + 14, y + 27);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    descLines.forEach((ln, li) => ctx.fillText(ln, margin + 54, y + 25 + li * 20));
-
-    ctx.fillStyle = '#475569';
-    ctx.font = '15px Arial, sans-serif';
-    ctx.fillText(String(it.category || 'Other').slice(0, 22), margin + 455, y + 27);
-    ctx.fillText(`${num(it.qty)} ${String(it.unit || 'Pcs')}`, margin + 655, y + 27);
-
-    ctx.textAlign = 'right';
-    ctx.fillText(fmtMoney(it.unitCost), margin + 915, y + 27);
-    ctx.fillStyle = '#071d3b';
-    ctx.font = 'bold 16px Arial, sans-serif';
-    ctx.fillText(fmtMoney(num(it.qty) * num(it.unitCost)), W - margin - 14, y + 27);
-    ctx.textAlign = 'left';
-
-    y += rowH;
-  });
-
-  // Grand Total Bar
-  ctx.fillStyle = '#071d3b';
-  ctx.fillRect(margin, y, contentW, 52);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 20px Arial, sans-serif';
-  ctx.fillText('TOTAL REQUISITION AMOUNT', margin + 20, y + 33);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#f2c94c';
-  ctx.font = 'bold 24px Arial, sans-serif';
-  ctx.fillText(fmtMoney(total), W - margin - 16, y + 34);
-  ctx.textAlign = 'left';
-  y += 82;
-
-  // Ensure space for Approval & Signatures block
-  if (y > H - 340) {
-    ({ c: curCanvas, ctx } = makePageCanvas());
-    pages.push(curCanvas);
-    y = 90;
+    logActivity('create', `Downloaded PDF for matchday requisition ${req.reqNo} (${req.status})`);
+    toast(`Downloaded ${a.download}!`, 'success');
+  } catch (err) {
+    toast(`PDF export error: ${err.message || 'Please try Print → Save as PDF.'}`, 'error');
   }
-
-  // Signatures & Official Approval Seal Section
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(margin, y, contentW, 240);
-
-  // Left: Prepared By
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('PREPARED & SUBMITTED BY (TREASURY)', margin + 24, y + 36);
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 20px Arial, sans-serif';
-  ctx.fillText(String(req.requestedBy || 'Club Treasurer'), margin + 24, y + 84);
-  ctx.fillStyle = '#475569';
-  ctx.font = '16px Arial, sans-serif';
-  ctx.fillText(String(req.requestedRole || 'Treasurer'), margin + 24, y + 112);
-  ctx.fillText(req.submittedAt ? `Submitted: ${fmtTime(req.submittedAt)}` : 'Draft', margin + 24, y + 140);
-  ctx.strokeStyle = '#94a3b8';
-  ctx.beginPath();
-  ctx.moveTo(margin + 24, y + 195);
-  ctx.lineTo(margin + 310, y + 195);
-  ctx.stroke();
-  ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('Treasury Officer Signature', margin + 24, y + 216);
-
-  // Center: Generated Official Approval Stamp / Logo
-  if (isApproved && stampImg) {
-    ctx.drawImage(stampImg, W / 2 - 102, y + 18, 204, 204);
-  } else {
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.arc(W / 2, y + 120, 74, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#94a3b8';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText('PENDING ADMIN SEAL', W / 2, y + 124);
-    ctx.textAlign = 'left';
-  }
-
-  // Right: Approved By
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('AUTHORIZED & APPROVED BY (ADMIN)', W - margin - 24, y + 36);
-  if (isApproved) {
-    ctx.fillStyle = '#15803d';
-    ctx.font = 'bold 20px Arial, sans-serif';
-    ctx.fillText(String(req.approvedBy || 'Club Administrator'), W - margin - 24, y + 84);
-    ctx.fillStyle = '#475569';
-    ctx.font = '16px Arial, sans-serif';
-    ctx.fillText(String(req.approvedRole || 'Club CEO / Administrator'), W - margin - 24, y + 112);
-    ctx.fillStyle = '#071d3b';
-    ctx.font = 'bold 15px Arial, sans-serif';
-    ctx.fillText(`Seal ID: ${req.approvalCode || ''}`, W - margin - 24, y + 140);
-    ctx.fillStyle = '#475569';
-    ctx.font = '15px Arial, sans-serif';
-    ctx.fillText(`Approved: ${fmtTime(req.approvedAt)}`, W - margin - 24, y + 166);
-  } else {
-    ctx.fillStyle = '#b45309';
-    ctx.font = 'bold 18px Arial, sans-serif';
-    ctx.fillText(String(req.status || 'Pending').toUpperCase(), W - margin - 24, y + 88);
-  }
-  ctx.strokeStyle = '#94a3b8';
-  ctx.beginPath();
-  ctx.moveTo(W - margin - 310, y + 195);
-  ctx.lineTo(W - margin - 24, y + 195);
-  ctx.stroke();
-  ctx.fillStyle = '#475569';
-  ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('Admin / CEO Official Signature', W - margin - 24, y + 216);
-  ctx.textAlign = 'left';
-
-  if (isApproved && req.adminRemarks) {
-    ctx.fillStyle = '#15803d';
-    ctx.font = '15px Arial, sans-serif';
-    ctx.fillText(`Admin Remarks: ${String(req.adminRemarks).slice(0, 95)}`, margin, y + 272);
-  }
-
-  // Footer on all pages
-  pages.forEach((pg, pIdx) => {
-    const pCtx = pg.getContext('2d');
-    pCtx.fillStyle = '#64748b';
-    pCtx.font = '14px Arial, sans-serif';
-    pCtx.fillText(`${db.profile.clubName || 'DAYSTAR UNITED FC'} · "${db.profile.motto || 'NEVER GIVE UP'}" · Official Accounting Voucher`, margin, H - 42);
-    pCtx.textAlign = 'right';
-    pCtx.fillText(`Page ${pIdx + 1} of ${pages.length}`, W - margin, H - 42);
-    pCtx.textAlign = 'left';
-  });
-
-  const pdfBlob = buildPdfBlobFromCanvases(pages);
-  const url = URL.createObjectURL(pdfBlob);
-  const a = document.createElement('a');
-  const safeReqNo = String(req.reqNo || req.id).replace(/[^a-z0-9_-]/gi, '_');
-  const suffix = isApproved ? 'APPROVED' : String(req.status || 'DRAFT').toUpperCase().replace(/\s+/g, '_');
-  a.href = url;
-  a.download = `Requisition_${safeReqNo}_${suffix}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-
-  logActivity('create', `Downloaded PDF for matchday requisition ${req.reqNo} (${req.status})`);
-  toast(`Downloaded ${a.download}!`, 'success');
 }
 
 function printRequisitionDocument(reqId) {
@@ -6597,9 +6828,12 @@ function cmsHTML() {
         <div class="panel-head">
           <div>
             <h3>📅 2. Upcoming Fixtures Schedule (fixtures.html)</h3>
-            <div class="panel-sub">Manage the list of scheduled season fixtures displayed under "Upcoming Fixtures" on the public website.</div>
+            <div class="panel-sub">Manage scheduled fixtures or upload a Fixtures PDF to auto-populate Upcoming Fixtures, Countdown, Portal Matches, and Standings.</div>
           </div>
-          <button type="button" class="btn red" onclick="openFixtureModal()">＋ Add Upcoming Fixture</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn green" onclick="openFixturesPdfImportModal()" style="background:#0f766e;color:#fff;border-color:#115e59">📄 Upload Fixtures PDF</button>
+            <button type="button" class="btn red" onclick="openFixtureModal()">＋ Add Upcoming Fixture</button>
+          </div>
         </div>
         <div style="margin-top:14px">
           ${(content.fixtures || []).filter(f => f.status === 'Upcoming').length ? `
@@ -6643,9 +6877,12 @@ function cmsHTML() {
         <div class="panel-head">
           <div>
             <h3>🏁 3. Recent Match Results & Scorecards (fixtures.html)</h3>
-            <div class="panel-sub">Manage completed match scorecards, final goals, and goalscorers displayed on the public site.</div>
+            <div class="panel-sub">Manage completed match scorecards — every saved result automatically updates League Standings &amp; Homepage Latest Result.</div>
           </div>
-          <button type="button" class="btn red" onclick="openResultModal()">＋ Add Match Result / Scorecard</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn light" onclick="openFixturesPdfImportModal()">📄 Upload Results / Table PDF</button>
+            <button type="button" class="btn red" onclick="openResultModal()">＋ Add Match Result / Scorecard</button>
+          </div>
         </div>
         <div style="margin-top:14px">
           ${(content.fixtures || []).filter(f => f.status === 'Played').length ? `
@@ -6726,9 +6963,11 @@ function cmsHTML() {
         <div class="panel-head">
           <div>
             <h3>🏆 Public League Table / Standings</h3>
-            <div class="panel-sub">Directly edit the league standings table shown to fans on the public website.</div>
+            <div class="panel-sub">Automatically updates whenever played match results are posted/edited, or upload a Fixtures/Table PDF directly.</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn green" id="btnAutoUpdateStandingsMatches" style="background:#0f766e;color:#fff;border-color:#115e59" title="Rebuild P, W, D, L, GF, GA, GD, Pts, Form & Ranks from all Played matches">🔄 Auto-Update from Played Matches</button>
+            <button type="button" class="btn light" onclick="openFixturesPdfImportModal()" title="Upload a PDF containing fixtures, results, or standings table">📄 Upload Fixtures/Table PDF</button>
             <button type="button" class="btn light" id="btnAutoCalcStandings" title="Recalculate P, GD, and Pts from W/D/L/GF/GA">🧮 Auto-Calc P/GD/Pts</button>
             <button type="button" class="btn light" id="btnAddStandingRow">+ Add Team Row</button>
             <button type="button" class="btn red" id="btnSaveStandings">Save League Table</button>
@@ -6978,6 +7217,20 @@ function wireCmsPage() {
   }
 
   // Standings table actions
+  const btnAutoUpdateStandingsMatches = document.getElementById('btnAutoUpdateStandingsMatches');
+  if (btnAutoUpdateStandingsMatches) {
+    btnAutoUpdateStandingsMatches.onclick = () => {
+      const content = loadPublicContent();
+      const updated = recalculateStandingsFromPlayedMatches(content.fixtures || [], content.standings || [], true);
+      content.standings = updated;
+      syncAllFixtureSectionsAndStandings(content, { recalculateStandings: false, syncPortalMatches: true });
+      savePublicContent(content);
+      logActivity('update', 'Auto-recalculated league table standings from played match results');
+      toast(`League table auto-updated for ${updated.length} clubs from played matches!`, 'success');
+      render();
+    };
+  }
+
   const btnAutoCalc = document.getElementById('btnAutoCalcStandings');
   if (btnAutoCalc) {
     btnAutoCalc.onclick = () => {
@@ -8128,14 +8381,18 @@ function openFixtureModal(fixtureId = null) {
     if (isEdit) {
       const idx = contentData.fixtures.findIndex(x => x.id === f.id);
       if (idx !== -1) contentData.fixtures[idx] = fixObj;
+      if (f.status === 'Played') {
+        syncFixtureDeltaToStandings(contentData, f, null);
+      }
       logActivity('update', `Updated fixture: ${fixObj.homeTeam} vs ${fixObj.awayTeam}`);
-      toast('Fixture updated successfully on public site!', 'success');
+      toast('Fixture updated & synced across all sections!', 'success');
     } else {
       contentData.fixtures.unshift(fixObj);
       logActivity('create', `Scheduled new upcoming fixture: ${fixObj.homeTeam} vs ${fixObj.awayTeam}`);
-      toast('New fixture added to public schedule!', 'success');
+      toast('New fixture added & synced across Match Center & Portal!', 'success');
     }
 
+    syncAllFixtureSectionsAndStandings(contentData, { recalculateStandings: false, syncPortalMatches: true });
     savePublicContent(contentData);
     closeFn();
     render();
@@ -8324,28 +8581,20 @@ function openResultModal(resultId = null) {
       status: 'Played'
     };
 
+    const prevFixture = isEdit ? { ...f } : null;
     if (isEdit) {
       const idx = contentData.fixtures.findIndex(x => x.id === f.id);
       if (idx !== -1) contentData.fixtures[idx] = resObj;
       logActivity('update', `Updated match result: ${resObj.homeTeam} ${resObj.score} ${resObj.awayTeam}`);
-      toast('Match result updated successfully!', 'success');
+      toast('Match result updated & League Table auto-updated!', 'success');
     } else {
       contentData.fixtures.unshift(resObj);
       logActivity('create', `Published match result: ${resObj.homeTeam} ${resObj.score} ${resObj.awayTeam}`);
-      toast('Match scorecard published to public website!', 'success');
+      toast('Match scorecard published & League Table auto-updated!', 'success');
     }
 
-    // Also update contentData.latestResult if this involves Daystar United
-    if (resObj.homeTeam.toLowerCase().includes('daystar') || resObj.awayTeam.toLowerCase().includes('daystar')) {
-      const scoreParts = resObj.score.split('-').map(s => s.trim());
-      contentData.latestResult = {
-        homeTeam: resObj.homeTeam,
-        homeScore: scoreParts[0] || '0',
-        awayTeam: resObj.awayTeam,
-        awayScore: scoreParts[1] || '0',
-        scorers: resObj.scorers
-      };
-    }
+    syncFixtureDeltaToStandings(contentData, prevFixture, resObj);
+    syncAllFixtureSectionsAndStandings(contentData, { recalculateStandings: false, syncPortalMatches: true });
 
     savePublicContent(contentData);
     closeFn();
@@ -8365,12 +8614,961 @@ function deleteFixture(fixtureId) {
   if (!f) return;
 
   if (confirm(`Are you sure you want to delete this match record:\n"${f.homeTeam} vs ${f.awayTeam}" (${f.date})?`)) {
+    if (f.status === 'Played') {
+      syncFixtureDeltaToStandings(content, f, null);
+    }
     content.fixtures = content.fixtures.filter(x => x.id !== fixtureId);
+    db.matches = (db.matches || []).filter(m => m.publicFixtureId !== fixtureId);
+    saveDB();
+    syncAllFixtureSectionsAndStandings(content, { recalculateStandings: false, syncPortalMatches: true });
     savePublicContent(content);
     logActivity('delete', `Deleted match record: ${f.homeTeam} vs ${f.awayTeam}`);
-    toast('Match record deleted from public fixtures.', 'info');
+    toast('Match record deleted & fixtures/standings auto-synced.', 'info');
     render();
   }
+}
+
+/* ==========================================================================
+   AUTO-SYNC FIXTURES, STANDINGS RECALCULATION & PDF FIXTURES IMPORTER
+   ========================================================================== */
+
+function parseMatchScorePair(scoreStr) {
+  const m = String(scoreStr || '').match(/(\d+)\s*[-:]\s*(\d+)/);
+  if (!m) return null;
+  return { hg: Number(m[1]), ag: Number(m[2]) };
+}
+
+function canonicalStandingClubKey(name) {
+  const cleaned = String(name || '')
+    .replace(/⭐/g, '')
+    .replace(/\bfc\b|\bsc\b|\bunited\b/gi, m => (m.toLowerCase() === 'united' ? 'united' : ''))
+    .trim();
+  const k = normalizeTeamKey(cleaned);
+  if (k.includes('daystar')) return 'daystar united';
+  if (k.includes('arua hill')) return 'arua hill youth';
+  if (k.includes('paidha black angels')) return 'paidha black angels';
+  if (k.includes('nebbi central')) return 'nebbi central';
+  if (k.includes('onduparaka')) return 'onduparaka junior';
+  return normalizeTeamKey(String(name || '').replace(/⭐/g, ''));
+}
+
+function displayStandingClubName(rawName) {
+  const clean = String(rawName || '').replace(/⭐/g, '').trim();
+  if (/daystar/i.test(clean)) return '⭐ Daystar United FC';
+  return clean;
+}
+
+function isCompetitiveStandingFixture(f) {
+  if (!f || f.status !== 'Played') return false;
+  if (!parseMatchScorePair(f.score)) return false;
+  if (/friendly/i.test(String(f.comp || ''))) return false;
+  return true;
+}
+
+function sortAndRankStandings(rows) {
+  const list = (Array.isArray(rows) ? rows : []).map(r => {
+    const gf = num(r.gf);
+    const ga = num(r.ga);
+    const gdNum = gf - ga;
+    const isDaystar = /daystar/i.test(String(r.name || ''));
+    return {
+      ...r,
+      name: isDaystar ? '⭐ Daystar United FC' : String(r.name || '').trim(),
+      played: Math.max(0, num(r.played)),
+      won: Math.max(0, num(r.won)),
+      drawn: Math.max(0, num(r.drawn)),
+      lost: Math.max(0, num(r.lost)),
+      gf: Math.max(0, gf),
+      ga: Math.max(0, ga),
+      gd: gdNum > 0 ? `+${gdNum}` : String(gdNum),
+      pts: Math.max(0, num(r.won) * 3 + num(r.drawn)),
+      isHighlight: r.isHighlight || isDaystar,
+      form: Array.isArray(r.form) && r.form.length ? r.form.slice(-5) : []
+    };
+  });
+  list.sort((a, b) => {
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    const gdA = parseInt(a.gd, 10) || 0;
+    const gdB = parseInt(b.gd, 10) || 0;
+    if (gdB !== gdA) return gdB - gdA;
+    if (b.gf !== a.gf) return b.gf - a.gf;
+    return String(a.name).localeCompare(String(b.name));
+  });
+  return list.map((r, i) => ({ ...r, pos: i + 1 }));
+}
+
+function applyTeamResultDelta(standings, teamName, gfVal, gaVal, sign = 1) {
+  if (!teamName || !Array.isArray(standings)) return;
+  const key = canonicalStandingClubKey(teamName);
+  let row = standings.find(r => canonicalStandingClubKey(r.name) === key);
+  if (!row && sign > 0) {
+    row = {
+      pos: standings.length + 1,
+      name: displayStandingClubName(teamName),
+      played: 0,
+      won: 0,
+      drawn: 0,
+      lost: 0,
+      gf: 0,
+      ga: 0,
+      gd: '0',
+      pts: 0,
+      isHighlight: /daystar/i.test(teamName),
+      form: []
+    };
+    standings.push(row);
+  }
+  if (!row) return;
+
+  row.played = Math.max(0, num(row.played) + sign);
+  const outcome = gfVal > gaVal ? 'w' : gfVal === gaVal ? 'd' : 'l';
+  if (outcome === 'w') row.won = Math.max(0, num(row.won) + sign);
+  else if (outcome === 'd') row.drawn = Math.max(0, num(row.drawn) + sign);
+  else row.lost = Math.max(0, num(row.lost) + sign);
+
+  row.gf = Math.max(0, num(row.gf) + sign * gfVal);
+  row.ga = Math.max(0, num(row.ga) + sign * gaVal);
+  const gdNum = row.gf - row.ga;
+  row.gd = gdNum > 0 ? `+${gdNum}` : String(gdNum);
+  row.pts = row.won * 3 + row.drawn;
+
+  if (!Array.isArray(row.form)) row.form = [];
+  if (sign > 0) {
+    row.form = [...row.form, outcome].slice(-5);
+  } else if (row.form.length && row.form[row.form.length - 1] === outcome) {
+    row.form = row.form.slice(0, -1);
+  }
+}
+
+function syncFixtureDeltaToStandings(contentData, prevFixture, nextFixture) {
+  if (!contentData) return;
+  const list = Array.isArray(contentData.standings) ? contentData.standings.map(r => ({ ...r, form: [...(r.form || [])] })) : [];
+
+  if (prevFixture && isCompetitiveStandingFixture(prevFixture)) {
+    const prevScore = parseMatchScorePair(prevFixture.score);
+    if (prevScore) {
+      applyTeamResultDelta(list, prevFixture.homeTeam, prevScore.hg, prevScore.ag, -1);
+      applyTeamResultDelta(list, prevFixture.awayTeam, prevScore.ag, prevScore.hg, -1);
+    }
+  }
+  if (nextFixture && isCompetitiveStandingFixture(nextFixture)) {
+    const nextScore = parseMatchScorePair(nextFixture.score);
+    if (nextScore) {
+      applyTeamResultDelta(list, nextFixture.homeTeam, nextScore.hg, nextScore.ag, 1);
+      applyTeamResultDelta(list, nextFixture.awayTeam, nextScore.ag, nextScore.hg, 1);
+    }
+  }
+  contentData.standings = sortAndRankStandings(list);
+}
+
+function recalculateStandingsFromPlayedMatches(fixtures = [], existingStandings = [], includeTeamRoster = true) {
+  const playedList = (Array.isArray(fixtures) ? fixtures : [])
+    .filter(f => f && f.status === 'Played' && parseMatchScorePair(f.score))
+    .sort((a, b) => (extractIsoDateForInput(a) || '').localeCompare(extractIsoDateForInput(b) || ''));
+
+  const competitive = playedList.filter(f => !/friendly/i.test(String(f.comp || '')));
+  const sourceMatches = competitive.length ? competitive : playedList;
+
+  const map = new Map();
+  if (includeTeamRoster && Array.isArray(existingStandings)) {
+    existingStandings.forEach(s => {
+      const k = canonicalStandingClubKey(s.name);
+      if (!k) return;
+      map.set(k, {
+        pos: 0,
+        name: displayStandingClubName(s.name),
+        played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '0', pts: 0,
+        isHighlight: /daystar/i.test(s.name) || !!s.isHighlight,
+        form: []
+      });
+    });
+  }
+
+  const ensureTeam = (teamName) => {
+    const k = canonicalStandingClubKey(teamName);
+    if (!map.has(k)) {
+      map.set(k, {
+        pos: 0,
+        name: displayStandingClubName(teamName),
+        played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '0', pts: 0,
+        isHighlight: /daystar/i.test(teamName),
+        form: []
+      });
+    }
+    return map.get(k);
+  };
+
+  sourceMatches.forEach(m => {
+    const sc = parseMatchScorePair(m.score);
+    if (!sc) return;
+    const h = ensureTeam(m.homeTeam);
+    const a = ensureTeam(m.awayTeam);
+    h.played += 1; a.played += 1;
+    h.gf += sc.hg; h.ga += sc.ag;
+    a.gf += sc.ag; a.ga += sc.hg;
+    if (sc.hg > sc.ag) {
+      h.won += 1; a.lost += 1;
+      h.form.push('w'); a.form.push('l');
+    } else if (sc.hg === sc.ag) {
+      h.drawn += 1; a.drawn += 1;
+      h.form.push('d'); a.form.push('d');
+    } else {
+      a.won += 1; h.lost += 1;
+      a.form.push('w'); h.form.push('l');
+    }
+  });
+
+  return sortAndRankStandings(Array.from(map.values()));
+}
+
+function syncAllFixtureSectionsAndStandings(contentData, opts = {}) {
+  if (!contentData) return contentData;
+  const fixtures = Array.isArray(contentData.fixtures) ? contentData.fixtures : [];
+  const logos = contentData.teamLogos || DEFAULT_TEAM_LOGOS;
+
+  // 1. Auto-update Homepage & Fixtures Matchday Countdown (earliest Upcoming Daystar fixture)
+  const upcomingDaystar = fixtures
+    .filter(f => f.status !== 'Played' && (/daystar/i.test(f.homeTeam || '') || /daystar/i.test(f.awayTeam || '')))
+    .sort((a, b) => {
+      const da = extractIsoDateForInput(a) || '9999-12-31';
+      const dbStr = extractIsoDateForInput(b) || '9999-12-31';
+      return da.localeCompare(dbStr);
+    });
+
+  if (upcomingDaystar.length) {
+    const next = upcomingDaystar[0];
+    const iso = extractIsoDateForInput(next) || '2026-12-08';
+    const time = next.time || '16:00';
+    const awayCrestObj = resolveTeamCrest(next.awayTeam, logos, next.awayLogo);
+    const homeCrestObj = resolveTeamCrest(next.homeTeam, logos, next.homeLogo);
+    const dt = new Date(`${iso}T${time}:00`);
+    const dateLabel = isNaN(dt.getTime())
+      ? (next.date || `${iso} · ${time}`)
+      : dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) + ' EAT';
+    contentData.matchCenter = {
+      ...(contentData.matchCenter || {}),
+      competition: next.comp || 'ADFA 5th Division · Matchday',
+      homeTeam: next.homeTeam,
+      homeCrest: homeCrestObj.logo,
+      awayTeam: next.awayTeam,
+      awayLogo: awayCrestObj.logo,
+      awayAbbr: awayCrestObj.abbr || String(next.awayTeam || 'OPP').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(),
+      venue: next.venue || 'Alua Primary School Playground',
+      venueSub: contentData.matchCenter?.venueSub || 'Oluko Subcounty, Ayivu East, Arua City',
+      dateLabel,
+      targetDate: `${iso}T${time}:00`
+    };
+  }
+
+  // 2. Auto-update Homepage Latest Result Banner (latest Played Daystar fixture)
+  const playedDaystar = fixtures
+    .filter(f => f.status === 'Played' && parseMatchScorePair(f.score) && (/daystar/i.test(f.homeTeam || '') || /daystar/i.test(f.awayTeam || '')))
+    .sort((a, b) => {
+      const da = extractIsoDateForInput(a) || '';
+      const dbStr = extractIsoDateForInput(b) || '';
+      return dbStr.localeCompare(da);
+    });
+
+  if (playedDaystar.length) {
+    const latest = playedDaystar[0];
+    const sc = parseMatchScorePair(latest.score);
+    if (sc) {
+      contentData.latestResult = {
+        homeTeam: latest.homeTeam,
+        homeScore: String(sc.hg),
+        awayTeam: latest.awayTeam,
+        awayScore: String(sc.ag),
+        scorers: latest.scorers || 'Match concluded'
+      };
+    }
+  }
+
+  // 3. Optionally recalculate full standings from played matches
+  if (opts.recalculateStandings) {
+    contentData.standings = recalculateStandingsFromPlayedMatches(fixtures, contentData.standings || [], true);
+  } else if (Array.isArray(contentData.standings)) {
+    contentData.standings = sortAndRankStandings(contentData.standings);
+  }
+
+  // 4. Sync Daystar fixtures into Portal Management db.matches
+  if (opts.syncPortalMatches !== false && typeof db !== 'undefined' && Array.isArray(db.matches)) {
+    const daystarFixtures = fixtures.filter(f => /daystar/i.test(f.homeTeam || '') || /daystar/i.test(f.awayTeam || ''));
+    daystarFixtures.forEach(f => {
+      const isHome = /daystar/i.test(f.homeTeam || '');
+      const opp = isHome ? f.awayTeam : f.homeTeam;
+      const iso = extractIsoDateForInput(f) || new Date().toISOString().slice(0, 10);
+      const sc = parseMatchScorePair(f.score);
+      const dGoals = sc ? String(isHome ? sc.hg : sc.ag) : '';
+      const oGoals = sc ? String(isHome ? sc.ag : sc.hg) : '';
+      const mappedStatus = f.status === 'Played' ? 'Played' : 'Scheduled';
+
+      const existing = db.matches.find(m =>
+        m.publicFixtureId === f.id ||
+        (m.date === iso && normalizeTeamKey(m.opponent) === normalizeTeamKey(opp))
+      );
+      const portalObj = {
+        ...(existing || { id: id() }),
+        publicFixtureId: f.id,
+        date: iso,
+        competition: f.comp || 'ADFA 5th Division',
+        opponent: opp || 'TBA',
+        venue: f.venue || (isHome ? 'Alua P/S (Home)' : 'Away'),
+        homeAway: isHome ? 'Home' : 'Away',
+        daystarGoals: dGoals,
+        opponentGoals: oGoals,
+        scorers: f.scorers || '',
+        status: mappedStatus
+      };
+      if (existing) Object.assign(existing, portalObj);
+      else db.matches.push(portalObj);
+    });
+    saveDB();
+  }
+
+  return contentData;
+}
+
+function syncPortalMatchesToPublicContent(recalcStandings = true) {
+  const contentData = loadPublicContent();
+  if (!Array.isArray(contentData.fixtures)) contentData.fixtures = [];
+  const portalMatches = Array.isArray(db.matches) ? db.matches : [];
+
+  portalMatches.forEach(m => {
+    const isHome = m.homeAway !== 'Away';
+    const homeTeam = isHome ? (db.profile?.shortName || 'DAYSTAR UNITED') : m.opponent;
+    const awayTeam = isHome ? m.opponent : (db.profile?.shortName || 'DAYSTAR UNITED');
+    const isPlayed = m.status === 'Played' && m.daystarGoals !== '' && m.opponentGoals !== '';
+    const dGoals = isHome ? m.daystarGoals : m.opponentGoals;
+    const oGoals = isHome ? m.opponentGoals : m.daystarGoals;
+
+    let idx = contentData.fixtures.findIndex(f =>
+      f.id === m.publicFixtureId ||
+      (extractIsoDateForInput(f) === m.date &&
+       normalizeTeamKey(isHome ? f.awayTeam : f.homeTeam) === normalizeTeamKey(m.opponent))
+    );
+
+    const prev = idx >= 0 ? { ...contentData.fixtures[idx] } : null;
+    const fixObj = {
+      ...(prev || {}),
+      id: prev?.id || m.publicFixtureId || ('fix_pm_' + m.id),
+      teamGroup: prev?.teamGroup || 'men',
+      isoDate: m.date,
+      time: prev?.time || '16:00',
+      date: isPlayed ? formatFixtureDisplayDate(m.date, '') : formatFixtureDisplayDate(m.date, prev?.time || '16:00'),
+      comp: m.competition || prev?.comp || 'League Match',
+      homeTeam,
+      awayTeam,
+      venue: m.venue || (isHome ? 'ALUA P/S (Home)' : 'Away'),
+      score: isPlayed ? `${dGoals} - ${oGoals}` : '',
+      scorers: m.scorers || '',
+      status: isPlayed ? 'Played' : 'Upcoming'
+    };
+    m.publicFixtureId = fixObj.id;
+
+    if (idx >= 0) contentData.fixtures[idx] = fixObj;
+    else contentData.fixtures.unshift(fixObj);
+
+    if (recalcStandings) {
+      syncFixtureDeltaToStandings(contentData, prev, fixObj);
+    }
+  });
+
+  // Remove public fixtures that originated from portal matches if deleted in portal
+  const activePortalIds = new Set(portalMatches.map(m => m.publicFixtureId).filter(Boolean));
+  const beforeLen = contentData.fixtures.length;
+  contentData.fixtures = contentData.fixtures.filter(f => {
+    if (!String(f.id || '').startsWith('fix_pm_')) return true;
+    const keep = activePortalIds.has(f.id);
+    if (!keep && recalcStandings && f.status === 'Played') {
+      syncFixtureDeltaToStandings(contentData, f, null);
+    }
+    return keep;
+  });
+
+  if (beforeLen !== contentData.fixtures.length || portalMatches.length) {
+    syncAllFixtureSectionsAndStandings(contentData, { recalculateStandings: false, syncPortalMatches: false });
+    savePublicContent(contentData);
+    saveDB();
+  }
+}
+
+async function loadPdfJsForReader() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  if (!navigator.onLine) return null;
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), 5000);
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    script.onload = () => {
+      clearTimeout(timer);
+      try {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        resolve(window.pdfjsLib || null);
+      } catch (e) {
+        resolve(null);
+      }
+    };
+    script.onerror = () => { clearTimeout(timer); resolve(null); };
+    document.head.appendChild(script);
+  });
+}
+
+function unescapePdfString(str) {
+  return String(str || '')
+    .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '\r')
+    .replace(/\\t/g, '\t')
+    .replace(/\\\(/g, '(')
+    .replace(/\\\)/g, ')')
+    .replace(/\\\\/g, '\\');
+}
+
+function extractLinesFromPdfOperators(opText) {
+  const lines = [];
+  let curLine = '';
+  const blocks = opText.match(/BT[\s\S]*?ET/g) || [opText];
+  blocks.forEach(block => {
+    const tokens = block.match(/\[[^\]]*\]\s*TJ|\((?:\\.|[^\\)])*\)\s*(?:Tj|'|\")|[\d.-]+\s+[\d.-]+\s+T[dDm]|T\*/g) || [];
+    tokens.forEach(tok => {
+      if (/T[dD*m]$/.test(tok)) {
+        if (curLine.trim()) {
+          lines.push(curLine.replace(/\s+/g, ' ').trim());
+          curLine = '';
+        }
+      } else if (/TJ$/.test(tok)) {
+        const parts = tok.match(/\((?:\\.|[^\\)])*\)/g) || [];
+        curLine += parts.map(p => unescapePdfString(p.slice(1, -1))).join('');
+        curLine += ' ';
+      } else {
+        const m = tok.match(/\(((?:\\.|[^\\)])*)\)/);
+        if (m) curLine += unescapePdfString(m[1]) + ' ';
+      }
+    });
+    if (curLine.trim()) {
+      lines.push(curLine.replace(/\s+/g, ' ').trim());
+      curLine = '';
+    }
+  });
+  return lines.join('\n');
+}
+
+async function extractTextFromPdfFile(file) {
+  if (!file) return '';
+  if (!/\.pdf$/i.test(file.name || '') && file.type !== 'application/pdf') {
+    return await file.text();
+  }
+
+  const buffer = await file.arrayBuffer();
+
+  // Attempt rich coordinate-aware extraction with pdf.js when available
+  try {
+    const pdfjs = await loadPdfJsForReader();
+    if (pdfjs) {
+      const pdf = await pdfjs.getDocument({ data: buffer.slice(0) }).promise;
+      const pagesOut = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const rowsMap = new Map();
+        (content.items || []).forEach(item => {
+          const str = String(item.str || '').trim();
+          if (!str) return;
+          const y = Math.round((item.transform?.[5] || 0) / 3) * 3;
+          const x = item.transform?.[4] || 0;
+          if (!rowsMap.has(y)) rowsMap.set(y, []);
+          rowsMap.get(y).push({ x, str });
+        });
+        const ys = Array.from(rowsMap.keys()).sort((a, b) => b - a);
+        const pageLines = ys.map(y => {
+          const items = rowsMap.get(y).sort((a, b) => a.x - b.x);
+          let line = '';
+          let prevX = null;
+          items.forEach(it => {
+            if (prevX !== null && it.x - prevX > 18) line += ' | ';
+            else if (line) line += ' ';
+            line += it.str;
+            prevX = it.x + it.str.length * 4;
+          });
+          return line.trim();
+        }).filter(Boolean);
+        pagesOut.push(pageLines.join('\n'));
+      }
+      const joined = pagesOut.join('\n').trim();
+      if (joined.length > 20) return joined;
+    }
+  } catch (e) {}
+
+  // Offline built-in PDF stream decompressor & text extractor (zero external dependencies)
+  const rawLatin = new TextDecoder('latin1').decode(new Uint8Array(buffer));
+  const rawBytes = new Uint8Array(buffer);
+  const extractedChunks = [];
+
+  const streamRe = /stream\r?\n([\s\S]*?)endstream/g;
+  let match;
+  while ((match = streamRe.exec(rawLatin)) !== null) {
+    const startOffset = match.index + match[0].indexOf(match[1]);
+    const endOffset = startOffset + match[1].length;
+    const chunkBytes = rawBytes.slice(startOffset, endOffset);
+    let decoded = '';
+
+    // Check for zlib/deflate header (0x78) or FlateDecode near stream dictionary
+    const dictSlice = rawLatin.slice(Math.max(0, match.index - 220), match.index);
+    const isFlate = /FlateDecode/i.test(dictSlice) || (chunkBytes[0] === 0x78 && [0x01, 0x5e, 0x9c, 0xda].includes(chunkBytes[1]));
+    if (isFlate && typeof DecompressionStream !== 'undefined') {
+      for (const fmt of ['deflate', 'deflate-raw']) {
+        try {
+          const ds = new DecompressionStream(fmt);
+          const writer = ds.writable.getWriter();
+          writer.write(fmt === 'deflate-raw' && chunkBytes.length > 2 ? chunkBytes.slice(2) : chunkBytes);
+          writer.close();
+          const outBuf = await new Response(ds.readable).arrayBuffer();
+          decoded = new TextDecoder('latin1').decode(outBuf);
+          if (decoded) break;
+        } catch (err) {}
+      }
+    }
+    if (!decoded) decoded = match[1];
+    if (decoded.includes('Tj') || decoded.includes('TJ') || decoded.includes('BT')) {
+      const txt = extractLinesFromPdfOperators(decoded);
+      if (txt.trim()) extractedChunks.push(txt);
+    }
+  }
+
+  return extractedChunks.join('\n').trim();
+}
+
+function parseFlexibleFixtureDate(rawStr) {
+  const s = String(rawStr || '').trim();
+  const months = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', sept: '09', oct: '10', nov: '11', dec: '12' };
+
+  let m = s.match(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+
+  m = s.match(/\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b/);
+  if (m) {
+    const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yr}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+
+  m = s.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,]+(\d{4})\b/i);
+  if (m) {
+    return `${m[3]}-${months[m[2].toLowerCase()] || '01'}-${m[1].padStart(2, '0')}`;
+  }
+
+  m = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})[\s,]+(\d{4})\b/i);
+  if (m) {
+    return `${m[3]}-${months[m[1].toLowerCase()] || '01'}-${m[2].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function parseFlexibleTimeTo24h(rawStr) {
+  const m12 = String(rawStr || '').match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+  if (m12) {
+    let h = Number(m12[1]);
+    const min = m12[2];
+    const ap = m12[3].toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${min}`;
+  }
+  const m24 = String(rawStr || '').match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (m24) return `${m24[1].padStart(2, '0')}:${m24[2]}`;
+  return '16:00';
+}
+
+function cleanParsedTeamName(str) {
+  return String(str || '')
+    .replace(/\|/g, ' ')
+    .replace(/^\d+[\).\s]+/, '')
+    .replace(/\b(?:home|away|alua p\/s|arua p\/s|barifa|jiako p\/s|aliba p\/s)\b/ig, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseFixturesAndStandingsFromText(rawText) {
+  const trimmed = String(rawText || '').trim();
+  const upcoming = [];
+  const results = [];
+  const standings = [];
+  const discoveredTeams = new Set();
+  if (!trimmed) return { upcoming, results, standings, discoveredTeams: [] };
+
+  // Support JSON fixture exports seamlessly
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed) ? parsed : (parsed.fixtures || parsed.matches || []);
+      if (Array.isArray(arr)) {
+        arr.forEach((f, idx) => {
+          const homeTeam = f.homeTeam || f.home || '';
+          const awayTeam = f.awayTeam || f.away || '';
+          if (!homeTeam || !awayTeam) return;
+          discoveredTeams.add(homeTeam);
+          discoveredTeams.add(awayTeam);
+          const sc = parseMatchScorePair(f.score);
+          const isoDate = f.isoDate || parseFlexibleFixtureDate(f.date) || new Date().toISOString().slice(0, 10);
+          const obj = {
+            id: f.id || `pdf_${Date.now()}_${idx}`,
+            teamGroup: f.teamGroup || 'men',
+            isoDate,
+            time: f.time || '16:00',
+            date: formatFixtureDisplayDate(isoDate, sc ? '' : (f.time || '16:00')),
+            comp: f.comp || f.competition || 'ADFA 5th Division',
+            homeTeam,
+            awayTeam,
+            venue: f.venue || (/daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away'),
+            score: sc ? `${sc.hg} - ${sc.ag}` : '',
+            scorers: f.scorers || '',
+            status: sc || f.status === 'Played' ? 'Played' : 'Upcoming'
+          };
+          if (obj.status === 'Played') results.push(obj);
+          else upcoming.push(obj);
+        });
+      }
+      if (Array.isArray(parsed?.standings)) {
+        parsed.standings.forEach(s => standings.push(s));
+      }
+      return { upcoming, results, standings, discoveredTeams: Array.from(discoveredTeams) };
+    } catch (e) {}
+  }
+
+  const rawLines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 4);
+  let activeComp = 'ADFA 5th Division';
+  let activeDate = '';
+
+  rawLines.forEach((line, idx) => {
+    if (/^(match\s*day|round|week|adfa|west nile|regional league|division|fixture|results)/i.test(line) && !/\bvs?\b/i.test(line) && !/\d+\s*[-:]\s*\d+/.test(line)) {
+      if (line.length <= 70) activeComp = line.replace(/\|/g, ' · ').trim();
+    }
+
+    const lineDate = parseFlexibleFixtureDate(line);
+    if (lineDate) activeDate = lineDate;
+    const lineTime = parseFlexibleTimeTo24h(line);
+
+    // 1. Detect Standings Table Row: e.g. "1 Daystar United FC 14 10 3 1 26 8 +18 33"
+    const stFull = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,3})\s+(\d{1,3})\s+([+-]?\d{1,3})\s+(\d{1,3})\b/);
+    if (stFull && !/\bvs\b/i.test(stFull[2])) {
+      const name = stFull[2].trim();
+      discoveredTeams.add(name);
+      standings.push({
+        pos: Number(stFull[1]),
+        name: displayStandingClubName(name),
+        played: Number(stFull[3]),
+        won: Number(stFull[4]),
+        drawn: Number(stFull[5]),
+        lost: Number(stFull[6]),
+        gf: Number(stFull[7]),
+        ga: Number(stFull[8]),
+        gd: Number(stFull[9]) > 0 ? `+${Number(stFull[9])}` : String(Number(stFull[9])),
+        pts: Number(stFull[10]),
+        isHighlight: /daystar/i.test(name),
+        form: []
+      });
+      return;
+    }
+
+    // 2. Detect Compact Standings Row: "1 TeamName 10 7 2 1 +12 23"
+    const stCompact = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+([+-]?\d{1,3})\s+(\d{1,3})$/);
+    if (stCompact && !/\bvs\b/i.test(stCompact[2])) {
+      const name = stCompact[2].trim();
+      discoveredTeams.add(name);
+      standings.push({
+        pos: Number(stCompact[1]),
+        name: displayStandingClubName(name),
+        played: Number(stCompact[3]),
+        won: Number(stCompact[4]),
+        drawn: Number(stCompact[5]),
+        lost: Number(stCompact[6]),
+        gf: 0,
+        ga: 0,
+        gd: Number(stCompact[7]) > 0 ? `+${Number(stCompact[7])}` : String(Number(stCompact[7])),
+        pts: Number(stCompact[8]),
+        isHighlight: /daystar/i.test(name),
+        form: []
+      });
+      return;
+    }
+
+    // Remove leading serial/date/time chunk before parsing matchup
+    let matchSegment = line
+      .replace(/^\d{1,3}\s*\|\s*/, '')
+      .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
+      .replace(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g, ' ')
+      .replace(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,]+\d{4}\b/ig, ' ')
+      .replace(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}[\s,]+\d{4}\b/ig, ' ')
+      .replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/ig, ' ');
+
+    // Venue extraction if explicitly tagged
+    let venue = '';
+    const vPipe = matchSegment.match(/\|\s*([^|]*(?:p\/s|playground|ground|stadium|arena|field|home|away|barifa|alua|arua|jiako|aliba)[^|]*)$/i);
+    if (vPipe) {
+      venue = vPipe[1].trim();
+      matchSegment = matchSegment.slice(0, matchSegment.lastIndexOf('|')).trim();
+    }
+
+    // 3. Detect Played Result ("Team A 2 - 1 Team B")
+    const resMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,40}?)\s+(\d{1,2})\s*[-:]\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,40})/);
+    if (resMatch) {
+      const homeTeam = cleanParsedTeamName(resMatch[1]);
+      const awayTeam = cleanParsedTeamName(resMatch[4]);
+      if (homeTeam.length >= 2 && awayTeam.length >= 2 && homeTeam.toLowerCase() !== awayTeam.toLowerCase()) {
+        const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
+        discoveredTeams.add(homeTeam);
+        discoveredTeams.add(awayTeam);
+        results.push({
+          id: `pdf_res_${Date.now()}_${idx}`,
+          teamGroup: 'men',
+          isoDate,
+          time: lineTime,
+          date: formatFixtureDisplayDate(isoDate, ''),
+          comp: activeComp,
+          homeTeam,
+          awayTeam,
+          score: `${resMatch[2]} - ${resMatch[3]}`,
+          venue: venue || (/daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away Ground'),
+          scorers: '',
+          status: 'Played'
+        });
+        return;
+      }
+    }
+
+    // 4. Detect Upcoming Fixture ("Team A vs Team B" or "Team A v Team B")
+    const upMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,40}?)\s+\b(?:vs?\.?)\b\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,40})/i);
+    if (upMatch) {
+      const homeTeam = cleanParsedTeamName(upMatch[1]);
+      const awayTeam = cleanParsedTeamName(upMatch[2]);
+      if (homeTeam.length >= 2 && awayTeam.length >= 2 && homeTeam.toLowerCase() !== awayTeam.toLowerCase()) {
+        const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
+        discoveredTeams.add(homeTeam);
+        discoveredTeams.add(awayTeam);
+        upcoming.push({
+          id: `pdf_fix_${Date.now()}_${idx}`,
+          teamGroup: 'men',
+          isoDate,
+          time: lineTime,
+          date: formatFixtureDisplayDate(isoDate, lineTime),
+          comp: activeComp,
+          homeTeam,
+          awayTeam,
+          venue: venue || (/daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away Ground'),
+          status: 'Upcoming'
+        });
+      }
+    }
+  });
+
+  return {
+    upcoming,
+    results,
+    standings: standings.length ? sortAndRankStandings(standings) : [],
+    discoveredTeams: Array.from(discoveredTeams)
+  };
+}
+
+function openFixturesPdfImportModal() {
+  if (!canAccessPage('cms') && !canEdit('matches')) {
+    toast('You do not have permission to upload fixtures.', 'error');
+    return;
+  }
+
+  let parsedBundle = { upcoming: [], results: [], standings: [], discoveredTeams: [] };
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:780px">
+        <div class="modal-head">
+          <h3>📄 Upload Fixtures / Results / Table PDF &amp; Auto-Update</h3>
+          <button class="btn light" type="button" id="closePdfFixModal">✕ Close</button>
+        </div>
+
+        <div class="notice" style="margin-bottom:14px">
+          <b>Smart Auto-Importer:</b> Upload a <b>PDF fixture sheet, results sheet, or league table</b> (or <code>.csv</code>/<code>.txt</code>/<code>.json</code>). The system automatically extracts fixtures &amp; scores and updates:
+          <ul style="margin:6px 0 0 18px;font-size:11.5px;line-height:1.5">
+            <li>Public <b>Fixtures &amp; Results</b> (<a href="fixtures.html" target="_blank">fixtures.html</a>) &amp; Homepage <b>Match Countdown / Latest Result</b></li>
+            <li>Internal <b>Portal Matches Register</b> &amp; <b>Team Logos Library</b></li>
+            <li>Public <b>League Table Standings</b> (<a href="standings.html" target="_blank">standings.html</a>) automatically!</li>
+          </ul>
+        </div>
+
+        <div style="background:#f8fafc;border:2px dashed #94a3b8;border-radius:10px;padding:16px;text-align:center;margin-bottom:14px">
+          <div style="font-size:24px;margin-bottom:4px">📑</div>
+          <div style="font-weight:800;color:var(--navy);margin-bottom:4px">Select Fixtures / Results / Standings PDF File</div>
+          <div class="muted" style="font-size:11px;margin-bottom:10px">Supports text-based PDFs (ADFA fixtures lists, match results sheets, league tables), CSV, TXT, or JSON</div>
+          <input type="file" id="pdfFixtureFileInput" accept=".pdf,.txt,.csv,.json,application/pdf" style="max-width:320px">
+          <div id="pdfExtractStatus" style="margin-top:8px;font-size:11.5px;font-weight:700;color:#0369a1"></div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <label style="margin:0">Extracted / Pasted Fixture Text (Editable Preview)</label>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn light small" id="pdfLoadSampleBtn">✨ Load Sample Text</button>
+              <button type="button" class="btn blue light small" id="pdfReParseBtn">🔍 Re-Parse Text</button>
+            </div>
+          </div>
+          <textarea id="pdfRawTextArea" rows="5" placeholder="Extracted PDF text appears here automatically. You can also paste fixture lines such as:&#10;12/12/2026 | Daystar United vs Paidha Black Angels Dev | ALUA P/S (Home)&#10;06/12/2026 | Daystar United 3 - 1 Onduparaka Junior Team | ALUA P/S (Home)"></textarea>
+        </div>
+
+        <div id="pdfParsedPreviewBox" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px;max-height:200px;overflow-y:auto">
+          <div class="muted" style="font-size:12px">Upload a PDF or paste lines above to preview detected Upcoming Fixtures, Results, and League Standings...</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:8px;margin-bottom:14px;font-size:12px">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="pdfOptSyncAll" checked> Update Public Fixtures, Match Center &amp; Portal</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="pdfOptAutoStandings" checked> Auto-update League Table Standings</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="pdfOptTeamLogos" checked> Register new clubs in Team Logos Library</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="pdfOptReplaceUpcoming"> Replace existing Upcoming fixtures with PDF</label>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn light" id="cancelPdfFixModal">Cancel</button>
+          <button type="button" class="btn red" id="applyPdfImportBtn" disabled>✅ Apply &amp; Auto-Update All Sections</button>
+        </div>
+      </section>
+    </div>`;
+
+  const closeFn = () => modal.innerHTML = '';
+  document.getElementById('closePdfFixModal').onclick = closeFn;
+  document.getElementById('cancelPdfFixModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+
+  const renderPreview = () => {
+    const raw = document.getElementById('pdfRawTextArea').value;
+    parsedBundle = parseFixturesAndStandingsFromText(raw);
+    const totalCount = parsedBundle.upcoming.length + parsedBundle.results.length + parsedBundle.standings.length;
+    document.getElementById('applyPdfImportBtn').disabled = totalCount === 0;
+
+    const box = document.getElementById('pdfParsedPreviewBox');
+    if (!totalCount) {
+      box.innerHTML = `<div class="muted" style="font-size:12px">No structured fixtures, scores, or standings rows matched yet. Ensure lines follow formats like <code>12/12/2026 Home vs Away</code> or <code>Home 2 - 1 Away</code>, then click <b>Re-Parse Text</b>.</div>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;font-weight:800">
+        <span style="background:#e0f2fe;color:#0369a1;padding:3px 9px;border-radius:99px">📅 ${parsedBundle.upcoming.length} Upcoming Fixture(s)</span>
+        <span style="background:#dcfce7;color:#15803d;padding:3px 9px;border-radius:99px">🏁 ${parsedBundle.results.length} Played Result(s)</span>
+        <span style="background:#fef3c7;color:#b45309;padding:3px 9px;border-radius:99px">🏆 ${parsedBundle.standings.length} Standing Row(s)</span>
+        <span style="background:#f1f5f9;color:#071d3b;padding:3px 9px;border-radius:99px">🛡️ ${parsedBundle.discoveredTeams.length} Team(s) Detected</span>
+      </div>
+      ${parsedBundle.upcoming.length ? `
+        <div style="font-size:11px;font-weight:800;color:var(--navy);margin:6px 0 3px">Upcoming Fixtures:</div>
+        <ul style="margin:0 0 8px 16px;font-size:11px">
+          ${parsedBundle.upcoming.slice(0, 8).map(f => `<li><b>${esc(f.isoDate)}</b> · ${esc(f.homeTeam)} vs ${esc(f.awayTeam)} <span class="muted">(${esc(f.venue)})</span></li>`).join('')}
+          ${parsedBundle.upcoming.length > 8 ? `<li class="muted">+ ${parsedBundle.upcoming.length - 8} more…</li>` : ''}
+        </ul>` : ''}
+      ${parsedBundle.results.length ? `
+        <div style="font-size:11px;font-weight:800;color:#15803d;margin:6px 0 3px">Played Match Results:</div>
+        <ul style="margin:0 0 8px 16px;font-size:11px">
+          ${parsedBundle.results.slice(0, 8).map(f => `<li><b>${esc(f.isoDate)}</b> · ${esc(f.homeTeam)} <b>${esc(f.score)}</b> ${esc(f.awayTeam)}</li>`).join('')}
+          ${parsedBundle.results.length > 8 ? `<li class="muted">+ ${parsedBundle.results.length - 8} more…</li>` : ''}
+        </ul>` : ''}
+      ${parsedBundle.standings.length ? `
+        <div style="font-size:11px;font-weight:800;color:#b45309;margin:6px 0 3px">Standings Rows Detected:</div>
+        <div style="font-size:11px">${parsedBundle.standings.map(s => `#${s.pos} <b>${esc(s.name)}</b> (P:${s.played}, GD:${s.gd}, Pts:${s.pts})`).join(' · ')}</div>` : ''}
+    `;
+  };
+
+  document.getElementById('pdfRawTextArea').addEventListener('input', renderPreview);
+  document.getElementById('pdfReParseBtn').onclick = renderPreview;
+  document.getElementById('pdfLoadSampleBtn').onclick = () => {
+    document.getElementById('pdfRawTextArea').value =
+      'ADFA 5th Division · Round 1 & Round 2\n' +
+      '06/12/2026 | Daystar United 3 - 1 Mvara Boys | ALUA P/S (Home)\n' +
+      '07/12/2026 | Cloud 9 1 - 2 Abi-Zardi FC | Arua P/S (Away)\n' +
+      '14/12/2026 | Daystar United vs Onduparaka Junior Team | ALUA P/S (Home)\n' +
+      '20/12/2026 | Paidha Black Angels Dev vs Daystar United | Zombo Ground (Away)';
+    document.getElementById('pdfExtractStatus').textContent = 'Sample fixtures & results loaded — preview updated below.';
+    renderPreview();
+  };
+
+  document.getElementById('pdfFixtureFileInput').addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById('pdfExtractStatus');
+    statusEl.textContent = `Reading ${file.name}…`;
+    try {
+      const txt = await extractTextFromPdfFile(file);
+      document.getElementById('pdfRawTextArea').value = txt;
+      renderPreview();
+      const total = parsedBundle.upcoming.length + parsedBundle.results.length + parsedBundle.standings.length;
+      statusEl.textContent = txt
+        ? `Extracted ${txt.split(/\r?\n/).length} lines from "${file.name}" (${total} structured items matched).`
+        : `No readable text layer found in "${file.name}" (it may be a scanned image PDF). You can paste text lines directly below.`;
+    } catch (err) {
+      statusEl.textContent = `Could not parse PDF directly (${err.message || 'error'}). Paste text lines below to import.`;
+    }
+  });
+
+  document.getElementById('applyPdfImportBtn').onclick = () => {
+    const contentData = loadPublicContent();
+    if (!Array.isArray(contentData.fixtures)) contentData.fixtures = [];
+    if (!Array.isArray(contentData.teamLogos)) contentData.teamLogos = [...DEFAULT_TEAM_LOGOS];
+
+    // 1. Auto-register newly discovered clubs in Team Logos Library
+    if (document.getElementById('pdfOptTeamLogos')?.checked) {
+      parsedBundle.discoveredTeams.forEach(name => upsertTeamLogoFromMatchForm(contentData, name, ''));
+    }
+
+    // 2. Replace upcoming fixtures if requested
+    if (document.getElementById('pdfOptReplaceUpcoming')?.checked && parsedBundle.upcoming.length) {
+      contentData.fixtures = contentData.fixtures.filter(f => f.status === 'Played');
+    }
+
+    // 3. Merge upcoming & played results cleanly (deduping same isoDate + homeTeam + awayTeam)
+    const incoming = [...parsedBundle.results, ...parsedBundle.upcoming];
+    let addedCount = 0;
+    let updatedCount = 0;
+    incoming.forEach(item => {
+      const idx = contentData.fixtures.findIndex(f =>
+        extractIsoDateForInput(f) === item.isoDate &&
+        normalizeTeamKey(f.homeTeam) === normalizeTeamKey(item.homeTeam) &&
+        normalizeTeamKey(f.awayTeam) === normalizeTeamKey(item.awayTeam)
+      );
+      if (idx >= 0) {
+        const prev = { ...contentData.fixtures[idx] };
+        contentData.fixtures[idx] = { ...prev, ...item, id: prev.id };
+        if (document.getElementById('pdfOptAutoStandings')?.checked && !parsedBundle.standings.length) {
+          syncFixtureDeltaToStandings(contentData, prev, contentData.fixtures[idx]);
+        }
+        updatedCount++;
+      } else {
+        contentData.fixtures.unshift(item);
+        if (document.getElementById('pdfOptAutoStandings')?.checked && !parsedBundle.standings.length && item.status === 'Played') {
+          syncFixtureDeltaToStandings(contentData, null, item);
+        }
+        addedCount++;
+      }
+    });
+
+    // 4. Update League Standings (from explicit PDF table rows or auto-calculated from played matches)
+    if (document.getElementById('pdfOptAutoStandings')?.checked) {
+      if (parsedBundle.standings.length) {
+        contentData.standings = sortAndRankStandings(parsedBundle.standings);
+      } else if (parsedBundle.results.length) {
+        // Already delta-updated above; ensure clean ranking
+        contentData.standings = sortAndRankStandings(contentData.standings || []);
+      }
+    }
+
+    // 5. Sync Homepage Matchday Countdown, Latest Result, and Portal Matches
+    if (document.getElementById('pdfOptSyncAll')?.checked) {
+      syncAllFixtureSectionsAndStandings(contentData, { recalculateStandings: false, syncPortalMatches: true });
+    }
+
+    savePublicContent(contentData);
+    logActivity('create', `Imported fixtures PDF (${addedCount} added, ${updatedCount} updated, ${parsedBundle.standings.length ? 'table updated' : 'standings auto-synced'})`);
+    closeFn();
+    render();
+    toast(`PDF Import complete! ${addedCount} added, ${updatedCount} updated — Fixtures, Match Center, Portal & Standings auto-synced!`, 'success');
+  };
 }
 
 // 5. Save Venue & Admission Notice
@@ -8395,6 +9593,10 @@ window.markFixtureAsPlayed = markFixtureAsPlayed;
 window.deleteFixture = deleteFixture;
 window.saveVenueAdmissionForm = saveVenueAdmissionForm;
 window.saveMatchCenterForm = saveMatchCenterForm;
+window.openFixturesPdfImportModal = openFixturesPdfImportModal;
+window.recalculateStandingsFromPlayedMatches = recalculateStandingsFromPlayedMatches;
+window.syncAllFixtureSectionsAndStandings = syncAllFixtureSectionsAndStandings;
+window.syncPortalMatchesToPublicContent = syncPortalMatchesToPublicContent;
 
 // Save League Standings Table
 function saveStandingsForm() {

@@ -51,6 +51,13 @@ assert(appJs.includes('requisitionsHTML'), 'app.js must include Treasury Matchda
 assert(appJs.includes('buildApprovalStampSvg'), 'app.js must generate official approval stamp/logo');
 assert(appJs.includes('downloadRequisitionPDF'), 'app.js must generate and download requisition PDFs');
 assert(appJs.includes('requisitionApprovalStatusCardHTML'), 'app.js must show requisition approval status and alarms on dashboards');
+assert(appJs.includes('drawApprovalStampOnCanvas'), 'app.js must render taint-safe Canvas approval seal for PDF exports');
+assert(appJs.includes('markContributionPaid'), 'app.js must support 1-click contribution payment linking');
+assert(appJs.includes('markSponsorReceived'), 'app.js must support 1-click sponsor cash income linking');
+assert(appJs.includes('openFixturesPdfImportModal'), 'app.js must support uploading fixtures/results/standings PDFs');
+assert(appJs.includes('recalculateStandingsFromPlayedMatches'), 'app.js must auto-calculate league standings from played matches');
+assert(appJs.includes('syncAllFixtureSectionsAndStandings'), 'app.js must auto-sync fixtures across Match Center, Portal, and Standings');
+assert(appJs.includes('syncPortalMatchesToPublicContent'), 'app.js must auto-sync Portal match edits into public fixtures and standings');
 
 const swJs = fs.readFileSync(path.join(frontendDir, 'sw.js'), 'utf8');
 assert(swJs.includes('CACHE_NAME'), 'sw.js must define CACHE_NAME');
