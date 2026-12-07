@@ -847,7 +847,7 @@ function buildUnifiedFixtures(data) {
     _meta: parseFixtureDateMeta(f)
   }));
 
-  if (arsFixturesState.selectedTeam === 'all' && arsFixturesState.zoneFixtures.length) {
+  if (arsFixturesState.selectedTeam === 'all' && cmsFixtures.length < 12 && arsFixturesState.zoneFixtures.length) {
     const existingKeys = new Set(cmsFixtures.map(f => `${f._meta.isoDate}|${normalizeTeamKey(f.homeTeam)}|${normalizeTeamKey(f.awayTeam)}`));
     const extras = arsFixturesState.zoneFixtures
       .map(z => ({ ...z, _meta: parseFixtureDateMeta(z) }))
@@ -3280,87 +3280,114 @@ function closeBulletinViewModal() {
   document.body.style.overflow = '';
 }
 
+function renderFullLeagueScheduleFromFixtures(fixturesList, noteText) {
+  const container = document.getElementById('fullLeagueFixturesContainer');
+  if (!container || !Array.isArray(fixturesList) || !fixturesList.length) return;
+
+  const byMd = {};
+  fixturesList.forEach(f => {
+    const mdRaw = f.matchday || (String(f.comp || '').match(/match\s*day\s*(\d+)/i)?.[1]) || 1;
+    const key = Number(mdRaw) || 1;
+    if (!byMd[key]) byMd[key] = [];
+    byMd[key].push(f);
+  });
+
+  const mdHtml = Object.keys(byMd).sort((a, b) => Number(a) - Number(b)).map((md, mdIdx) => {
+    const rows = byMd[md];
+    const first = rows[0] || {};
+    const dateTxt = first.displayDate || first.isoDate || first.date || '';
+    return `
+      <div style="margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff">
+        <div style="background:#071d3b;color:#fff;padding:10px 16px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <span>MATCH DAY ${escapeHtml(md)}</span>
+          <span style="color:var(--gold)">${escapeHtml(dateTxt)}${first.day ? ' · ' + escapeHtml(first.day) : ''}</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr style="background:#f8fafc;color:var(--text-muted);text-align:left;border-bottom:1px solid var(--border)">
+                <th style="padding:8px 12px;width:54px">S/No</th>
+                <th style="padding:8px 12px">Home Team</th>
+                <th style="padding:8px 12px;width:64px;text-align:center">Score / Vs</th>
+                <th style="padding:8px 12px">Away Team</th>
+                <th style="padding:8px 12px">Time</th>
+                <th style="padding:8px 12px">Venue</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((m, i) => {
+                const homeName = m.home || m.homeTeam || '';
+                const awayName = m.away || m.awayTeam || '';
+                const isDs = /daystar/i.test(homeName) || /daystar/i.test(awayName);
+                const sno = m.sno || (String(m.comp || '').match(/S\/No\s*(\d+)/i)?.[1]) || (i + 1 + mdIdx * 4);
+                const isPlayed = m.status === 'Played' && m.score;
+                return `
+                  <tr style="border-bottom:1px solid #f1f5f9;${isDs ? 'background:#fff5f5;font-weight:800;color:var(--navy)' : ''}">
+                    <td style="padding:8px 12px">${escapeHtml(sno)}.</td>
+                    <td style="padding:8px 12px;${/daystar/i.test(homeName) ? 'color:var(--red)' : ''}">${escapeHtml(homeName)}</td>
+                    <td style="padding:8px 12px;text-align:center;color:${isPlayed ? 'var(--red);font-weight:900' : 'var(--text-muted)'}">${escapeHtml(isPlayed ? m.score : 'Vs')}</td>
+                    <td style="padding:8px 12px;${/daystar/i.test(awayName) ? 'color:var(--red)' : ''}">${escapeHtml(awayName)}</td>
+                    <td style="padding:8px 12px">${escapeHtml(m.time || '4:00PM')}</td>
+                    <td style="padding:8px 12px">${escapeHtml(m.venue || '')}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const clubsSet = new Set();
+  fixturesList.forEach(f => {
+    const h = (f.home || f.homeTeam || '').trim();
+    const a = (f.away || f.awayTeam || '').trim();
+    if (h) clubsSet.add(h.toLowerCase());
+    if (a) clubsSet.add(a.toLowerCase());
+  });
+
+  container.innerHTML = `
+    <div style="margin-top:36px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:2px solid var(--navy);padding-bottom:10px">
+        <div>
+          <span class="academy-head-tag">OFFICIAL ADFA FIXTURE SHEET · 2026–2027</span>
+          <h3 style="font-size:19px;font-weight:900;color:var(--navy);margin:4px 0 2px">Complete Arua City Zone 5th Division Schedule (${fixturesList.length} Fixtures)</h3>
+          <p style="font-size:12px;color:var(--text-muted);margin:0">${clubsSet.size || 9} Participating Clubs · Match Days 1–${Object.keys(byMd).length} · ${escapeHtml(noteText || 'Synchronized with Management Portal')}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="data/official-fixtures-2026-2027.html" class="hero-btn" style="padding:8px 13px;font-size:11px">📄 Printable Official Sheet</a>
+          <a href="data/season-2026-2027-fixtures.csv" download class="hero-btn" style="background:#0f766e;padding:8px 13px;font-size:11px">⬇ CSV</a>
+          <button type="button" onclick="downloadDaystarCalendarIcs()" class="hero-btn" style="background:var(--navy);padding:8px 13px;font-size:11px;border:none;cursor:pointer">📅 Calendar (.ics)</button>
+        </div>
+      </div>
+      ${mdHtml}
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-size:12px;color:var(--navy);display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between">
+        <span><b>Competitions Chairperson:</b> Atibuni Denis aka Diago (0394843591)</span>
+        <span><b>DFA Chairperson:</b> Apangu Rashid (0785560486)</span>
+        <span><b>Vice Chairperson:</b> Moses Buatre (0786777090)</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderFullLeagueSchedule() {
   const container = document.getElementById('fullLeagueFixturesContainer');
   if (!container) return;
+
+  const data = getPublicContent();
+  const cmsFixtures = Array.isArray(data.fixtures) ? data.fixtures : [];
+  if (cmsFixtures.length >= 12) {
+    renderFullLeagueScheduleFromFixtures(cmsFixtures, 'Live schedule updated from Portal CMS & PDF Importer');
+    return;
+  }
 
   fetch('data/season-2026-2027-fixtures.json')
     .then(r => (r.ok ? r.json() : Promise.reject(new Error('Failed to load schedule'))))
     .then(schedule => {
       const fixtures = Array.isArray(schedule.fixtures) ? schedule.fixtures : [];
       if (!fixtures.length) return;
-
-      const byMd = {};
-      fixtures.forEach(f => {
-        const key = f.matchday || 1;
-        if (!byMd[key]) byMd[key] = [];
-        byMd[key].push(f);
-      });
-
-      const mdHtml = Object.keys(byMd).sort((a, b) => Number(a) - Number(b)).map(md => {
-        const rows = byMd[md];
-        const first = rows[0] || {};
-        return `
-          <div style="margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff">
-            <div style="background:#071d3b;color:#fff;padding:10px 16px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-              <span>MATCH DAY ${escapeHtml(md)}</span>
-              <span style="color:var(--gold)">${escapeHtml(first.displayDate || '')}${first.day ? ' · ' + escapeHtml(first.day) : ''}</span>
-            </div>
-            <div style="overflow-x:auto">
-              <table style="width:100%;border-collapse:collapse;font-size:12px">
-                <thead>
-                  <tr style="background:#f8fafc;color:var(--text-muted);text-align:left;border-bottom:1px solid var(--border)">
-                    <th style="padding:8px 12px;width:54px">S/No</th>
-                    <th style="padding:8px 12px">Home Team</th>
-                    <th style="padding:8px 12px;width:44px;text-align:center">Vs</th>
-                    <th style="padding:8px 12px">Away Team</th>
-                    <th style="padding:8px 12px">Time</th>
-                    <th style="padding:8px 12px">Venue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rows.map(m => {
-                    const isDs = String(m.home || '').includes('DAYSTAR') || String(m.away || '').includes('DAYSTAR');
-                    return `
-                      <tr style="border-bottom:1px solid #f1f5f9;${isDs ? 'background:#fff5f5;font-weight:800;color:var(--navy)' : ''}">
-                        <td style="padding:8px 12px">${escapeHtml(m.sno)}.</td>
-                        <td style="padding:8px 12px;${String(m.home || '').includes('DAYSTAR') ? 'color:var(--red)' : ''}">${escapeHtml(m.home)}</td>
-                        <td style="padding:8px 12px;text-align:center;color:var(--text-muted)">Vs</td>
-                        <td style="padding:8px 12px;${String(m.away || '').includes('DAYSTAR') ? 'color:var(--red)' : ''}">${escapeHtml(m.away)}</td>
-                        <td style="padding:8px 12px">${escapeHtml(m.time || '4:00PM')}</td>
-                        <td style="padding:8px 12px">${escapeHtml(m.venue)}</td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      container.innerHTML = `
-        <div style="margin-top:36px">
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-bottom:2px solid var(--navy);padding-bottom:10px">
-            <div>
-              <span class="academy-head-tag">OFFICIAL ADFA FIXTURE SHEET · 2026–2027</span>
-              <h3 style="font-size:19px;font-weight:900;color:var(--navy);margin:4px 0 2px">Complete Arua City Zone 5th Division Schedule (All 36 Fixtures)</h3>
-              <p style="font-size:12px;color:var(--text-muted);margin:0">9 Participating Clubs · Match Days 1–9 · ${escapeHtml(schedule.note || 'Fixtures are subject to changes')}</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a href="data/official-fixtures-2026-2027.html" class="hero-btn" style="padding:8px 13px;font-size:11px">📄 Printable Official Sheet</a>
-              <a href="data/season-2026-2027-fixtures.csv" download class="hero-btn" style="background:#0f766e;padding:8px 13px;font-size:11px">⬇ CSV</a>
-              <a href="data/season-2026-2027.ics" download class="hero-btn" style="background:var(--navy);padding:8px 13px;font-size:11px">📅 Calendar (.ics)</a>
-            </div>
-          </div>
-          ${mdHtml}
-          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-size:12px;color:var(--navy);display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between">
-            <span><b>Competitions Chairperson:</b> Atibuni Denis aka Diago (0394843591)</span>
-            <span><b>DFA Chairperson:</b> Apangu Rashid (0785560486)</span>
-            <span><b>Vice Chairperson:</b> Moses Buatre (0786777090)</span>
-          </div>
-        </div>
-      `;
+      renderFullLeagueScheduleFromFixtures(fixtures, schedule.note || 'Fixtures are subject to changes');
     })
     .catch(() => {});
 }
@@ -3499,11 +3526,9 @@ function fetchPublicProfileFromApi() {
     .catch(() => {});
 }
 
-// Auto-detect page and initialize
-document.addEventListener('DOMContentLoaded', () => {
-  initMobileNavigation();
+// Live re-render helper across tabs when Portal CMS / PDF Importer updates localStorage
+function refreshPublicViewFromStorage() {
   syncClubBrandingAcrossDOM();
-  fetchPublicProfileFromApi();
   syncSocialLinksAcrossDOM();
   if (document.getElementById('homeHeroBanner')) renderHomePage();
   if (document.getElementById('newsHeroBanner')) renderNewsPage();
@@ -3514,6 +3539,19 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.querySelector('#fullStandingsTable')) renderStandingsPage();
   if (document.getElementById('squadFullRosterContainer')) renderSquadPage();
   if (document.getElementById('academyPageContent')) renderAcademyPage();
+}
+
+window.addEventListener('storage', (e) => {
+  if (!e || e.key === PUBLIC_CONTENT_KEY) {
+    refreshPublicViewFromStorage();
+  }
+});
+
+// Auto-detect page and initialize
+document.addEventListener('DOMContentLoaded', () => {
+  initMobileNavigation();
+  fetchPublicProfileFromApi();
+  refreshPublicViewFromStorage();
 
   // Open shared story if deep-linked via #story=<id>
   if (window.location.hash && window.location.hash.startsWith('#story=')) {

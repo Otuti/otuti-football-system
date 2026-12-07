@@ -36,6 +36,8 @@ assert(publicJs.includes('safeUrl('), 'public.js must use safeUrl sanitization')
 assert(publicJs.includes('DEFAULT_TEAM_LOGOS'), 'public.js must define DEFAULT_TEAM_LOGOS');
 assert(publicJs.includes('resolveTeamCrest('), 'public.js must resolve team logos via resolveTeamCrest');
 assert(publicJs.includes('renderArsenalFixtureCard('), 'public.js must render Arsenal-style fixture cards');
+assert(publicJs.includes('renderFullLeagueScheduleFromFixtures('), 'public.js must render full league schedule from CMS/PDF fixtures');
+assert(publicJs.includes('refreshPublicViewFromStorage('), 'public.js must auto-refresh public pages on storage updates');
 assert(publicJs.includes("serviceWorker.register('./sw.js')"), 'public.js must register sw.js');
 
 assert(appJs.includes('viewerDashboardHTML'), 'app.js must isolate Viewer role into viewerDashboardHTML');
@@ -55,6 +57,7 @@ assert(appJs.includes('drawApprovalStampOnCanvas'), 'app.js must render taint-sa
 assert(appJs.includes('markContributionPaid'), 'app.js must support 1-click contribution payment linking');
 assert(appJs.includes('markSponsorReceived'), 'app.js must support 1-click sponsor cash income linking');
 assert(appJs.includes('openFixturesPdfImportModal'), 'app.js must support uploading fixtures/results/standings PDFs');
+assert(appJs.includes('normalizePdfLineForParsing'), 'app.js must normalize pipe-delimited and kerning-spaced ADFA fixture PDFs');
 assert(appJs.includes('recalculateStandingsFromPlayedMatches'), 'app.js must auto-calculate league standings from played matches');
 assert(appJs.includes('syncAllFixtureSectionsAndStandings'), 'app.js must auto-sync fixtures across Match Center, Portal, and Standings');
 assert(appJs.includes('syncPortalMatchesToPublicContent'), 'app.js must auto-sync Portal match edits into public fixtures and standings');

@@ -9180,12 +9180,22 @@ function parseFlexibleTimeTo24h(rawStr) {
   return '16:00';
 }
 
+function normalizePdfLineForParsing(line) {
+  return String(line || '')
+    // Heal PDF kerning gaps inside dates like "1 8 /12/2026" -> "18/12/2026"
+    .replace(/(\d)\s+(\d)\s*\/\s*(\d)\s*(\d)\s*\/\s*(\d{2,4})/g, '$1$2/$3$4/$5')
+    .replace(/\s+\|\s+/g, ' | ')
+    .trim();
+}
+
 function cleanParsedTeamName(str) {
   return String(str || '')
     .replace(/\|/g, ' ')
     .replace(/^\d+[\).\s]+/, '')
-    .replace(/\b(?:home|away|alua p\/s|arua p\/s|barifa|jiako p\/s|aliba p\/s)\b/ig, '')
-    .replace(/\([^)]*\)/g, '')
+    .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
+    .replace(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/ig, ' ')
+    .replace(/\((?:home|away)\)/ig, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -9196,7 +9206,8 @@ function parseFixturesAndStandingsFromText(rawText) {
   const results = [];
   const standings = [];
   const discoveredTeams = new Set();
-  if (!trimmed) return { upcoming, results, standings, discoveredTeams: [] };
+  const clubList = [];
+  if (!trimmed) return { upcoming, results, standings, discoveredTeams: [], clubList: [] };
 
   // Support JSON fixture exports seamlessly
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
@@ -9233,17 +9244,64 @@ function parseFixturesAndStandingsFromText(rawText) {
       if (Array.isArray(parsed?.standings)) {
         parsed.standings.forEach(s => standings.push(s));
       }
-      return { upcoming, results, standings, discoveredTeams: Array.from(discoveredTeams) };
+      return { upcoming, results, standings, discoveredTeams: Array.from(discoveredTeams), clubList };
     } catch (e) {}
   }
 
-  const rawLines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 4);
-  let activeComp = 'ADFA 5th Division';
+  const rawLines = trimmed.split(/\r?\n/).map(normalizePdfLineForParsing).filter(l => l.length >= 3);
+  let activeDivision = 'ADFA 5th Division';
+  let activeMatchday = '';
   let activeDate = '';
+  let inClubsList = false;
+
+  const getActiveComp = () => activeMatchday ? `${activeDivision} · ${activeMatchday}` : activeDivision;
+
+  const normalizeSeasonClub = (rawName) => {
+    const t = cleanParsedTeamName(rawName)
+      .replace(/^\d+\.\s*/, '')
+      .replace(/\bELITE\s+SC\b/i, 'ELITE SOCCER')
+      .replace(/\bTANGANYIKA$/i, 'TANGANYIKA FC');
+    return t;
+  };
 
   rawLines.forEach((line, idx) => {
-    if (/^(match\s*day|round|week|adfa|west nile|regional league|division|fixture|results)/i.test(line) && !/\bvs?\b/i.test(line) && !/\d+\s*[-:]\s*\d+/.test(line)) {
-      if (line.length <= 70) activeComp = line.replace(/\|/g, ' · ').trim();
+    // Track document headers ("5th DIVISION 2026 - 2027 SEASON", "LIST OF CLUBS", "MATCH DAY 1")
+    if (/division/i.test(line) && /\d{4}/.test(line) && !/\bvs?\b/i.test(line)) {
+      const cleanedDiv = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/5\s*(?:th)?\s*division/i.test(cleanedDiv)) activeDivision = 'ADFA 5th Division';
+      else if (cleanedDiv.length <= 60) activeDivision = cleanedDiv;
+      return;
+    }
+
+    if (/^list of clubs/i.test(line)) {
+      inClubsList = true;
+      return;
+    }
+    if (/^s\/no\b|^date\s*\|/i.test(line) || /^match\s*day\b/i.test(line)) {
+      inClubsList = false;
+      if (/home\s*team/i.test(line) && /away\s*team/i.test(line)) return;
+    }
+
+    const mdMatch = line.match(/\b(match\s*day\s*\d+|round\s*\d+|week\s*\d+)\b/i);
+    if (mdMatch && !/\bvs?\b/i.test(line) && !/\d+\s*[-:]\s*\d+\s+[A-Za-z]/.test(line)) {
+      activeMatchday = mdMatch[1].replace(/\s+/g, ' ').replace(/match day/i, 'Match Day').trim();
+      return;
+    }
+
+    // Parse LIST OF CLUBS entries (e.g. "3. | DAYSTAR | UNITED", "8. | EDIOFE FC 9. | NYAYIA FC")
+    if (inClubsList && /^\d+\./.test(line)) {
+      const cleanedListLine = line.replace(/\|/g, ' ').replace(/\s+/g, ' ');
+      const segments = cleanedListLine.split(/(?=\b\d+\.\s)/).map(s => s.replace(/^\d+\.\s*/, '').replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+      segments.forEach(seg => {
+        const clubName = normalizeSeasonClub(seg);
+        if (clubName.length >= 2) {
+          discoveredTeams.add(clubName);
+          if (!clubList.some(c => normalizeTeamKey(c) === normalizeTeamKey(clubName))) {
+            clubList.push(clubName);
+          }
+        }
+      });
+      return;
     }
 
     const lineDate = parseFlexibleFixtureDate(line);
@@ -9251,8 +9309,9 @@ function parseFixturesAndStandingsFromText(rawText) {
     const lineTime = parseFlexibleTimeTo24h(line);
 
     // 1. Detect Standings Table Row: e.g. "1 Daystar United FC 14 10 3 1 26 8 +18 33"
-    const stFull = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,3})\s+(\d{1,3})\s+([+-]?\d{1,3})\s+(\d{1,3})\b/);
-    if (stFull && !/\bvs\b/i.test(stFull[2])) {
+    const flatLine = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+    const stFull = flatLine.match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,3})\s+(\d{1,3})\s+([+-]?\d{1,3})\s+(\d{1,3})\b/);
+    if (stFull && !/\bvs?\b/i.test(stFull[2]) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(flatLine)) {
       const name = stFull[2].trim();
       discoveredTeams.add(name);
       standings.push({
@@ -9273,8 +9332,8 @@ function parseFixturesAndStandingsFromText(rawText) {
     }
 
     // 2. Detect Compact Standings Row: "1 TeamName 10 7 2 1 +12 23"
-    const stCompact = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+([+-]?\d{1,3})\s+(\d{1,3})$/);
-    if (stCompact && !/\bvs\b/i.test(stCompact[2])) {
+    const stCompact = flatLine.match(/^(\d{1,2})\s+([A-Za-z0-9⭐\s.'&/-]{3,42}?)\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2})\s+([+-]?\d{1,3})\s+(\d{1,3})$/);
+    if (stCompact && !/\bvs?\b/i.test(stCompact[2]) && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(flatLine)) {
       const name = stCompact[2].trim();
       discoveredTeams.add(name);
       standings.push({
@@ -9294,28 +9353,108 @@ function parseFixturesAndStandingsFromText(rawText) {
       return;
     }
 
-    // Remove leading serial/date/time chunk before parsing matchup
-    let matchSegment = line
-      .replace(/^\d{1,3}\s*\|\s*/, '')
-      .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
-      .replace(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g, ' ')
-      .replace(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,]+\d{4}\b/ig, ' ')
-      .replace(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}[\s,]+\d{4}\b/ig, ' ')
-      .replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/ig, ' ');
+    // 3. Pipe-delimited PDF table row parser (handles "1. | 08/12/2026 | EDIOFE FC | Vs | TANGANYIKA FC | 4:00PM | EDIOFE | P/S")
+    if (line.includes('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(Boolean);
+      const vsColIdx = cells.findIndex(c => /^vs?\.?$/i.test(c));
+      if (vsColIdx >= 1 && vsColIdx < cells.length - 1) {
+        const homeTeam = normalizeSeasonClub(cells[vsColIdx - 1]);
+        const awayTeam = normalizeSeasonClub(cells[vsColIdx + 1]);
+        const tailCells = cells.slice(vsColIdx + 2);
+        const timeCell = tailCells.find(c => /\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/i.test(c));
+        const rowTime = timeCell ? parseFlexibleTimeTo24h(timeCell) : lineTime;
+        const venueParts = tailCells.filter(c => c !== timeCell && !/^vs?\.?$/i.test(c));
+        let venue = venueParts.join(' ').replace(/\s+/g, ' ').trim();
+        if (!venue) venue = /daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away Ground';
+        else if (/daystar/i.test(homeTeam) && !/\(home\)/i.test(venue)) venue = `${venue} (Home)`;
+        else if (/daystar/i.test(awayTeam) && !/\(away\)/i.test(venue)) venue = `${venue} (Away)`;
 
-    // Venue extraction if explicitly tagged
+        const serialLead = cells[0]?.match(/^(\d{1,3})\./);
+        const compStr = serialLead ? `${getActiveComp()} (S/No ${serialLead[1]})` : getActiveComp();
+        const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
+
+        if (homeTeam.length >= 2 && awayTeam.length >= 2 && homeTeam.toLowerCase() !== awayTeam.toLowerCase() && !/^(home\s*team|away\s*team|club|team)$/i.test(homeTeam) && !/^(home\s*team|away\s*team|club|team)$/i.test(awayTeam)) {
+          discoveredTeams.add(homeTeam);
+          discoveredTeams.add(awayTeam);
+          upcoming.push({
+            id: `pdf_fix_${Date.now()}_${idx}`,
+            teamGroup: 'men',
+            isoDate,
+            time: rowTime,
+            date: formatFixtureDisplayDate(isoDate, rowTime),
+            comp: compStr,
+            homeTeam,
+            awayTeam,
+            venue,
+            status: 'Upcoming'
+          });
+          return;
+        }
+      }
+
+      // Check pipe-delimited Played Result row ("08/12/2026 | DAYSTAR UNITED | 2 - 1 | MVARA BOYS | ALUA P/S")
+      const scoreColIdx = cells.findIndex(c => /^\d{1,2}\s*[-:]\s*\d{1,2}$/.test(c));
+      if (scoreColIdx >= 1 && scoreColIdx < cells.length - 1) {
+        const sc = parseMatchScorePair(cells[scoreColIdx]);
+        const homeTeam = normalizeSeasonClub(cells[scoreColIdx - 1]);
+        const awayTeam = normalizeSeasonClub(cells[scoreColIdx + 1]);
+        const tailCells = cells.slice(scoreColIdx + 2);
+        const timeCell = tailCells.find(c => /\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/i.test(c));
+        const venue = tailCells.filter(c => c !== timeCell).join(' ').replace(/\s+/g, ' ').trim() || (/daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away Ground');
+        const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
+        if (sc && homeTeam.length >= 2 && awayTeam.length >= 2) {
+          discoveredTeams.add(homeTeam);
+          discoveredTeams.add(awayTeam);
+          results.push({
+            id: `pdf_res_${Date.now()}_${idx}`,
+            teamGroup: 'men',
+            isoDate,
+            time: lineTime,
+            date: formatFixtureDisplayDate(isoDate, ''),
+            comp: getActiveComp(),
+            homeTeam,
+            awayTeam,
+            score: `${sc.hg} - ${sc.ag}`,
+            venue,
+            scorers: '',
+            status: 'Played'
+          });
+          return;
+        }
+      }
+    }
+
+    // 4. Plain / non-pipe line parser
     let venue = '';
-    const vPipe = matchSegment.match(/\|\s*([^|]*(?:p\/s|playground|ground|stadium|arena|field|home|away|barifa|alua|arua|jiako|aliba)[^|]*)$/i);
+    let matchSegment = line;
+    const vPipe = matchSegment.match(/\|\s*([^|]*(?:p\/s|playground|ground|stadium|arena|field|home|away|barifa|alua|arua|jiako|aliba|abi|ptc|police)[^|]*)$/i);
     if (vPipe) {
       venue = vPipe[1].trim();
       matchSegment = matchSegment.slice(0, matchSegment.lastIndexOf('|')).trim();
     }
+    matchSegment = matchSegment
+      .replace(/^\d{1,3}[\).\s]+/, ' ')
+      .replace(/\|/g, ' ')
+      .replace(/\b\d{4}[-/]\d{1,2}[-/]\d{1,2}\b/g, ' ')
+      .replace(/\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b/g, ' ')
+      .replace(/\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s,]+\d{4}\b/ig, ' ')
+      .replace(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}[\s,]+\d{4}\b/ig, ' ')
+      .replace(/\b\d{1,2}:\d{2}\s*(?:AM|PM)?\b/ig, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
-    // 3. Detect Played Result ("Team A 2 - 1 Team B")
-    const resMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,40}?)\s+(\d{1,2})\s*[-:]\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,40})/);
+    // Strip known trailing venue tokens when parsing plain lines without pipe before venue
+    const trailingVenue = matchSegment.match(/\s+((?:ALUA|ARUA|EDIOFE|JIAKO|ALIBA)\s+P\/S|POLICE GROUND|CORE PTC|BARIFA(?:\s+STADIUM)?|ABI(?:\s+GROUND)?)$/i);
+    if (trailingVenue && !venue) {
+      venue = trailingVenue[1].trim();
+      matchSegment = matchSegment.slice(0, matchSegment.length - trailingVenue[0].length).trim();
+    }
+
+    // Played Result ("Team A 2 - 1 Team B")
+    const resMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,42}?)\s+(\d{1,2})\s*[-:]\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,42})/);
     if (resMatch) {
-      const homeTeam = cleanParsedTeamName(resMatch[1]);
-      const awayTeam = cleanParsedTeamName(resMatch[4]);
+      const homeTeam = normalizeSeasonClub(resMatch[1]);
+      const awayTeam = normalizeSeasonClub(resMatch[4]);
       if (homeTeam.length >= 2 && awayTeam.length >= 2 && homeTeam.toLowerCase() !== awayTeam.toLowerCase()) {
         const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
         discoveredTeams.add(homeTeam);
@@ -9326,7 +9465,7 @@ function parseFixturesAndStandingsFromText(rawText) {
           isoDate,
           time: lineTime,
           date: formatFixtureDisplayDate(isoDate, ''),
-          comp: activeComp,
+          comp: getActiveComp(),
           homeTeam,
           awayTeam,
           score: `${resMatch[2]} - ${resMatch[3]}`,
@@ -9338,11 +9477,11 @@ function parseFixturesAndStandingsFromText(rawText) {
       }
     }
 
-    // 4. Detect Upcoming Fixture ("Team A vs Team B" or "Team A v Team B")
-    const upMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,40}?)\s+\b(?:vs?\.?)\b\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,40})/i);
+    // Upcoming Fixture ("Team A vs Team B" or "Team A v Team B")
+    const upMatch = matchSegment.match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,42}?)\s+\b(?:vs?\.?)\b\s+([A-Za-z][A-Za-z0-9\s.'&-]{1,42})/i);
     if (upMatch) {
-      const homeTeam = cleanParsedTeamName(upMatch[1]);
-      const awayTeam = cleanParsedTeamName(upMatch[2]);
+      const homeTeam = normalizeSeasonClub(upMatch[1]);
+      const awayTeam = normalizeSeasonClub(upMatch[2]);
       if (homeTeam.length >= 2 && awayTeam.length >= 2 && homeTeam.toLowerCase() !== awayTeam.toLowerCase()) {
         const isoDate = lineDate || activeDate || new Date().toISOString().slice(0, 10);
         discoveredTeams.add(homeTeam);
@@ -9353,7 +9492,7 @@ function parseFixturesAndStandingsFromText(rawText) {
           isoDate,
           time: lineTime,
           date: formatFixtureDisplayDate(isoDate, lineTime),
-          comp: activeComp,
+          comp: getActiveComp(),
           homeTeam,
           awayTeam,
           venue: venue || (/daystar/i.test(homeTeam) ? 'ALUA P/S (Home)' : 'Away Ground'),
@@ -9367,7 +9506,8 @@ function parseFixturesAndStandingsFromText(rawText) {
     upcoming,
     results,
     standings: standings.length ? sortAndRankStandings(standings) : [],
-    discoveredTeams: Array.from(discoveredTeams)
+    discoveredTeams: Array.from(discoveredTeams),
+    clubList
   };
 }
 
@@ -9444,6 +9584,8 @@ function openFixturesPdfImportModal() {
     parsedBundle = parseFixturesAndStandingsFromText(raw);
     const totalCount = parsedBundle.upcoming.length + parsedBundle.results.length + parsedBundle.standings.length;
     document.getElementById('applyPdfImportBtn').disabled = totalCount === 0;
+    const repBox = document.getElementById('pdfOptReplaceUpcoming');
+    if (repBox && parsedBundle.upcoming.length >= 8) repBox.checked = true;
 
     const box = document.getElementById('pdfParsedPreviewBox');
     if (!totalCount) {
@@ -9517,8 +9659,9 @@ function openFixturesPdfImportModal() {
       parsedBundle.discoveredTeams.forEach(name => upsertTeamLogoFromMatchForm(contentData, name, ''));
     }
 
-    // 2. Replace upcoming fixtures if requested
-    if (document.getElementById('pdfOptReplaceUpcoming')?.checked && parsedBundle.upcoming.length) {
+    // 2. Replace upcoming fixtures if requested (auto-checked when uploading a full schedule)
+    const replaceUpcoming = document.getElementById('pdfOptReplaceUpcoming')?.checked;
+    if (replaceUpcoming && parsedBundle.upcoming.length) {
       contentData.fixtures = contentData.fixtures.filter(f => f.status === 'Played');
     }
 
@@ -9535,26 +9678,46 @@ function openFixturesPdfImportModal() {
       if (idx >= 0) {
         const prev = { ...contentData.fixtures[idx] };
         contentData.fixtures[idx] = { ...prev, ...item, id: prev.id };
-        if (document.getElementById('pdfOptAutoStandings')?.checked && !parsedBundle.standings.length) {
-          syncFixtureDeltaToStandings(contentData, prev, contentData.fixtures[idx]);
-        }
         updatedCount++;
       } else {
         contentData.fixtures.unshift(item);
-        if (document.getElementById('pdfOptAutoStandings')?.checked && !parsedBundle.standings.length && item.status === 'Played') {
-          syncFixtureDeltaToStandings(contentData, null, item);
-        }
         addedCount++;
       }
     });
 
-    // 4. Update League Standings (from explicit PDF table rows or auto-calculated from played matches)
+    // 4. Update League Standings (from explicit PDF table rows, or rebuild season table for all PDF clubs + played matches)
     if (document.getElementById('pdfOptAutoStandings')?.checked) {
       if (parsedBundle.standings.length) {
         contentData.standings = sortAndRankStandings(parsedBundle.standings);
+      } else if (parsedBundle.discoveredTeams.length >= 2) {
+        const clubRosterSeeds = [];
+        const seenClubs = new Set();
+        const addClubSeed = (name) => {
+          const k = canonicalStandingClubKey(name);
+          if (!k || seenClubs.has(k)) return;
+          seenClubs.add(k);
+          clubRosterSeeds.push({
+            pos: clubRosterSeeds.length + 1,
+            name: displayStandingClubName(name),
+            played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: '0', pts: 0,
+            isHighlight: /daystar/i.test(name),
+            form: []
+          });
+        };
+        (parsedBundle.clubList || []).forEach(addClubSeed);
+        parsedBundle.discoveredTeams.forEach(addClubSeed);
+        const existingPool = (replaceUpcoming || (parsedBundle.upcoming.length >= 8 && !parsedBundle.results.length))
+          ? clubRosterSeeds
+          : [...(contentData.standings || []), ...clubRosterSeeds];
+        const relevantFixtures = (replaceUpcoming && !parsedBundle.results.length)
+          ? contentData.fixtures.filter(f =>
+              f.status !== 'Played' ||
+              (seenClubs.has(canonicalStandingClubKey(f.homeTeam)) && seenClubs.has(canonicalStandingClubKey(f.awayTeam)))
+            )
+          : contentData.fixtures;
+        contentData.standings = recalculateStandingsFromPlayedMatches(relevantFixtures, existingPool, true);
       } else if (parsedBundle.results.length) {
-        // Already delta-updated above; ensure clean ranking
-        contentData.standings = sortAndRankStandings(contentData.standings || []);
+        contentData.standings = recalculateStandingsFromPlayedMatches(contentData.fixtures, contentData.standings || [], true);
       }
     }
 
