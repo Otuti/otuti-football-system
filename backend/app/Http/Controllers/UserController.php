@@ -48,6 +48,44 @@ class UserController extends Controller
         ], 201);
     }
 
+    public function update(Request $request, User $user): JsonResponse
+    {
+        $validated = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'username' => 'required|string|max:50|unique:users,username,' . $user->id,
+            'email' => 'nullable|email|max:100',
+            'role' => 'required|string',
+            'department' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:50',
+            'active' => 'sometimes|boolean',
+            'password' => 'nullable|string|min:8',
+        ]);
+
+        if (isset($validated['active']) && !$validated['active'] && $user->id === $request->user()->id) {
+            return response()->json(['message' => 'You cannot deactivate your own account.'], 400);
+        }
+
+        $validated['username'] = strtolower(trim($validated['username']));
+        if (!empty($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        } else {
+            unset($validated['password']);
+        }
+
+        $user->update($validated);
+
+        return response()->json([
+            'id' => $user->id,
+            'full_name' => $user->full_name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'role' => $user->role,
+            'department' => $user->department,
+            'phone' => $user->phone,
+            'active' => $user->active,
+        ]);
+    }
+
     public function updateStatus(Request $request, User $user): JsonResponse
     {
         if ($user->id === $request->user()->id) {

@@ -2451,12 +2451,824 @@ img { max-width: 100%; display: block; }
 
 /* Print Styles for Slips and Member Cards */
 @media print {
-  .site-header, .top-ticker, .site-footer, .modal-close-btn, .modal-actions-bar, .hero-btn {
+  .site-header, .top-ticker, .site-footer, .modal-close-btn, .modal-actions-bar, .hero-btn,
+  .ars-team-switch, .ars-controls-top, .ars-view-toggle, .ars-month-bar, .ars-sidebar, .ars-card-footer {
     display: none !important;
   }
-  .trial-slip-card, .membership-card-digital {
+  .ars-fixtures-container {
+    display: block !important;
+    padding: 0 !important;
+  }
+  .trial-slip-card, .membership-card-digital, .ars-fixture-card {
     border: 2px solid #000 !important;
     box-shadow: none !important;
     page-break-inside: avoid;
+  }
+}
+
+/* ==========================================================================
+   ARSENAL-STYLE FIXTURES & CALENDAR SYSTEM (fixtures.html)
+   ========================================================================== */
+body.arsenal-fixtures-page {
+  background: #ffffff;
+  color: #111111;
+}
+
+.ars-team-switch {
+  background: #f4f4f6;
+  border-bottom: 1px solid #e4e4e8;
+  width: 100%;
+}
+.ars-team-switch-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 20px;
+}
+.ars-team-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #6e727a;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  padding: 22px 32px 20px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.ars-team-tab:hover {
+  color: #111111;
+}
+.ars-team-tab.active {
+  color: #111111;
+  border-bottom-color: #111111;
+}
+
+.ars-fixtures-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 32px;
+  align-items: start;
+}
+
+.ars-main-col {
+  min-width: 0;
+}
+
+/* Row 1: Pill Switcher + Comboboxes */
+.ars-controls-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.ars-pill-switch {
+  display: inline-flex;
+  align-items: center;
+  background: #c2c4ca;
+  border-radius: 9999px;
+  padding: 0;
+  overflow: hidden;
+  height: 34px;
+}
+.ars-pill-item {
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  padding: 0 20px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 9999px;
+  transition: background 0.15s ease;
+}
+.ars-pill-item:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+.ars-pill-item.active {
+  background: #c8001a;
+  color: #ffffff;
+}
+
+.ars-select-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ars-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ars-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: #ececef url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid #dedee3;
+  border-radius: 6px;
+  height: 40px;
+  padding: 0 34px 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111111;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ars-select.team-select { min-width: 145px; }
+.ars-select.comp-select { min-width: 225px; }
+.ars-select.season-select { min-width: 120px; }
+.ars-select:focus {
+  outline: 2px solid #c8001a;
+  outline-offset: 1px;
+}
+
+.ars-mobile-filter-btn {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  background: #ececef;
+  border: 1px solid #dedee3;
+  border-radius: 9999px;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #111111;
+  cursor: pointer;
+}
+
+/* Row 2: Full-Width List View / Calendar View Split Bar */
+.ars-view-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 43px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.ars-view-btn {
+  border: none;
+  background: #b6b9c0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.ars-view-btn:hover {
+  background: #9fa3ac;
+}
+.ars-view-btn.active {
+  background: #c8001a;
+  color: #ffffff;
+}
+
+/* Row 3: Horizontal Month Selector Strip */
+.ars-month-bar {
+  background: #f0f0f2;
+  border-radius: 4px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.ars-month-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: #111111;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 800;
+  transition: opacity 0.15s ease;
+}
+.ars-month-arrow:disabled {
+  background: #c7c9cf;
+  cursor: default;
+}
+.ars-month-scroll {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  height: 48px;
+}
+.ars-month-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ars-month-tile {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-right: 1px solid #dcdce0;
+  min-width: 78px;
+  padding: 6px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+.ars-month-tile:last-child {
+  border-right: none;
+}
+.ars-month-tile b {
+  font-size: 13px;
+  font-weight: 800;
+  color: #111111;
+  letter-spacing: 0.5px;
+  line-height: 1.15;
+}
+.ars-month-tile span {
+  font-size: 11px;
+  font-weight: 500;
+  color: #6e727a;
+  line-height: 1.2;
+}
+.ars-month-tile.split-inactive {
+  background: #ffffff;
+  border-radius: 5px;
+  margin: 0 3px;
+  border-right: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.ars-month-tile.active {
+  background: #c8001a;
+  border-radius: 5px;
+  margin: 0 3px;
+  border-right: none;
+}
+.ars-month-tile.active b,
+.ars-month-tile.active span {
+  color: #ffffff;
+}
+
+/* Match Card (Arsenal FixtureCard) */
+.ars-fixture-card {
+  background: #ffffff;
+  border: 1px solid #e2e2e6;
+  border-top: 2px solid #c8001a;
+  border-radius: 2px;
+  margin-bottom: 16px;
+  position: relative;
+}
+.ars-card-header {
+  display: grid;
+  grid-template-columns: 72px 1fr 72px;
+  align-items: center;
+  padding: 13px 20px 11px;
+  border-bottom: 1px solid #efeff2;
+}
+.ars-comp-badge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.ars-comp-badge img,
+.ars-comp-badge svg {
+  width: 34px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+}
+.ars-header-center {
+  text-align: center;
+}
+.ars-header-center h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #111111;
+  text-transform: uppercase;
+}
+.ars-header-center p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #75757a;
+  font-weight: 500;
+}
+.ars-header-right {
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #75757a;
+  text-transform: uppercase;
+}
+
+.ars-card-scoreline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #efeff2;
+}
+.ars-team-block {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.ars-team-block.home {
+  justify-content: flex-end;
+  text-align: right;
+}
+.ars-team-block.away {
+  justify-content: flex-start;
+  text-align: left;
+}
+.ars-team-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: #111111;
+  line-height: 1.2;
+  word-break: break-word;
+}
+.ars-team-name.is-daystar {
+  font-weight: 700;
+}
+.ars-team-crest {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.ars-center-pill {
+  background: #f2f3f7;
+  border-radius: 5px;
+  min-width: 78px;
+  height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: #111111;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.ars-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 48px;
+  position: relative;
+  flex-wrap: wrap;
+}
+.ars-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  border: none;
+  min-width: 196px;
+  height: 36px;
+  padding: 0 22px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+}
+.ars-cta-pill:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+.ars-cta-pill.red {
+  background: #c8001a;
+  color: #ffffff;
+}
+.ars-cta-pill.lavender {
+  background: #eaecf4;
+  color: #111111;
+}
+.ars-cta-pill.full {
+  width: 100%;
+  height: 46px;
+  font-size: 12.5px;
+}
+
+.ars-info-btn {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid #d7d9e0;
+  background: #f4f5f8;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ars-info-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c8001a;
+  border: 1.5px solid #ffffff;
+}
+.ars-info-popover {
+  position: absolute;
+  right: 14px;
+  bottom: 48px;
+  z-index: 60;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 12px 32px 12px 14px;
+  width: 260px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #111111;
+}
+.ars-info-popover-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+  color: #6b7280;
+}
+.ars-tooltip-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 50;
+}
+
+/* Calendar View (7-column Mon-Sun grid) */
+.ars-calendar-wrap {
+  background: #f5f5f7;
+  border: 1px solid #e2e2e6;
+  border-top: 2px solid #c8001a;
+  border-radius: 4px;
+  padding: 16px;
+}
+.ars-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  border-bottom: 1px solid #dcdce0;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+.ars-calendar-weekdays span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #111111;
+  text-transform: uppercase;
+}
+.ars-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+.ars-cal-cell {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  min-height: 92px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+.ars-cal-cell.outside {
+  background: #f0f0f2;
+  opacity: 0.45;
+}
+.ars-cal-cell.is-today {
+  border: 1.5px solid #c8001a;
+}
+.ars-cal-cell.is-today .ars-cal-num {
+  color: #c8001a;
+  font-weight: 800;
+}
+.ars-cal-num {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6e727a;
+  text-align: center;
+}
+.ars-cal-match-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 2px;
+}
+.ars-cal-match-btn img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.ars-cal-score {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #111111;
+}
+.ars-cal-time {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #4b5563;
+}
+.ars-cal-ha {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #6e727a;
+  text-transform: uppercase;
+}
+
+.ars-disclaimer {
+  text-align: center;
+  font-size: 12.5px;
+  color: #767676;
+  line-height: 1.55;
+  margin: 26px auto 8px;
+  max-width: 520px;
+}
+
+.ars-empty-month {
+  background: #ffffff;
+  border: 1px solid #e2e2e6;
+  border-top: 2px solid #c8001a;
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 2px;
+}
+.ars-empty-month b {
+  display: block;
+  font-size: 16px;
+  color: #111111;
+  margin-bottom: 6px;
+}
+.ars-empty-month p {
+  font-size: 13px;
+  color: #6e727a;
+  margin: 0 0 14px;
+}
+
+/* Right Sidebar (Fixture Links & Promos) */
+.ars-sidebar-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #111111;
+  margin: 0 0 14px;
+}
+.ars-links-card {
+  background: #ffffff;
+  border: 1px solid #e2e2e6;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.ars-promo-card {
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid #e2e2e6;
+}
+.ars-promo-card.navy {
+  background: linear-gradient(145deg, #071d3b 0%, #102b52 100%);
+  color: #ffffff;
+  border-color: #071d3b;
+}
+.ars-promo-card.light {
+  background: #f8f9fb;
+  color: #111111;
+}
+.ars-promo-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #f2c94c;
+  margin-bottom: 6px;
+}
+.ars-promo-card h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.ars-promo-card p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+.ars-promo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ars-promo-links a,
+.ars-promo-links button {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111111;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Match Centre Scorecard / Info Modal */
+.ars-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 7, 35, 0.7);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ars-modal-box {
+  background: #ffffff;
+  border-top: 4px solid #c8001a;
+  border-radius: 6px;
+  max-width: 580px;
+  width: 100%;
+  overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
+}
+.ars-modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid #efeff2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ars-modal-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #111111;
+  text-transform: uppercase;
+}
+.ars-modal-close {
+  border: none;
+  background: #eaecf4;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  color: #111111;
+}
+.ars-modal-body {
+  padding: 20px;
+}
+
+body.arsenal-fixtures-page .site-footer {
+  background: #080723;
+}
+
+@media (max-width: 980px) {
+  .ars-fixtures-container {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 20px 14px 44px;
+  }
+  .ars-select-group {
+    display: none;
+  }
+  .ars-select-group.open-mobile {
+    display: flex;
+    width: 100%;
+    padding-top: 8px;
+  }
+  .ars-select-group.open-mobile .ars-select-wrap,
+  .ars-select-group.open-mobile .ars-select {
+    width: 100%;
+  }
+  .ars-mobile-filter-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 720px) {
+  .ars-team-tab {
+    padding: 16px 18px 14px;
+    font-size: 12px;
+  }
+  .ars-card-header {
+    grid-template-columns: 44px 1fr 44px;
+    padding: 12px 14px;
+  }
+  .ars-card-scoreline {
+    gap: 10px;
+    padding: 16px 12px;
+  }
+  .ars-team-block {
+    flex-direction: column-reverse;
+    gap: 8px;
+    text-align: center !important;
+  }
+  .ars-team-block.away {
+    flex-direction: column;
+  }
+  .ars-team-name {
+    font-size: 15px;
+  }
+  .ars-team-crest {
+    width: 44px;
+    height: 44px;
+  }
+  .ars-center-pill {
+    min-width: 64px;
+    height: 38px;
+    font-size: 16px;
+    padding: 0 10px;
+  }
+  .ars-card-footer {
+    padding: 12px 14px;
+  }
+  .ars-cta-pill {
+    min-width: 140px;
+    flex: 1;
+  }
+  .ars-info-btn {
+    position: static;
+    transform: none;
+  }
+  .ars-cal-cell {
+    min-height: 68px;
+    padding: 4px;
+  }
+  .ars-cal-match-btn img {
+    width: 24px;
+    height: 24px;
   }
 }

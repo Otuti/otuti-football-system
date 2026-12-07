@@ -17,7 +17,11 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('username', strtolower(trim($request->username)))->first();
+        $loginInput = strtolower(trim($request->username));
+        $user = User::where('username', $loginInput)->first();
+        if (!$user && str_contains($loginInput, '@')) {
+            $user = User::whereRaw('LOWER(email) = ?', [$loginInput])->first();
+        }
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json([

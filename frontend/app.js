@@ -189,6 +189,81 @@ const SCHEMAS = {
 const ACCOUNTS_STORAGE_KEY = 'daystar_user_accounts';
 const CMS_DELEGATION_KEY = 'daystar_cms_delegation';
 
+const ROLE_TEMPLATES = {
+  Admin: {
+    defaultTitle: 'Club CEO / Administrator',
+    badgeClass: 'admin',
+    allowedPages: ['dashboard', 'chat', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'requisitions', 'sponsors', 'reports', 'cms', 'audit', 'users', 'settings'],
+    canEdit: ['chat', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'requisitions', 'sponsors', 'cms', 'users', 'settings']
+  },
+  Treasurer: {
+    defaultTitle: 'Club Treasurer / Finance Officer',
+    badgeClass: 'treasurer',
+    allowedPages: ['dashboard', 'chat', 'contributions', 'expenses', 'requisitions', 'sponsors', 'reports', 'cms'],
+    canEdit: ['chat', 'contributions', 'expenses', 'requisitions', 'sponsors', 'cms']
+  },
+  'Team Manager': {
+    defaultTitle: 'Head Coach / Team Manager',
+    badgeClass: 'manager',
+    allowedPages: ['dashboard', 'chat', 'players', 'academy', 'staff', 'matches', 'activities'],
+    canEdit: ['chat', 'players', 'academy', 'staff', 'matches', 'activities']
+  },
+  Secretary: {
+    defaultTitle: 'Secretary General',
+    badgeClass: 'secretary',
+    allowedPages: ['dashboard', 'chat', 'profile', 'members', 'inquiries', 'academy', 'activities'],
+    canEdit: ['chat', 'profile', 'members', 'inquiries', 'academy', 'activities']
+  },
+  Viewer: {
+    defaultTitle: 'Read-only Viewer',
+    badgeClass: 'viewer',
+    allowedPages: ['dashboard', 'chat', 'profile', 'members', 'players', 'academy', 'matches', 'activities'],
+    canEdit: []
+  }
+};
+
+function normalizeRole(role) {
+  const raw = String(role || '').trim();
+  if (['Admin', 'Super Administrator', 'Club CEO'].includes(raw)) return 'Admin';
+  if (['Team Manager', 'Head Coach', 'Manager'].includes(raw)) return 'Team Manager';
+  if (raw === 'Treasurer') return 'Treasurer';
+  if (raw === 'Secretary') return 'Secretary';
+  if (raw === 'Viewer') return 'Viewer';
+  return 'Viewer';
+}
+
+function getRolePermissions(role) {
+  const canonical = normalizeRole(role);
+  const tpl = ROLE_TEMPLATES[canonical] || ROLE_TEMPLATES.Viewer;
+  const allowedPages = [...tpl.allowedPages];
+  const canEditList = [...tpl.canEdit];
+  const delegation = loadCmsDelegation();
+
+  const applyCms = (allow) => {
+    if (allow) {
+      if (!allowedPages.includes('cms')) allowedPages.push('cms');
+      if (!canEditList.includes('cms')) canEditList.push('cms');
+    } else {
+      const i1 = allowedPages.indexOf('cms');
+      if (i1 >= 0) allowedPages.splice(i1, 1);
+      const i2 = canEditList.indexOf('cms');
+      if (i2 >= 0) canEditList.splice(i2, 1);
+    }
+  };
+
+  if (canonical === 'Secretary') applyCms(!!delegation.allowSecretary);
+  if (canonical === 'Team Manager') applyCms(!!delegation.allowManager);
+  if (canonical === 'Treasurer') applyCms(!!delegation.allowTreasurer);
+
+  return {
+    role: canonical,
+    defaultTitle: tpl.defaultTitle,
+    badgeClass: tpl.badgeClass,
+    allowedPages,
+    canEdit: canEditList
+  };
+}
+
 function loadCmsDelegation() {
   try {
     const raw = localStorage.getItem(CMS_DELEGATION_KEY);
@@ -202,6 +277,7 @@ function saveCmsDelegation(d) {
   try {
     localStorage.setItem(CMS_DELEGATION_KEY, JSON.stringify(d));
     AUTHORIZED_ACCOUNTS = loadAccounts();
+    if (typeof reconcileUsersAndAccounts === 'function') reconcileUsersAndAccounts();
     saveAccounts();
   } catch(e) {}
 }
@@ -213,8 +289,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Admin',
     title: 'Club CEO / Administrator',
     badgeClass: 'admin',
-    allowedPages: ['dashboard', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'reports', 'cms', 'audit', 'users', 'settings'],
-    canEdit: ['profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'cms', 'users', 'settings']
+    allowedPages: [...ROLE_TEMPLATES.Admin.allowedPages],
+    canEdit: [...ROLE_TEMPLATES.Admin.canEdit]
   },
   treasurer: {
     password: 'DemoTreasurer!2026#',
@@ -222,8 +298,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Treasurer',
     title: 'Club Treasurer / Finance Officer',
     badgeClass: 'treasurer',
-    allowedPages: ['dashboard', 'contributions', 'expenses', 'sponsors', 'reports', 'cms'],
-    canEdit: ['contributions', 'expenses', 'sponsors', 'cms']
+    allowedPages: [...ROLE_TEMPLATES.Treasurer.allowedPages],
+    canEdit: [...ROLE_TEMPLATES.Treasurer.canEdit]
   },
   manager: {
     password: 'DemoManager!2026#',
@@ -231,8 +307,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Team Manager',
     title: 'Head Coach / Team Manager',
     badgeClass: 'manager',
-    allowedPages: ['dashboard', 'players', 'academy', 'staff', 'matches', 'activities'],
-    canEdit: ['players', 'academy', 'staff', 'matches', 'activities']
+    allowedPages: [...ROLE_TEMPLATES['Team Manager'].allowedPages],
+    canEdit: [...ROLE_TEMPLATES['Team Manager'].canEdit]
   },
   secretary: {
     password: 'DemoSecretary!2026#',
@@ -240,8 +316,8 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Secretary',
     title: 'Secretary General',
     badgeClass: 'secretary',
-    allowedPages: ['dashboard', 'profile', 'members', 'inquiries', 'academy', 'activities'],
-    canEdit: ['profile', 'members', 'inquiries', 'academy', 'activities']
+    allowedPages: [...ROLE_TEMPLATES.Secretary.allowedPages],
+    canEdit: [...ROLE_TEMPLATES.Secretary.canEdit]
   },
   viewer: {
     password: 'DemoViewer!2026#',
@@ -249,7 +325,7 @@ const DEFAULT_AUTHORIZED_ACCOUNTS = {
     role: 'Viewer',
     title: 'Read-only Viewer',
     badgeClass: 'viewer',
-    allowedPages: ['dashboard', 'profile', 'members', 'players', 'academy', 'matches', 'activities'],
+    allowedPages: [...ROLE_TEMPLATES.Viewer.allowedPages],
     canEdit: []
   }
 };
@@ -266,50 +342,22 @@ function loadAccounts() {
       merged.admin.password = 'password';
     }
 
-    // Ensure Admin & Secretary have Inquiries authority
-    if (!merged.admin.allowedPages.includes('inquiries')) merged.admin.allowedPages.push('inquiries');
-    if (!merged.admin.canEdit.includes('inquiries')) merged.admin.canEdit.push('inquiries');
-    if (!merged.secretary.allowedPages.includes('inquiries')) merged.secretary.allowedPages.push('inquiries');
-    if (!merged.secretary.canEdit.includes('inquiries')) merged.secretary.canEdit.push('inquiries');
-
-    // Ensure Admin & Technical staff have Academy authority
-    if (!merged.admin.allowedPages.includes('academy')) merged.admin.allowedPages.push('academy');
-    if (!merged.admin.canEdit.includes('academy')) merged.admin.canEdit.push('academy');
-    if (!merged.manager.allowedPages.includes('academy')) merged.manager.allowedPages.push('academy');
-    if (!merged.manager.canEdit.includes('academy')) merged.manager.canEdit.push('academy');
-    if (!merged.secretary.allowedPages.includes('academy')) merged.secretary.allowedPages.push('academy');
-    if (!merged.secretary.canEdit.includes('academy')) merged.secretary.canEdit.push('academy');
-    if (!merged.viewer.allowedPages.includes('academy')) merged.viewer.allowedPages.push('academy');
-
-    // Ensure Admin always has CMS authority
-    if (!merged.admin.allowedPages.includes('cms')) merged.admin.allowedPages.push('cms');
-    if (!merged.admin.canEdit.includes('cms')) merged.admin.canEdit.push('cms');
-
-    // Apply Admin's CMS Delegation Settings
-    const delegation = loadCmsDelegation();
-    if (delegation.allowSecretary) {
-      if (!merged.secretary.allowedPages.includes('cms')) merged.secretary.allowedPages.push('cms');
-      if (!merged.secretary.canEdit.includes('cms')) merged.secretary.canEdit.push('cms');
-    } else {
-      merged.secretary.allowedPages = merged.secretary.allowedPages.filter(p => p !== 'cms');
-      merged.secretary.canEdit = merged.secretary.canEdit.filter(p => p !== 'cms');
-    }
-
-    if (delegation.allowManager) {
-      if (!merged.manager.allowedPages.includes('cms')) merged.manager.allowedPages.push('cms');
-      if (!merged.manager.canEdit.includes('cms')) merged.manager.canEdit.push('cms');
-    } else {
-      merged.manager.allowedPages = merged.manager.allowedPages.filter(p => p !== 'cms');
-      merged.manager.canEdit = merged.manager.canEdit.filter(p => p !== 'cms');
-    }
-
-    if (delegation.allowTreasurer) {
-      if (!merged.treasurer.allowedPages.includes('cms')) merged.treasurer.allowedPages.push('cms');
-      if (!merged.treasurer.canEdit.includes('cms')) merged.treasurer.canEdit.push('cms');
-    } else {
-      merged.treasurer.allowedPages = merged.treasurer.allowedPages.filter(p => p !== 'cms');
-      merged.treasurer.canEdit = merged.treasurer.canEdit.filter(p => p !== 'cms');
-    }
+    // Apply canonical role permissions & CMS delegation consistently to all accounts
+    Object.entries(merged).forEach(([uname, acc]) => {
+      if (!acc || typeof acc !== 'object') return;
+      const def = DEFAULT_AUTHORIZED_ACCOUNTS[uname];
+      const perm = getRolePermissions(acc.role || def?.role || 'Viewer');
+      merged[uname] = {
+        ...def,
+        ...acc,
+        password: acc.password || def?.password || '',
+        role: perm.role,
+        title: acc.title || def?.title || perm.defaultTitle,
+        badgeClass: perm.badgeClass,
+        allowedPages: perm.allowedPages,
+        canEdit: perm.canEdit
+      };
+    });
 
     return merged;
   } catch (e) {
@@ -321,6 +369,60 @@ function saveAccounts() {
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(AUTHORIZED_ACCOUNTS));
   } catch (e) {}
+}
+
+function syncUserAccountFromRecord(userObj, newPassword = '', oldUsername = '') {
+  if (!userObj || !userObj.username) return;
+  const userKey = String(userObj.username).trim().toLowerCase();
+  const prevKey = String(oldUsername || '').trim().toLowerCase();
+  if (!userKey) return;
+
+  const prevAcc = (prevKey && AUTHORIZED_ACCOUNTS[prevKey]) ? AUTHORIZED_ACCOUNTS[prevKey] : AUTHORIZED_ACCOUNTS[userKey];
+  if (prevKey && prevKey !== userKey && AUTHORIZED_ACCOUNTS[prevKey]) {
+    delete AUTHORIZED_ACCOUNTS[prevKey];
+  }
+
+  const perm = getRolePermissions(userObj.role || prevAcc?.role || 'Viewer');
+  const resolvedPassword = newPassword ? String(newPassword) : (prevAcc?.password || '');
+
+  AUTHORIZED_ACCOUNTS[userKey] = {
+    ...(prevAcc || {}),
+    password: resolvedPassword,
+    fullName: userObj.fullName || prevAcc?.fullName || userKey,
+    role: perm.role,
+    title: userObj.department || prevAcc?.title || perm.defaultTitle,
+    badgeClass: perm.badgeClass,
+    email: userObj.email || prevAcc?.email || '',
+    status: userObj.status || prevAcc?.status || 'Active',
+    allowedPages: perm.allowedPages,
+    canEdit: perm.canEdit
+  };
+  saveAccounts();
+}
+
+function reconcileUsersAndAccounts() {
+  if (typeof db === 'undefined' || !db || !Array.isArray(db.users)) return;
+  let changed = false;
+  db.users.forEach(u => {
+    const uname = String(u.username || '').trim().toLowerCase();
+    if (!uname) return;
+    if (AUTHORIZED_ACCOUNTS[uname]) {
+      const perm = getRolePermissions(u.role || AUTHORIZED_ACCOUNTS[uname].role);
+      AUTHORIZED_ACCOUNTS[uname] = {
+        ...AUTHORIZED_ACCOUNTS[uname],
+        fullName: u.fullName || AUTHORIZED_ACCOUNTS[uname].fullName,
+        role: perm.role,
+        title: u.department || AUTHORIZED_ACCOUNTS[uname].title || perm.defaultTitle,
+        badgeClass: perm.badgeClass,
+        email: u.email || AUTHORIZED_ACCOUNTS[uname].email || '',
+        status: u.status || 'Active',
+        allowedPages: perm.allowedPages,
+        canEdit: perm.canEdit
+      };
+      changed = true;
+    }
+  });
+  if (changed) saveAccounts();
 }
 
 const INITIAL_AUDIT_LOGS = [
@@ -446,6 +548,7 @@ const EMPTY_DB = () => ({
   activities: [],
   contributions: [],
   expenses: [],
+  requisitions: [],
   sponsors: [],
   users: [
     { id: 'u1', fullName: 'Otuti Ronald', username: 'admin', role: 'Admin', department: 'Executive Management', email: 'daystarfc.champs@gmail.com', status: 'Active' },
@@ -457,6 +560,7 @@ const EMPTY_DB = () => ({
 });
 
 let db = loadDB();
+reconcileUsersAndAccounts();
 let auditLogs = loadAuditLogs();
 let page = 'dashboard';
 let editing = null;
@@ -471,10 +575,107 @@ function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 function safeUrl(url, fallback = 'assets/daystar-crest.svg') {
   if (!url || typeof url !== 'string') return fallback;
   const trimmed = url.trim();
-  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,)/i.test(trimmed)) {
+  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);(base64,|utf8,))/i.test(trimmed)) {
     return trimmed;
   }
   return fallback;
+}
+
+const DEFAULT_TEAM_LOGOS = [
+  { id: 'team_daystar', name: 'Daystar United', abbr: 'DU', color: '#071d3b', logo: 'assets/daystar-logo.png', aliases: ['Daystar United FC', 'Daystar FC', 'Daystar'] },
+  { id: 'team_mvara', name: 'Mvara Boys', abbr: 'MB', color: '#b91c1c', logo: '', aliases: [] },
+  { id: 'team_cloud9', name: 'Cloud 9', abbr: 'C9', color: '#0284c7', logo: '', aliases: [] },
+  { id: 'team_abizardi', name: 'Abi-Zardi FC', abbr: 'AZ', color: '#15803d', logo: '', aliases: [] },
+  { id: 'team_tanganyika', name: 'Tanganyika FC', abbr: 'TN', color: '#b45309', logo: '', aliases: ['Tanganyika'] },
+  { id: 'team_ediofe', name: 'Ediofe FC', abbr: 'ED', color: '#6d28d9', logo: '', aliases: [] },
+  { id: 'team_nyayia', name: 'Nyayia FC', abbr: 'NY', color: '#0f766e', logo: '', aliases: [] },
+  { id: 'team_elite', name: 'Elite Soccer', abbr: 'ES', color: '#1d4ed8', logo: '', aliases: ['Elite SC'] },
+  { id: 'team_ombaci', name: 'Ombaci SC', abbr: 'OM', color: '#be123c', logo: '', aliases: [] },
+  { id: 'team_aruahill', name: 'Arua Hill Youth', abbr: 'AHY', color: '#111827', logo: '', aliases: ['Arua Hill Youth FC'] },
+  { id: 'team_nebbi', name: 'Nebbi Central FC', abbr: 'NC', color: '#0369a1', logo: '', aliases: ['Nebbi Central'] },
+  { id: 'team_onduparaka', name: 'Onduparaka Junior', abbr: 'OJ', color: '#166534', logo: '', aliases: ['Onduparaka Junior Team'] },
+  { id: 'team_paidha', name: 'Paidha Black Angels Dev', abbr: 'PBA', color: '#334155', logo: '', aliases: [] },
+  { id: 'team_moyo', name: 'Moyo Town Council', abbr: 'MTC', color: '#9a3412', logo: '', aliases: [] }
+];
+
+function buildTeamCrestSvgDataUrl(teamName = 'FC', abbr = '', accentColor = '#071d3b') {
+  const letters = (String(abbr || '').trim() || String(teamName || 'FC')
+    .replace(/\b(fc|sc|united|youth|dev|club)\b/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('') || String(teamName || 'FC').slice(0, 2)).toUpperCase().slice(0, 3);
+  const safeColor = /^#[0-9a-f]{3,8}$/i.test(String(accentColor || '')) ? accentColor : '#071d3b';
+  const safeText = letters.replace(/[^A-Z0-9]/g, '') || 'FC';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 4 L56 12 V30 C56 46 44 56 32 60 C20 56 8 46 8 30 V12 Z" fill="${safeColor}" stroke="#e2e8f0" stroke-width="2.5"/><path d="M32 9 L51 15.5 V29.5 C51 42.5 41.5 51 32 54.5 C22.5 51 13 42.5 13 29.5 V15.5 Z" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/><text x="32" y="38" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="${safeText.length > 2 ? '15' : '18'}" fill="#ffffff">${safeText}</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+function normalizeTeamKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function resolveTeamCrest(teamName, teamLogos = [], explicitLogo = '') {
+  if (explicitLogo) {
+    const safe = safeUrl(explicitLogo, '');
+    if (safe) return { name: teamName, logo: safe, abbr: '', color: '#071d3b' };
+  }
+  const list = Array.isArray(teamLogos) && teamLogos.length ? teamLogos : DEFAULT_TEAM_LOGOS;
+  const target = normalizeTeamKey(teamName);
+  const match = list.find(t => {
+    if (normalizeTeamKey(t.name) === target) return true;
+    const aliases = Array.isArray(t.aliases) ? t.aliases : [];
+    return aliases.some(a => normalizeTeamKey(a) === target);
+  }) || list.find(t => target && (target.includes(normalizeTeamKey(t.name)) || normalizeTeamKey(t.name).includes(target)));
+
+  if (match) {
+    const customLogo = match.logo ? safeUrl(match.logo, '') : '';
+    return {
+      ...match,
+      logo: customLogo || buildTeamCrestSvgDataUrl(match.name, match.abbr, match.color)
+    };
+  }
+  if (target.includes('daystar')) {
+    return { name: teamName, abbr: 'DU', color: '#071d3b', logo: 'assets/daystar-logo.png' };
+  }
+  return {
+    name: teamName,
+    abbr: '',
+    color: '#1e293b',
+    logo: buildTeamCrestSvgDataUrl(teamName, '', '#1e293b')
+  };
+}
+
+function readLogoFileAsDataUrl(file, maxSize = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error('No file selected.'));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxSize / Math.max(img.width || maxSize, img.height || maxSize));
+          const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+          const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (err) {
+          resolve(String(reader.result || ''));
+        }
+      };
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.readAsDataURL(file);
+  });
 }
 function num(v) { return Number(v) || 0; }
 function fmtMoney(v) { return 'UGX ' + num(v).toLocaleString('en-UG', { maximumFractionDigits: 0 }); }
@@ -521,6 +722,9 @@ function loadDB() {
       : base;
     if (!res.academy || !res.academy.length) {
       res.academy = DEFAULT_ACADEMY_SEED();
+    }
+    if (!Array.isArray(res.requisitions)) {
+      res.requisitions = [];
     }
     // Ingest any public Supporter Club registrations queued before portal DB existed
     try {
@@ -755,17 +959,31 @@ function clearSession() {
 }
 
 // Strict Role Checks
+function getUserAccessConfig(user = currentUser) {
+  if (!user) return null;
+  const acc = user.username ? AUTHORIZED_ACCOUNTS[user.username] : null;
+  const perm = getRolePermissions(user.role || acc?.role || 'Viewer');
+  return {
+    role: perm.role,
+    title: user.title || acc?.title || perm.defaultTitle,
+    badgeClass: perm.badgeClass,
+    allowedPages: acc && Array.isArray(acc.allowedPages) ? acc.allowedPages : perm.allowedPages,
+    canEdit: acc && Array.isArray(acc.canEdit) ? acc.canEdit : perm.canEdit
+  };
+}
+
 function canAccessPage(p) {
   if (!currentUser) return false;
-  const conf = AUTHORIZED_ACCOUNTS[currentUser.username];
-  if (!conf) return false;
-  return conf.allowedPages.includes(p);
+  if (p === 'chat') return true;
+  const conf = getUserAccessConfig(currentUser);
+  return !!(conf && conf.allowedPages.includes(p));
 }
 
 function canEdit(module) {
   if (!currentUser) return false;
-  const conf = AUTHORIZED_ACCOUNTS[currentUser.username];
+  const conf = getUserAccessConfig(currentUser);
   if (!conf) return false;
+  if (module === 'chat') return conf.role !== 'Viewer';
   return conf.canEdit.includes(module);
 }
 
@@ -791,12 +1009,19 @@ async function initApp() {
   // Apply saved club branding immediately
   applyBrandToPortalDOM(db.profile);
 
-  // Check existing session
+  // Check existing session (supports both local accounts and backend token sessions)
   const session = getSession();
-  if (session && session.username && AUTHORIZED_ACCOUNTS[session.username]) {
+  const sessionKey = session?.username ? String(session.username).trim().toLowerCase() : '';
+  const dbRecord = sessionKey ? (db.users || []).find(u => String(u.username || '').trim().toLowerCase() === sessionKey) : null;
+  const isSuspendedOrPending = dbRecord && (dbRecord.status === 'Suspended' || dbRecord.status === 'Pending');
+  const hasValidLocal = !!(sessionKey && AUTHORIZED_ACCOUNTS[sessionKey]);
+  const hasValidBackend = !!(sessionKey && session?.token && session?.role && isConnectedToBackend);
+
+  if (session && !isSuspendedOrPending && (hasValidLocal || hasValidBackend)) {
     currentUser = session;
     showApp();
   } else {
+    if (session && isSuspendedOrPending) clearSession();
     showLogin();
   }
 
@@ -848,7 +1073,7 @@ function showApp() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('appContainer').style.display = 'grid';
 
-  const userConf = AUTHORIZED_ACCOUNTS[currentUser.username] || { role: currentUser.role, badgeClass: 'admin' };
+  const userConf = getUserAccessConfig(currentUser) || { role: currentUser.role, badgeClass: 'viewer', allowedPages: ['dashboard', 'chat'] };
 
   // Update User Profile in Sidebar
   const avatar = document.getElementById('userAvatar');
@@ -863,8 +1088,8 @@ function showApp() {
   if (nameEl) nameEl.textContent = currentUser.fullName;
   if (roleTitleEl) roleTitleEl.textContent = currentUser.title || currentUser.role;
   if (roleBadge) {
-    roleBadge.textContent = currentUser.role;
-    roleBadge.className = 'role-badge ' + (userConf.badgeClass || 'admin');
+    roleBadge.textContent = userConf.role || currentUser.role;
+    roleBadge.className = 'role-badge ' + (userConf.badgeClass || 'viewer');
   }
 
   // Filter Navigation Items strictly according to user's allowed scope
@@ -880,7 +1105,10 @@ function showApp() {
 
   applyBrandToPortalDOM(db.profile);
   startAlarmMonitor();
+  fetchChatMessagesFromApi();
   setPage('dashboard');
+  updateChatUnreadBadge();
+  updateRequisitionBadge();
   updateNotificationBell(true);
 }
 
@@ -898,33 +1126,39 @@ async function handleLogin(username, password) {
   }
 
   try {
-    const userKey = username.trim().toLowerCase();
+    const loginInput = String(username || '').trim().toLowerCase();
 
     // If Laravel API backend is reachable, authenticate via Sanctum API first
     if (isConnectedToBackend) {
       try {
         const resp = await apiRequest('/login', {
           method: 'POST',
-          body: JSON.stringify({ username: userKey, password })
+          body: JSON.stringify({ username: loginInput, password })
         });
         if (resp && resp.token && resp.user) {
-          const localConf = AUTHORIZED_ACCOUNTS[resp.user.username] || AUTHORIZED_ACCOUNTS[userKey] || {
-            role: resp.user.role,
-            title: resp.user.department || resp.user.role,
-            badgeClass: (resp.user.role || 'viewer').toLowerCase().replace(/\s+/g, '')
-          };
+          const perm = getRolePermissions(resp.user.role);
+          const resolvedUsername = String(resp.user.username || loginInput).trim().toLowerCase();
+          syncUserAccountFromRecord({
+            fullName: resp.user.full_name || resolvedUsername,
+            username: resolvedUsername,
+            role: perm.role,
+            department: resp.user.department || perm.defaultTitle,
+            email: resp.user.email || '',
+            status: 'Active'
+          });
           setSession({
             id: resp.user.id,
-            username: resp.user.username,
-            fullName: resp.user.full_name || resp.user.username,
-            role: resp.user.role,
-            title: localConf.title || resp.user.department || resp.user.role,
-            badgeClass: localConf.badgeClass || 'admin',
+            username: resolvedUsername,
+            fullName: resp.user.full_name || resolvedUsername,
+            role: perm.role,
+            title: resp.user.department || perm.defaultTitle,
+            badgeClass: perm.badgeClass,
             token: resp.token
           });
-          logActivity('login', `User @${resp.user.username} (${resp.user.full_name} - ${resp.user.role}) signed in via Laravel API`);
+          logActivity('login', `User @${resolvedUsername} (${resp.user.full_name} - ${perm.role}) signed in via Laravel API`);
           toast(`Welcome back, ${resp.user.full_name}!`, 'success');
           await syncFromBackend();
+          reconcileUsersAndAccounts();
           showApp();
           return;
         }
@@ -938,32 +1172,68 @@ async function handleLogin(username, password) {
       }
     }
 
-    const acc = AUTHORIZED_ACCOUNTS[userKey];
+    // Resolve user by username or email in standalone mode
+    let userKey = loginInput;
+    let dbUser = (db.users || []).find(u => String(u.username || '').trim().toLowerCase() === userKey);
+    if (!AUTHORIZED_ACCOUNTS[userKey] && !dbUser && loginInput.includes('@')) {
+      const byDbEmail = (db.users || []).find(u => String(u.email || '').trim().toLowerCase() === loginInput);
+      if (byDbEmail && byDbEmail.username) {
+        dbUser = byDbEmail;
+        userKey = String(byDbEmail.username).trim().toLowerCase();
+      } else {
+        const byAccEmail = Object.entries(AUTHORIZED_ACCOUNTS).find(([, a]) => String(a.email || '').trim().toLowerCase() === loginInput);
+        if (byAccEmail) {
+          userKey = byAccEmail[0];
+          dbUser = (db.users || []).find(u => String(u.username || '').trim().toLowerCase() === userKey);
+        }
+      }
+    }
 
-    // Must match authorized user and exact password
+    const acc = AUTHORIZED_ACCOUNTS[userKey];
+    const effectiveStatus = dbUser?.status || acc?.status || 'Active';
+
+    if (dbUser && (effectiveStatus === 'Suspended' || effectiveStatus === 'Pending')) {
+      errBox.textContent = `Your account (@${userKey}) is currently ${effectiveStatus}. Contact the Club Administrator.`;
+      errBox.style.display = 'block';
+      return;
+    }
+
     if (!acc) {
-      errBox.textContent = 'Unauthorized username. Access is restricted to registered club officials.';
+      if (dbUser) {
+        errBox.textContent = `Account @${userKey} does not have a login password set yet. Ask the Club Administrator to set or reset a password in Management & Users.`;
+      } else {
+        errBox.textContent = 'Unauthorized username or email. Access is restricted to registered club officials.';
+      }
+      errBox.style.display = 'block';
+      return;
+    }
+
+    if (!acc.password) {
+      errBox.textContent = `Account @${userKey} does not have a login password set yet. Ask the Club Administrator to reset it.`;
       errBox.style.display = 'block';
       return;
     }
 
     if (acc.password !== password) {
-      errBox.textContent = 'Incorrect password. You cannot log in using another user\'s credentials.';
+      errBox.textContent = `Incorrect password for @${userKey}. Please verify your password or ask the Club Administrator to reset it.`;
       errBox.style.display = 'block';
       return;
     }
 
+    const perm = getRolePermissions(dbUser?.role || acc.role);
+
     // Set session
     setSession({
+      id: dbUser?.id || userKey,
       username: userKey,
-      fullName: acc.fullName,
-      role: acc.role,
-      title: acc.title,
-      badgeClass: acc.badgeClass
+      fullName: dbUser?.fullName || acc.fullName,
+      role: perm.role,
+      title: dbUser?.department || acc.title || perm.defaultTitle,
+      badgeClass: perm.badgeClass
     });
 
-    logActivity('login', `User @${userKey} (${acc.fullName} - ${acc.role}) signed in`);
-    toast(`Welcome back, ${acc.fullName}!`, 'success');
+    logActivity('login', `User @${userKey} (${currentUser.fullName} - ${perm.role}) signed in`);
+    toast(`Welcome back, ${currentUser.fullName}!`, 'success');
     showApp();
   } finally {
     if (loginBtn) {
@@ -1386,6 +1656,90 @@ function collectSystemNotifications() {
     }
   }
 
+  // 8b. Matchday Treasury Requisitions Alerts (Admin & Treasurer)
+  if (canAccessPage('requisitions')) {
+    const reqs = Array.isArray(db.requisitions) ? db.requisitions : [];
+    const normRole = normalizeRole(role);
+    if (normRole === 'Admin') {
+      const pendingReqs = reqs.filter(r => r.status === 'Pending Approval');
+      pendingReqs.forEach(r => {
+        const alertId = `pending_req_${r.id}_${r.submittedAt || ''}`;
+        alerts.push({
+          id: alertId,
+          severity: 'urgent',
+          icon: '📑',
+          title: `Approval Needed: ${r.reqNo} (${r.matchTitle})`,
+          desc: `${fmtMoney(r.totalAmount ?? computeRequisitionTotal(r.items))} requested by ${r.requestedBy || 'Treasurer'}. Click Open to review & stamp.`,
+          page: 'requisitions',
+          reqId: r.id,
+          isRinging: true,
+          unread: !read.has(alertId)
+        });
+      });
+    } else if (normRole === 'Treasurer') {
+      reqs.forEach(r => {
+        if (r.status === 'Returned') {
+          const alertId = `treasurer_req_${r.id}_Returned_${r.adminRemarks || ''}`;
+          alerts.push({
+            id: alertId,
+            severity: 'urgent',
+            icon: '↩️',
+            title: `Requisition ${r.reqNo} Returned by Admin`,
+            desc: `${r.matchTitle}: ${r.adminRemarks || 'Please revise quantities/costs and resubmit.'}`,
+            page: 'requisitions',
+            reqId: r.id,
+            isRinging: true,
+            unread: !read.has(alertId)
+          });
+        } else if (r.status === 'Approved') {
+          const alertId = `treasurer_req_${r.id}_Approved_${r.approvalCode || ''}`;
+          alerts.push({
+            id: alertId,
+            severity: 'warning',
+            icon: '✅',
+            title: `Requisition ${r.reqNo} Approved & Stamped!`,
+            desc: `${r.matchTitle} (${fmtMoney(r.totalAmount ?? computeRequisitionTotal(r.items))}) approved by ${r.approvedBy || 'Admin'}. PDF is ready to download & print.`,
+            page: 'requisitions',
+            reqId: r.id,
+            isRinging: true,
+            unread: !read.has(alertId)
+          });
+        } else if (r.status === 'Pending Approval') {
+          const alertId = `treasurer_req_${r.id}_Pending`;
+          alerts.push({
+            id: alertId,
+            severity: 'info',
+            icon: '⏳',
+            title: `Awaiting Admin Approval: ${r.reqNo}`,
+            desc: `${r.matchTitle} (${fmtMoney(r.totalAmount ?? computeRequisitionTotal(r.items))}) is waiting for Admin sign-off.`,
+            page: 'requisitions',
+            reqId: r.id,
+            unread: !read.has(alertId)
+          });
+        }
+      });
+    }
+  }
+
+  // 9. Unread Urgent Management Chat Broadcasts
+  try {
+    const unreadChat = getUnreadChatMessages();
+    const urgentChat = unreadChat.filter(m => m.priority === 'urgent');
+    if (urgentChat.length) {
+      const latest = urgentChat[urgentChat.length - 1];
+      alerts.push({
+        id: `chat_urgent_${latest.id}`,
+        severity: 'urgent',
+        icon: '💬',
+        title: `Urgent Management Chat (${latest.fullName})`,
+        desc: `#${latest.channel}: "${String(latest.message || '').slice(0, 70)}"`,
+        page: 'chat',
+        isRinging: true,
+        unread: !read.has(`chat_urgent_${latest.id}`)
+      });
+    }
+  } catch (e) {}
+
   return alerts.filter(a => !dismissed.has(a.id));
 }
 
@@ -1502,9 +1856,43 @@ function initNotificationBell() {
 function startAlarmMonitor() {
   if (alarmMonitorTimer) clearInterval(alarmMonitorTimer);
   alarmMonitorTimer = setInterval(() => {
-    if (currentUser) updateNotificationBell(true);
-  }, 30000);
+    if (!currentUser) return;
+    if (isConnectedToBackend) fetchChatMessagesFromApi();
+    updateChatUnreadBadge();
+    updateRequisitionBadge();
+    updateNotificationBell(true);
+  }, 15000);
 }
+
+function updateRequisitionBadge() {
+  const badge = document.getElementById('navReqBadge');
+  if (!badge || !currentUser) return;
+  const normRole = normalizeRole(currentUser.role);
+  const reqs = Array.isArray(db.requisitions) ? db.requisitions : [];
+  let count = 0;
+  if (normRole === 'Admin') {
+    count = reqs.filter(r => r.status === 'Pending Approval').length;
+  } else if (normRole === 'Treasurer') {
+    count = reqs.filter(r => r.status === 'Approved' || r.status === 'Returned').length;
+  }
+  if (count > 0) {
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+window.openNotificationsPanel = function() {
+  const bellBtn = document.getElementById('notifBellBtn');
+  const dd = document.getElementById('notifDropdown');
+  if (!dd) return;
+  notifDropdownOpen = true;
+  dd.style.display = 'flex';
+  if (bellBtn) bellBtn.setAttribute('aria-expanded', 'true');
+  renderNotificationDropdown();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 window.toggleAlarmSound = function() {
   const state = loadNotifState();
@@ -1568,6 +1956,9 @@ window.handleNotifAction = function(alertId) {
 
   if (item.actionFn === 'openChangeMyPasswordModal') {
     openChangeMyPasswordModal();
+  } else if (item.reqId) {
+    setPage('requisitions');
+    setTimeout(() => openRequisitionViewModal(item.reqId), 40);
   } else if (item.page) {
     setPage(item.page);
     if (item.focusId) {
@@ -1712,6 +2103,21 @@ window.goToCmsMatchCenter = function() {
   }, 50);
 };
 
+window.goToCmsTeamLogos = function() {
+  if (!canAccessPage('cms')) {
+    toast('Access restricted: Only Admin and authorized officials can manage team logos.', 'error');
+    return;
+  }
+  page = 'cms';
+  activeCmsTab = 'match';
+  document.querySelectorAll('#navigation .nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === 'cms'));
+  render();
+  setTimeout(() => {
+    const el = document.getElementById('cmsTeamLogosSection');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+};
+
 window.goToCmsSocial = function() {
   if (!canAccessPage('cms')) {
     toast('Access restricted: Only Admin and authorized officials can edit social media links.', 'error');
@@ -1748,9 +2154,11 @@ function render() {
 
   if (page === 'unauthorized') root.innerHTML = accessDeniedHTML();
   else if (page === 'dashboard') root.innerHTML = dashboardHTML();
+  else if (page === 'chat') root.innerHTML = chatHTML();
   else if (page === 'profile') root.innerHTML = profileHTML();
   else if (page === 'inquiries') root.innerHTML = inquiriesHTML();
   else if (page === 'reports') root.innerHTML = reportsHTML();
+  else if (page === 'requisitions') root.innerHTML = requisitionsHTML();
   else if (page === 'audit') root.innerHTML = auditLogHTML();
   else if (page === 'settings') root.innerHTML = settingsHTML();
   else if (page === 'cms') root.innerHTML = cmsHTML();
@@ -1758,6 +2166,7 @@ function render() {
 
   wireCommon();
   wirePage();
+  updateRequisitionBadge();
   updateNotificationBell(false);
 }
 
@@ -1794,7 +2203,7 @@ function resultCounts() {
 
 // Dashboard tailored strictly by Role
 function dashboardHTML() {
-  const r = currentUser.role;
+  const r = normalizeRole(currentUser.role);
 
   if (r === 'Treasurer') {
     return treasurerDashboardHTML();
@@ -1802,10 +2211,10 @@ function dashboardHTML() {
     return managerDashboardHTML();
   } else if (r === 'Secretary') {
     return secretaryDashboardHTML();
-  } else if (r === 'Viewer') {
-    return viewerDashboardHTML();
-  } else {
+  } else if (r === 'Admin') {
     return superAdminDashboardHTML();
+  } else {
+    return viewerDashboardHTML();
   }
 }
 
@@ -1978,6 +2387,90 @@ window.deleteInquiry = function(inqId) {
   render();
 };
 
+function requisitionApprovalStatusCardHTML(isAdmin) {
+  const reqs = Array.isArray(db.requisitions) ? db.requisitions : [];
+  const pending = reqs.filter(r => r.status === 'Pending Approval');
+  const approved = reqs.filter(r => r.status === 'Approved');
+  const returned = reqs.filter(r => r.status === 'Returned');
+  const drafts = reqs.filter(r => r.status === 'Draft');
+  const displayRows = [...pending, ...returned, ...approved, ...drafts].slice(0, 5);
+  const unreadNotifs = collectSystemNotifications().filter(a => a.unread).length;
+
+  return `
+    <section class="panel" style="border-top:3px solid #c8001a">
+      <div class="panel-head">
+        <div>
+          <h3>📑 Matchday Requisition Approval Status &amp; Alarms</h3>
+          <div class="panel-sub">${isAdmin ? 'Live queue of Treasury matchday requisitions awaiting your approval stamp &amp; PDF sign-off.' : 'Track Admin approval status, download stamped PDFs, or revise returned requisitions.'}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn light small" onclick="openNotificationsPanel()">🔔 Notifications${unreadNotifs ? ` (${unreadNotifs})` : ''}</button>
+          <button type="button" class="btn light small" onclick="testAlarmChime()">🔊 Test Alarm</button>
+          ${!isAdmin ? `<button type="button" class="btn red small" onclick="openRequisitionFormModal()">＋ New Requisition</button>` : ''}
+          <button type="button" class="btn blue small" data-goto="requisitions">All Requisitions →</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 14px">
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px">
+          <div style="font-size:10.5px;font-weight:800;color:#b45309;text-transform:uppercase">⏳ Pending Approval</div>
+          <div style="font-size:20px;font-weight:900;color:#92400e;margin-top:2px">${pending.length}</div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px">
+          <div style="font-size:10.5px;font-weight:800;color:#15803d;text-transform:uppercase">✅ Approved &amp; Stamped</div>
+          <div style="font-size:20px;font-weight:900;color:#166534;margin-top:2px">${approved.length}</div>
+        </div>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px">
+          <div style="font-size:10.5px;font-weight:800;color:#b91c1c;text-transform:uppercase">↩ Returned</div>
+          <div style="font-size:20px;font-weight:900;color:#991b1b;margin-top:2px">${returned.length}</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px">
+          <div style="font-size:10.5px;font-weight:800;color:#475569;text-transform:uppercase">📝 Drafts</div>
+          <div style="font-size:20px;font-weight:900;color:#334155;margin-top:2px">${drafts.length}</div>
+        </div>
+      </div>
+
+      ${displayRows.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Req. No</th>
+                <th>Matchday</th>
+                <th>Total</th>
+                <th>Approval Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${displayRows.map(r => {
+                const total = num(r.totalAmount ?? computeRequisitionTotal(r.items));
+                return `
+                  <tr>
+                    <td><b>${esc(r.reqNo)}</b></td>
+                    <td><b>${esc(r.matchTitle)}</b><br><small class="muted">${fmtDate(r.matchDate)} · ${esc(r.venue || '')}</small></td>
+                    <td><b>${fmtMoney(total)}</b></td>
+                    <td>${requisitionStatusPill(r.status)}${r.status === 'Approved' && r.approvalCode ? `<br><small style="color:#15803d;font-weight:700">${esc(r.approvalCode)}</small>` : ''}</td>
+                    <td class="row-actions">
+                      <button type="button" class="icon-btn" onclick="openRequisitionViewModal('${esc(r.id)}')">👁️ ${isAdmin && r.status === 'Pending Approval' ? 'Review' : 'View'}</button>
+                      ${isAdmin && r.status === 'Pending Approval' ? `<button type="button" class="icon-btn" style="color:#15803d;font-weight:800" onclick="approveRequisition('${esc(r.id)}')">✅ Approve</button>` : ''}
+                      ${!isAdmin && (r.status === 'Draft' || r.status === 'Returned') ? `<button type="button" class="icon-btn" style="color:#0369a1;font-weight:700" onclick="openRequisitionFormModal('${esc(r.id)}')">✏️ Edit</button>` : ''}
+                      ${!isAdmin && r.status === 'Draft' ? `<button type="button" class="icon-btn" style="color:#c8001a;font-weight:700" onclick="submitRequisitionToAdmin('${esc(r.id)}')">📤 Submit</button>` : ''}
+                      ${r.status === 'Approved' ? `<button type="button" class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')">⬇ PDF</button>` : ''}
+                      ${r.status === 'Approved' ? `<button type="button" class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')">🖨️ Print</button>` : ''}
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>` : `
+        <div class="empty-state">
+          <b>No matchday requisitions created yet</b>
+          ${isAdmin ? 'Submitted requisitions from the Treasurer will trigger an alarm here for your approval.' : 'Click "＋ New Requisition" to prepare a matchday item list and submit it to Admin.'}
+        </div>`}
+    </section>`;
+}
+
 // 1. Super Admin / CEO Dashboard (Full Oversight + Brand/SEO Identity + Live Alarms)
 function superAdminDashboardHTML() {
   const activeMembers = db.members.filter(x => x.status !== 'Inactive').length;
@@ -2018,6 +2511,7 @@ function superAdminDashboardHTML() {
         <p>👑 ${esc(currentUser.title)} · Full Executive Oversight · ${esc(p.clubName)}</p>
       </div>
       <div class="heading-actions">
+        <button type="button" class="btn red small" onclick="openNotificationsPanel()">🔔 Notifications${alerts.filter(a => a.unread).length ? ` (${alerts.filter(a => a.unread).length})` : ''}</button>
         <button type="button" class="btn light small" onclick="openCreateAlarmModal()">⏰ Set Alarm</button>
         <button type="button" class="btn blue small" onclick="document.getElementById('dashboardBrandSection')?.scrollIntoView({behavior:'smooth'})">🏷️ Team Name &amp; AI SEO</button>
         <span class="status-chip" style="background:#fce8e6;color:#c91525;border-color:#f5c2c7">
@@ -2084,15 +2578,20 @@ function superAdminDashboardHTML() {
         <button class="quick-btn" data-new="contributions"><span>＋</span>Record Contribution</button>
         <button class="quick-btn" onclick="goToCmsDonations()" style="border-color:#16a34a;background:#f0fdf4"><span>💳</span>Donation & Bank Accounts</button>
         <button class="quick-btn" data-new="expenses"><span>▤</span>Approve Expense</button>
+        <button class="quick-btn" data-goto="requisitions" style="border-color:#c8001a;background:#fff5f5"><span>📑</span>Requisitions${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length ? ` (${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length})` : ''}</button>
         <button class="quick-btn" data-new="players"><span>♟</span>Register Player</button>
         <button class="quick-btn" data-new="matches"><span>⚽</span>Schedule Match</button>
         <button class="quick-btn" onclick="openCreateAlarmModal()" style="border-color:#d97706;background:#fffbeb"><span>⏰</span>Set Club Alarm</button>
+        <button class="quick-btn" data-goto="chat" style="border-color:#0f766e;background:#f0fdfa"><span>💬</span>Management Chat</button>
         <button class="quick-btn" onclick="goToCmsMatchCenter()" style="border-color:#0284c7;background:#f0f9ff"><span>⚽</span>Match Center & Fixtures</button>
+        <button class="quick-btn" onclick="goToCmsTeamLogos()" style="border-color:#071d3b;background:#f8fafc"><span>🛡️</span>Teams & Logos Library</button>
         <button class="quick-btn" onclick="goToCmsSocial()" style="border-color:#1877f2;background:#f0f7ff"><span>🌐</span>Social Media Channels</button>
         <button class="quick-btn" onclick="goToCmsBulletins()" style="border-color:#e21d2b;background:#fff5f5"><span>📣</span>Front-End Bulletins</button>
         <button class="quick-btn" id="adminQuickResetPass" style="border-color:#e21d2b;background:#fff9f9"><span>🔑</span>Reset User Password</button>
       </div>
     </section>
+
+    ${requisitionApprovalStatusCardHTML(true)}
 
     <!-- Admin Team Name, Search Engine & AI Identity Manager -->
     <section class="panel" id="dashboardBrandSection">
@@ -2282,6 +2781,8 @@ function treasurerDashboardHTML() {
 
   const recentContributions = [...db.contributions].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
   const recentExpenses = [...db.expenses].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+  const alerts = collectSystemNotifications();
+  const ringingAlarms = alerts.filter(a => a.isRinging || a.severity === 'urgent');
 
   return `
     <div class="page-heading">
@@ -2290,11 +2791,31 @@ function treasurerDashboardHTML() {
         <p>💰 ${esc(currentUser.title)} · Financial Operations & Budget Department</p>
       </div>
       <div class="heading-actions">
+        <button type="button" class="btn red small" onclick="openNotificationsPanel()">🔔 Notifications${alerts.filter(a => a.unread).length ? ` (${alerts.filter(a => a.unread).length})` : ''}</button>
+        <button type="button" class="btn light small" onclick="openCreateAlarmModal()">⏰ Set Alarm</button>
         <span class="status-chip" style="background:#e8f7ef;color:#138b58;border-color:#b9e7cc">
           <span class="live-dot" style="background:#138b58"></span> Treasury Permissions Active
         </span>
       </div>
     </div>
+
+    ${ringingAlarms.length ? `
+      <div class="alarm-banner" role="alert">
+        <div class="alarm-banner-left">
+          <span class="alarm-pulse" aria-hidden="true"></span>
+          <div>
+            <strong style="font-size:13px;display:block">🔔 ${ringingAlarms.length} Active Alarm${ringingAlarms.length > 1 ? 's' : ''}: ${esc(ringingAlarms[0].title)}</strong>
+            <span style="font-size:11px;opacity:.92">${esc(ringingAlarms[0].desc)}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn light small" onclick="testAlarmChime()">🔊 Chime</button>
+          <button type="button" class="btn light small" onclick="handleNotifAction('${esc(ringingAlarms[0].id)}')">Open Alert →</button>
+          ${ringingAlarms[0].isCustomAlarm
+            ? `<button type="button" class="btn small" style="background:#111827;color:#fff" onclick="acknowledgeCustomAlarm('${esc(ringingAlarms[0].customAlarmId)}')">✓ Stop Alarm</button>`
+            : `<button type="button" class="btn small" style="background:#111827;color:#fff" onclick="dismissNotification('${esc(ringingAlarms[0].id)}')">Acknowledge</button>`}
+        </div>
+      </div>` : ''}
 
     <!-- Treasury KPIs -->
     <div class="kpi-grid">
@@ -2327,10 +2848,15 @@ function treasurerDashboardHTML() {
         <button class="quick-btn" data-new="contributions"><span>＋</span>Record Contribution</button>
         <button class="quick-btn" onclick="goToCmsDonations()" style="border-color:#16a34a;background:#f0fdf4"><span>💳</span>Donation & Bank Accounts</button>
         <button class="quick-btn" data-new="expenses"><span>▤</span>Record Expense Voucher</button>
+        <button class="quick-btn" onclick="openRequisitionFormModal()" style="border-color:#c8001a;background:#fff5f5"><span>📑</span>New Matchday Requisition</button>
+        <button class="quick-btn" data-goto="requisitions"><span>📋</span>View Requisitions</button>
         <button class="quick-btn" data-new="sponsors"><span>🤝</span>Add Sponsor Commitment</button>
         <button class="quick-btn" data-goto="reports"><span>▥</span>Generate Financial Report</button>
+        <button class="quick-btn" data-goto="chat" style="border-color:#0f766e;background:#f0fdfa"><span>💬</span>Management Chat</button>
       </div>
     </section>
+
+    ${requisitionApprovalStatusCardHTML(false)}
 
     <!-- Cash Flow Chart -->
     <section class="panel">
@@ -2441,8 +2967,10 @@ function managerDashboardHTML() {
         <button class="quick-btn" data-new="players"><span>♟</span>Register New Player</button>
         <button class="quick-btn" data-new="matches"><span>⚽</span>Schedule Fixture</button>
         <button class="quick-btn" onclick="goToCmsMatchCenter()" style="border-color:#0284c7;background:#f0f9ff"><span>⚽</span>Match Center & Fixtures</button>
+        <button class="quick-btn" onclick="goToCmsTeamLogos()" style="border-color:#071d3b;background:#f8fafc"><span>🛡️</span>Teams & Logos Library</button>
         <button class="quick-btn" data-new="staff"><span>♧</span>Add Technical Staff</button>
         <button class="quick-btn" data-new="activities"><span>▤</span>Plan Training / Camp</button>
+        <button class="quick-btn" data-goto="chat" style="border-color:#0f766e;background:#f0fdfa"><span>💬</span>Management Chat</button>
       </div>
     </section>
 
@@ -2547,6 +3075,7 @@ function secretaryDashboardHTML() {
         <button class="quick-btn" data-new="activities"><span>▤</span>Plan Community Event</button>
         <button class="quick-btn" data-goto="profile"><span>▣</span>Update Club Registry</button>
         <button class="quick-btn" data-export-csv="members"><span>⇩</span>Export Member List</button>
+        <button class="quick-btn" data-goto="chat" style="border-color:#0f766e;background:#f0fdfa"><span>💬</span>Management Chat</button>
       </div>
     </section>
 
@@ -2705,7 +3234,38 @@ function moduleHTML(key) {
         <div class="kpi green"><div class="kpi-label">Active</div><div class="kpi-value">${db.users.filter(x => x.status === 'Active').length}</div></div>
         <div class="kpi gold"><div class="kpi-label">Pending</div><div class="kpi-value">${db.users.filter(x => x.status === 'Pending').length}</div></div>
         <div class="kpi red"><div class="kpi-label">Suspended</div><div class="kpi-value">${db.users.filter(x => x.status === 'Suspended').length}</div></div>
-      </div>` : ''}
+      </div>
+      <section class="panel" style="background:#f8fafc;border:1px solid #cbd5e1;margin-bottom:18px;padding:16px 20px">
+        <div class="panel-head" style="margin-bottom:10px">
+          <div>
+            <h3 style="margin:0;font-size:15px">🔐 Official Portal Login Credentials &amp; Access</h3>
+            <div class="panel-sub">All active officials below can sign in on the portal using their <b>Username</b> (or email) and assigned password. Click <b>＋ Add Management user</b> to create a new official login, or <b>🔑 Reset Password</b> on any row to set/change a password.</div>
+          </div>
+          <button type="button" class="btn light small" onclick="openResetPasswordModal()">🔑 Reset Any Password</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+          ${getMergedUserEntries().map(u => {
+            const defPass = DEFAULT_AUTHORIZED_ACCOUNTS[u.username]?.password;
+            const curPass = AUTHORIZED_ACCOUNTS[u.username]?.password;
+            const passHint = !curPass
+              ? (isConnectedToBackend ? 'Managed by server database' : '<span style="color:#b91c1c;font-weight:700">No password set — click Reset</span>')
+              : (defPass && curPass === defPass && u.username !== 'admin')
+                ? `Starter password: <code>${esc(defPass)}</code>`
+                : (u.username === 'admin' && curPass === 'password')
+                  ? 'Starter password: <code>password</code>'
+                  : '<span style="color:#15803d;font-weight:700">Custom password configured</span>';
+            return `
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+                  <strong>@${esc(u.username)}</strong>
+                  <span class="role-pill ${esc(getRolePermissions(u.role).badgeClass)}">${esc(u.role)}</span>
+                </div>
+                <div class="muted" style="font-size:11px;margin-bottom:4px">${esc(u.fullName)} · ${esc(u.status || 'Active')}</div>
+                <div style="font-size:11px">${passHint}</div>
+              </div>`;
+          }).join('')}
+        </div>
+      </section>` : ''}
 
     <section class="panel">
       <div class="panel-head">
@@ -2766,7 +3326,7 @@ function tableFor(key, rows) {
               ${editable ? `<button class="icon-btn" data-edit="${key}" data-id="${r.id}">Edit</button>` : ''}
               ${key === 'contributions' ? `<button class="icon-btn" data-receipt="${r.id}">Receipt</button>` : ''}
               ${key === 'academy' && editable ? `<button class="icon-btn" style="color:#0369a1;font-weight:700" onclick="promoteToSenior('${r.id}')" title="Promote to Senior First Team Squad">⬆️ Promote</button>` : ''}
-              ${key === 'users' && currentUser?.role === 'Admin' ? `<button class="icon-btn" data-reset-pass="${esc(r.username || '')}" title="Reset Password for this user">🔑 Reset Password</button>` : ''}
+              ${key === 'users' && normalizeRole(currentUser?.role) === 'Admin' ? `<button class="icon-btn" data-reset-pass="${esc(r.username || '')}" title="Reset Password for this user">🔑 Reset Password</button>` : ''}
               ${editable ? `<button class="icon-btn delete" data-delete="${key}" data-id="${r.id}">Delete</button>` : `<span class="muted" style="font-size:10px">Read only</span>`}
             </td>
           </tr>`).join('')}
@@ -2776,7 +3336,7 @@ function tableFor(key, rows) {
 
 // System Audit Log View (Super Admin / CEO Only)
 function auditLogHTML() {
-  if (currentUser.role !== 'Admin') return accessDeniedHTML();
+  if (normalizeRole(currentUser.role) !== 'Admin') return accessDeniedHTML();
 
   return `
     <div class="page-heading">
@@ -2951,7 +3511,7 @@ function reportsHTML() {
 
 // Settings View (Admin Only)
 function settingsHTML() {
-  if (currentUser.role !== 'Admin') return accessDeniedHTML();
+  if (normalizeRole(currentUser.role) !== 'Admin') return accessDeniedHTML();
 
   return `
     <div class="page-heading">
@@ -3111,17 +3671,58 @@ function wirePage() {
   if (page === 'cms') {
     wireCmsPage();
   }
+  if (page === 'chat') {
+    wireChatPage();
+  }
+  if (page === 'requisitions') {
+    wireRequisitionsPage();
+  }
+}
+
+function getMergedUserEntries() {
+  const byUsername = new Map();
+  (db.users || []).forEach(u => {
+    const uname = String(u.username || '').trim().toLowerCase();
+    if (!uname) return;
+    byUsername.set(uname, {
+      id: u.id,
+      username: uname,
+      fullName: u.fullName || uname,
+      role: normalizeRole(u.role),
+      department: u.department || '',
+      email: u.email || '',
+      status: u.status || 'Active'
+    });
+  });
+  Object.entries(AUTHORIZED_ACCOUNTS).forEach(([uname, acc]) => {
+    const key = String(uname || '').trim().toLowerCase();
+    if (!key) return;
+    if (!byUsername.has(key)) {
+      byUsername.set(key, {
+        id: key,
+        username: key,
+        fullName: acc.fullName || key,
+        role: normalizeRole(acc.role),
+        department: acc.title || '',
+        email: acc.email || '',
+        status: acc.status || 'Active'
+      });
+    }
+  });
+  return Array.from(byUsername.values());
 }
 
 // Super Admin Password Reset Authority
 function openResetPasswordModal(targetUsername = '') {
-  if (currentUser?.role !== 'Admin') {
+  if (normalizeRole(currentUser?.role) !== 'Admin') {
     toast('Only Super Admin / CEO has authority to reset user passwords.', 'error');
     return;
   }
 
-  const userOptions = Object.entries(AUTHORIZED_ACCOUNTS)
-    .map(([u, d]) => `<option value="${esc(u)}" ${u === targetUsername ? 'selected' : ''}>${esc(d.fullName)} (@${esc(u)}) - ${esc(d.role)}</option>`)
+  const normalizedTarget = String(targetUsername || '').trim().toLowerCase();
+  const mergedUsers = getMergedUserEntries();
+  const userOptions = mergedUsers
+    .map(u => `<option value="${esc(u.username)}" ${u.username === normalizedTarget ? 'selected' : ''}>${esc(u.fullName)} (@${esc(u.username)}) - ${esc(u.role)}</option>`)
     .join('');
 
   const modal = document.getElementById('modalRoot');
@@ -3134,7 +3735,7 @@ function openResetPasswordModal(targetUsername = '') {
         </div>
         <form id="resetPassForm">
           <div class="notice" style="margin-bottom:15px">
-            <b>Super Admin Authority:</b> Use this tool to change or reset passwords for club officials who forgot their login credentials.
+            <b>Super Admin Authority:</b> Use this tool to set or reset login passwords for any registered club official.
           </div>
           <div class="form-grid" style="grid-template-columns:1fr;gap:13px">
             <div class="field">
@@ -3176,7 +3777,7 @@ function openResetPasswordModal(targetUsername = '') {
 
   document.getElementById('resetPassForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const u = document.getElementById('resetTargetUser').value;
+    const u = String(document.getElementById('resetTargetUser').value || '').trim().toLowerCase();
     const newPass = document.getElementById('newPasswordInput').value.trim();
 
     if (!newPass || newPass.length < 8) {
@@ -3184,24 +3785,43 @@ function openResetPasswordModal(targetUsername = '') {
       return;
     }
 
+    const dbUser = (db.users || []).find(x => String(x.username || '').trim().toLowerCase() === u);
+
+    if (isConnectedToBackend && currentUser?.token && dbUser && /^\d+$/.test(String(dbUser.id))) {
+      try {
+        await apiRequest(`/users/${dbUser.id}/reset-password`, {
+          method: 'POST',
+          body: JSON.stringify({ password: newPass })
+        });
+      } catch (apiErr) {
+        toast(`Failed to reset password on server: ${apiErr.message}`, 'error');
+        return;
+      }
+    }
+
     if (AUTHORIZED_ACCOUNTS[u]) {
       AUTHORIZED_ACCOUNTS[u].password = newPass;
       saveAccounts();
-
-      logActivity('update', `Super Admin (${currentUser.fullName}) reset password for user @${u} (${AUTHORIZED_ACCOUNTS[u].fullName})`);
-      close();
-      toast(`Password for @${u} (${AUTHORIZED_ACCOUNTS[u].fullName}) has been reset to: ${newPass}`, 'success');
-      render();
+    } else if (dbUser) {
+      syncUserAccountFromRecord(dbUser, newPass);
+    } else {
+      toast('Selected user account was not found.', 'error');
+      return;
     }
+
+    const displayName = AUTHORIZED_ACCOUNTS[u]?.fullName || dbUser?.fullName || u;
+    logActivity('update', `Super Admin (${currentUser.fullName}) reset password for user @${u} (${displayName})`);
+    close();
+    toast(`Password for @${u} (${displayName}) has been reset to: ${newPass}`, 'success');
+    render();
   });
 }
 
 // Change Own Password (For Super Admin and logged-in officials)
 function openChangeMyPasswordModal() {
   if (!currentUser) return;
-  const username = currentUser.username;
+  const username = String(currentUser.username || '').trim().toLowerCase();
   const acc = AUTHORIZED_ACCOUNTS[username];
-  if (!acc) return;
 
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
@@ -3242,16 +3862,11 @@ function openChangeMyPasswordModal() {
   document.getElementById('cancelModal').onclick = close;
   document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
 
-  document.getElementById('changeMyPassForm').addEventListener('submit', e => {
+  document.getElementById('changeMyPassForm').addEventListener('submit', async e => {
     e.preventDefault();
     const curr = document.getElementById('currentPassInput').value;
     const newP = document.getElementById('newOwnPassInput').value;
     const confP = document.getElementById('confirmOwnPassInput').value;
-
-    if (acc.password !== curr) {
-      toast('Current password does not match. Please verify your current password.', 'error');
-      return;
-    }
 
     if (newP !== confP) {
       toast('New passwords do not match. Please re-enter carefully.', 'error');
@@ -3263,14 +3878,35 @@ function openChangeMyPasswordModal() {
       return;
     }
 
-    // Update and persist password
-    acc.password = newP;
-    AUTHORIZED_ACCOUNTS[username].password = newP;
-    saveAccounts();
+    if (isConnectedToBackend && currentUser?.token) {
+      try {
+        await apiRequest('/me/password', {
+          method: 'POST',
+          body: JSON.stringify({
+            current_password: curr,
+            password: newP,
+            password_confirmation: confP
+          })
+        });
+      } catch (apiErr) {
+        toast(apiErr.message || 'Current password does not match.', 'error');
+        return;
+      }
+    } else if (!acc || acc.password !== curr) {
+      toast('Current password does not match. Please verify your current password.', 'error');
+      return;
+    }
+
+    // Update and persist local password cache if present
+    if (AUTHORIZED_ACCOUNTS[username]) {
+      AUTHORIZED_ACCOUNTS[username].password = newP;
+      saveAccounts();
+    }
 
     logActivity('update', `User @${username} (${currentUser.fullName}) updated their own login password`);
     close();
     toast('Your password has been updated successfully! Remember it for your next sign-in.', 'success');
+    render();
   });
 }
 
@@ -3302,6 +3938,16 @@ function openForm(key, recordId = null) {
     return `<div class="field ${type === 'textarea' ? 'full' : ''}"><label>${esc(label)}${required ? ' *' : ''}</label>${control}</div>`;
   }).join('');
 
+  const userPasswordField = key === 'users' ? `
+    <div class="field full">
+      <label>${recordId ? 'New Login Password (leave blank to keep existing)' : 'Initial Login Password *'}</label>
+      <div style="display:flex;gap:8px">
+        <input name="password" id="formUserPassword" type="text" ${recordId ? '' : 'required'} minlength="8" placeholder="${recordId ? 'Leave blank to keep current password (min 8 chars to change)' : 'Enter login password (min 8 characters)'}" style="flex:1" autocomplete="new-password">
+        <button type="button" class="btn light" id="formGenUserPass" title="Generate Secure Password">🎲 Generate</button>
+      </div>
+      <small class="hint">Required so this official can sign in on the portal with their username.</small>
+    </div>` : '';
+
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
     <div class="modal-backdrop" id="modalBackdrop">
@@ -3311,7 +3957,7 @@ function openForm(key, recordId = null) {
           <button class="btn light" type="button" id="closeModal">✕ Close</button>
         </div>
         <form id="recordForm">
-          <div class="form-grid">${fields}</div>
+          <div class="form-grid">${fields}${userPasswordField}</div>
           <div class="form-actions">
             <button class="btn light" type="button" id="cancelModal">Cancel</button>
             <button class="btn red" type="submit">Save Record</button>
@@ -3325,10 +3971,46 @@ function openForm(key, recordId = null) {
   document.getElementById('cancelModal').onclick = close;
   document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
 
+  const formGenPassBtn = document.getElementById('formGenUserPass');
+  if (formGenPassBtn) {
+    formGenPassBtn.onclick = () => {
+      const randomDigits = Math.floor(100 + Math.random() * 900);
+      document.getElementById('formUserPassword').value = `Daystar!2026#${randomDigits}`;
+    };
+  }
+
   document.getElementById('recordForm').addEventListener('submit', async e => {
     e.preventDefault();
     const obj = { ...(old || {}), id: old?.id || id() };
-    for (const [k, v] of new FormData(e.target)) obj[k] = v;
+    let submittedUserPassword = '';
+    for (const [k, v] of new FormData(e.target)) {
+      if (key === 'users' && k === 'password') {
+        submittedUserPassword = String(v || '').trim();
+      } else {
+        obj[k] = v;
+      }
+    }
+
+    if (key === 'users') {
+      obj.username = String(obj.username || '').trim().toLowerCase();
+      if (!/^[a-z0-9._-]{2,50}$/.test(obj.username)) {
+        toast('Username must be 2–50 characters using letters, numbers, dots, underscores, or hyphens.', 'error');
+        return;
+      }
+      const duplicate = db.users.find(u => u.id !== obj.id && String(u.username || '').trim().toLowerCase() === obj.username);
+      if (duplicate) {
+        toast(`Username @${obj.username} is already assigned to ${duplicate.fullName}.`, 'error');
+        return;
+      }
+      if (!recordId && submittedUserPassword.length < 8) {
+        toast('Initial login password must be at least 8 characters long.', 'error');
+        return;
+      }
+      if (recordId && submittedUserPassword && submittedUserPassword.length < 8) {
+        toast('New password must be at least 8 characters long.', 'error');
+        return;
+      }
+    }
 
     if (key === 'contributions') {
       obj.amount = num(obj.amount);
@@ -3344,12 +4026,66 @@ function openForm(key, recordId = null) {
     }
     if (key === 'expenses') obj.amount = num(obj.amount);
 
+    if (key === 'users' && isConnectedToBackend && currentUser?.token) {
+      const userPayload = {
+        full_name: obj.fullName,
+        username: obj.username,
+        email: obj.email || null,
+        role: obj.role,
+        department: obj.department || null,
+        phone: obj.phone || null
+      };
+      try {
+        if (recordId && /^\d+$/.test(String(recordId))) {
+          const updatePayload = {
+            ...userPayload,
+            active: obj.status === 'Active',
+            ...(submittedUserPassword ? { password: submittedUserPassword } : {})
+          };
+          const updated = await apiRequest(`/users/${recordId}`, { method: 'PUT', body: JSON.stringify(updatePayload) });
+          const mapped = mapApiRecordToLocal('users', updated);
+          obj.id = mapped.id;
+          obj.status = mapped.status || obj.status;
+        } else {
+          const created = await apiRequest('/users', {
+            method: 'POST',
+            body: JSON.stringify({ ...userPayload, password: submittedUserPassword })
+          });
+          obj.id = String(created.id);
+          if (obj.status && obj.status !== 'Active') {
+            await apiRequest(`/users/${obj.id}/status`, {
+              method: 'PATCH',
+              body: JSON.stringify({ active: false })
+            });
+          }
+        }
+      } catch (apiErr) {
+        toast(`Could not save user on server: ${apiErr.message}`, 'error');
+        return;
+      }
+    }
+
     const idx = db[key].findIndex(r => r.id === obj.id);
     if (idx >= 0) db[key][idx] = obj;
     else db[key].push(obj);
 
     saveDB();
-    if (isConnectedToBackend && currentUser?.token && key !== 'users') {
+
+    if (key === 'users') {
+      syncUserAccountFromRecord(obj, submittedUserPassword, old?.username || '');
+      const oldUname = String(old?.username || '').trim().toLowerCase();
+      if (currentUser && (currentUser.username === oldUname || currentUser.username === obj.username)) {
+        const perm = getRolePermissions(obj.role);
+        setSession({
+          ...currentUser,
+          username: obj.username,
+          fullName: obj.fullName,
+          role: perm.role,
+          title: obj.department || perm.defaultTitle,
+          badgeClass: perm.badgeClass
+        });
+      }
+    } else if (isConnectedToBackend && currentUser?.token) {
       const apiEndpoint = `/${key}`;
       const payload = mapLocalRecordToApi(key, obj);
       try {
@@ -3381,11 +4117,29 @@ async function deleteRecord(key, recordId) {
   }
   const row = db[key].find(r => r.id === recordId);
   if (!row) return;
+  if (key === 'users' && currentUser && String(row.username || '').trim().toLowerCase() === String(currentUser.username || '').trim().toLowerCase()) {
+    toast('You cannot delete your own active account.', 'error');
+    return;
+  }
   if (confirm(`Delete this ${SCHEMAS[key].singular.toLowerCase()} record?`)) {
+    if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(recordId))) {
+      try {
+        await apiRequest(`/${key}/${recordId}`, { method: 'DELETE' });
+      } catch (apiErr) {
+        if (key === 'users') {
+          toast(`Failed to delete user on server: ${apiErr.message}`, 'error');
+          return;
+        }
+      }
+    }
     db[key] = db[key].filter(r => r.id !== recordId);
     saveDB();
-    if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(recordId))) {
-      apiRequest(`/${key}/${recordId}`, { method: 'DELETE' }).catch(() => {});
+    if (key === 'users' && row.username) {
+      const uname = String(row.username).trim().toLowerCase();
+      if (AUTHORIZED_ACCOUNTS[uname]) {
+        delete AUTHORIZED_ACCOUNTS[uname];
+        saveAccounts();
+      }
     }
     logActivity('delete', `Deleted ${SCHEMAS[key].singular}: ${row.fullName || row.supporter || row.opponent || row.title || row.description || 'Record'}`);
     render();
@@ -3433,6 +4187,7 @@ function restoreBackup(e) {
       db = { ...fresh, ...incoming, profile: { ...DEFAULT_PROFILE, ...incoming.profile } };
       for (const k of Object.keys(SCHEMAS)) if (!Array.isArray(db[k])) db[k] = [];
       saveDB();
+      reconcileUsersAndAccounts();
       logActivity('update', 'Restored club database from backup');
       render();
       toast('Backup restored successfully.', 'success');
@@ -3491,6 +4246,1261 @@ function printReceipt(recordId) {
     </html>`);
   w.document.close();
 }
+
+/* ==========================================================================
+   TREASURY MATCHDAY REQUISITION, ADMIN APPROVAL SEAL & PDF GENERATOR
+   ========================================================================== */
+
+const REQUISITION_CATEGORIES = [
+  'Refreshments & Water',
+  'Transport & Fuel',
+  'Medical & First Aid',
+  'Match Officials & Referees',
+  'Kit & Match Equipment',
+  'Ground & Venue Prep',
+  'Media & Admin',
+  'Allowances & Welfare',
+  'Other'
+];
+
+function getNextRequisitionNumber() {
+  const year = new Date().getFullYear();
+  const count = (db.requisitions || []).length + 1;
+  return `REQ-${year}-${String(count).padStart(3, '0')}`;
+}
+
+function computeRequisitionTotal(items) {
+  return (Array.isArray(items) ? items : []).reduce((sum, it) => {
+    return sum + Math.max(0, num(it.qty)) * Math.max(0, num(it.unitCost));
+  }, 0);
+}
+
+function buildApprovalStampSvg(req) {
+  const code = String(req?.approvalCode || 'APPR-DUFC-VERIFIED').toUpperCase();
+  const dt = req?.approvedAt ? new Date(req.approvedAt) : new Date();
+  const dateStr = isNaN(dt.getTime())
+    ? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
+    : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  const approver = String(req?.approvedBy || 'CLUB ADMIN').toUpperCase().slice(0, 22);
+  const clubShort = String(db.profile?.shortName || 'DAYSTAR UNITED FC').toUpperCase().slice(0, 22);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="200" height="200">
+    <defs>
+      <path id="stampTopArc" d="M 38,120 A 82,82 0 1,1 202,120" />
+      <path id="stampBotArc" d="M 204,128 A 84,84 0 0,1 36,128" />
+    </defs>
+    <g transform="rotate(-7 120 120)">
+      <circle cx="120" cy="120" r="110" fill="rgba(255,255,255,0.92)" stroke="#c8001a" stroke-width="5" />
+      <circle cx="120" cy="120" r="100" fill="none" stroke="#071d3b" stroke-width="2" stroke-dasharray="4 3" />
+      <circle cx="120" cy="120" r="66" fill="none" stroke="#c8001a" stroke-width="1.8" />
+      <text font-family="Arial,sans-serif" font-size="11.5" font-weight="900" fill="#071d3b" letter-spacing="1.6">
+        <textPath href="#stampTopArc" startOffset="50%" text-anchor="middle">${esc(clubShort)} ★ TREASURY</textPath>
+      </text>
+      <text font-family="Arial,sans-serif" font-size="10" font-weight="800" fill="#071d3b" letter-spacing="1.1">
+        <textPath href="#stampBotArc" startOffset="50%" text-anchor="middle">${esc(code)}</textPath>
+      </text>
+      <rect x="20" y="92" width="200" height="44" rx="6" fill="#c8001a" stroke="#071d3b" stroke-width="2.5" />
+      <text x="120" y="121" text-anchor="middle" font-family="Arial,sans-serif" font-size="26" font-weight="900" fill="#ffffff" letter-spacing="3">APPROVED</text>
+      <text x="120" y="79" text-anchor="middle" font-family="Arial,sans-serif" font-size="10.5" font-weight="800" fill="#b45309" letter-spacing="1.2">★ OFFICIAL SEAL ★</text>
+      <text x="120" y="154" text-anchor="middle" font-family="Arial,sans-serif" font-size="10.5" font-weight="800" fill="#071d3b">${esc(dateStr)}</text>
+      <text x="120" y="168" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#475569">BY: ${esc(approver)}</text>
+    </g>
+  </svg>`;
+}
+
+function buildApprovalStampDataUrl(req) {
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(buildApprovalStampSvg(req));
+}
+
+function requisitionStatusPill(status) {
+  const s = status || 'Draft';
+  if (s === 'Approved') return '<span class="audit-badge create" style="background:#dcfce7;color:#15803d;border:1px solid #86efac">✅ APPROVED &amp; STAMPED</span>';
+  if (s === 'Pending Approval') return '<span class="audit-badge update" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d">⏳ PENDING ADMIN APPROVAL</span>';
+  if (s === 'Returned') return '<span class="audit-badge delete" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">↩ RETURNED FOR REVISION</span>';
+  return '<span class="audit-badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1">📝 DRAFT</span>';
+}
+
+function requisitionsTableHTML(rows) {
+  if (!rows.length) {
+    return `<div class="empty-state"><b>No matchday requisitions found</b>${canEdit('requisitions') ? 'Click <b>"＋ New Matchday Requisition"</b> above to create a matchday item list for Admin approval.' : ''}</div>`;
+  }
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const editable = canEdit('requisitions');
+
+  return `
+    <table>
+      <thead>
+        <tr>
+          <th>Req. No</th>
+          <th>Matchday / Event</th>
+          <th>Match Date &amp; Venue</th>
+          <th>Items</th>
+          <th>Total (UGX)</th>
+          <th>Prepared By</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => {
+          const itemCount = Array.isArray(r.items) ? r.items.length : 0;
+          const total = num(r.totalAmount ?? computeRequisitionTotal(r.items));
+          const canModify = editable && (r.status === 'Draft' || r.status === 'Returned' || (isAdmin && r.status !== 'Approved'));
+          return `
+            <tr>
+              <td><b>${esc(r.reqNo || r.id)}</b></td>
+              <td>
+                <b>${esc(r.matchTitle || 'Matchday Requisition')}</b>
+                <div class="muted" style="font-size:11px">${esc(r.competition || 'Daystar United FC')}</div>
+              </td>
+              <td>
+                <b>${fmtDate(r.matchDate)}</b>
+                <div class="muted" style="font-size:11px">${esc(r.venue || 'Alua Playground')}</div>
+              </td>
+              <td>${itemCount} item(s)</td>
+              <td><b>${fmtMoney(total)}</b></td>
+              <td>${esc(r.requestedBy || 'Treasurer')}</td>
+              <td>${requisitionStatusPill(r.status)}</td>
+              <td class="row-actions">
+                <button class="icon-btn" onclick="openRequisitionViewModal('${esc(r.id)}')">👁️ ${isAdmin && r.status === 'Pending Approval' ? 'Review &amp; Approve' : 'View'}</button>
+                ${isAdmin && r.status === 'Pending Approval' ? `<button class="icon-btn" style="color:#15803d;font-weight:800" onclick="approveRequisition('${esc(r.id)}')">✅ Approve</button>` : ''}
+                ${r.status === 'Approved' ? `<button class="icon-btn" style="color:#b91c1c;font-weight:800" onclick="downloadRequisitionPDF('${esc(r.id)}')">⬇ PDF</button>` : ''}
+                ${r.status === 'Approved' ? `<button class="icon-btn" onclick="printRequisitionDocument('${esc(r.id)}')">🖨️ Print</button>` : ''}
+                ${canModify ? `<button class="icon-btn" onclick="openRequisitionFormModal('${esc(r.id)}')">Edit</button>` : ''}
+                ${(r.status === 'Draft' || r.status === 'Returned') && editable ? `<button class="icon-btn" style="color:#0369a1;font-weight:700" onclick="submitRequisitionToAdmin('${esc(r.id)}')">📤 Submit</button>` : ''}
+                ${canModify ? `<button class="icon-btn delete" onclick="deleteRequisition('${esc(r.id)}')">Delete</button>` : ''}
+              </td>
+            </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function requisitionsHTML() {
+  if (!canAccessPage('requisitions')) return accessDeniedHTML();
+
+  const reqs = Array.isArray(db.requisitions) ? db.requisitions : [];
+  const pendingCount = reqs.filter(r => r.status === 'Pending Approval').length;
+  const approvedList = reqs.filter(r => r.status === 'Approved');
+  const approvedTotal = approvedList.reduce((s, r) => s + num(r.totalAmount ?? computeRequisitionTotal(r.items)), 0);
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const editable = canEdit('requisitions');
+
+  return `
+    <div class="page-heading">
+      <div>
+        <h2>📑 Matchday Treasury Requisitions</h2>
+        <p>Treasury prepares matchday item lists, submits them to the Admin for official approval &amp; stamp, and exports approved PDFs for disbursement &amp; printing.</p>
+      </div>
+      <div class="heading-actions">
+        ${editable ? `<button class="btn red" onclick="openRequisitionFormModal()">＋ New Matchday Requisition</button>` : ''}
+      </div>
+    </div>
+
+    ${isAdmin && pendingCount ? `
+      <div class="notice" style="margin-bottom:16px;border-left:4px solid #c8001a;background:#fff5f5">
+        <b>⏳ Action Required (Admin Approval):</b> You have <b>${pendingCount}</b> matchday requisition(s) submitted by the Treasury awaiting your review, approval stamp, and PDF sign-off.
+      </div>` : ''}
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Total Requisitions</div><div class="kpi-value">${reqs.length}</div><div class="kpi-note">All matchday requests</div></div>
+      <div class="kpi gold"><div class="kpi-label">Pending Admin Approval</div><div class="kpi-value">${pendingCount}</div><div class="kpi-note">Awaiting official stamp</div></div>
+      <div class="kpi green"><div class="kpi-label">Approved &amp; Stamped</div><div class="kpi-value">${approvedList.length}</div><div class="kpi-note">Ready for PDF &amp; print</div></div>
+      <div class="kpi red"><div class="kpi-label">Approved Budget Total</div><div class="kpi-value" style="font-size:20px">${fmtMoney(approvedTotal)}</div><div class="kpi-note">Authorized matchday funds</div></div>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Matchday Requisition Register</h3>
+        <span class="muted" style="font-size:11px" id="reqRecordCount">${reqs.length} requisition(s)</span>
+      </div>
+      <div class="toolbar">
+        <input class="search" id="reqSearchBox" placeholder="Search by req no, matchday, venue, item, or official…">
+        <select class="filter" id="reqStatusFilter">
+          <option value="">All statuses</option>
+          <option value="Pending Approval">Pending Approval</option>
+          <option value="Approved">Approved</option>
+          <option value="Draft">Draft</option>
+          <option value="Returned">Returned</option>
+        </select>
+      </div>
+      <div id="reqTableMount" class="table-wrap">${requisitionsTableHTML(reqs)}</div>
+    </section>`;
+}
+
+function wireRequisitionsPage() {
+  const search = document.getElementById('reqSearchBox');
+  const filter = document.getElementById('reqStatusFilter');
+  if (!search) return;
+
+  const refresh = () => {
+    const term = search.value.toLowerCase();
+    const st = filter?.value || '';
+    const all = Array.isArray(db.requisitions) ? db.requisitions : [];
+    const filtered = all.filter(r => {
+      if (st && r.status !== st) return false;
+      if (!term) return true;
+      const itemText = (r.items || []).map(i => `${i.name} ${i.category}`).join(' ').toLowerCase();
+      return [r.reqNo, r.matchTitle, r.venue, r.competition, r.requestedBy, r.status, itemText]
+        .some(v => String(v || '').toLowerCase().includes(term));
+    });
+    const mount = document.getElementById('reqTableMount');
+    const cnt = document.getElementById('reqRecordCount');
+    if (mount) mount.innerHTML = requisitionsTableHTML(filtered);
+    if (cnt) cnt.textContent = `${filtered.length} requisition(s) shown`;
+  };
+  search.addEventListener('input', refresh);
+  filter?.addEventListener('change', refresh);
+}
+
+function openRequisitionFormModal(reqId = null) {
+  if (!canEdit('requisitions')) {
+    toast('Only Treasury and Admin officials can prepare matchday requisitions.', 'error');
+    return;
+  }
+  const existing = reqId ? (db.requisitions || []).find(x => x.id === reqId) : null;
+  const isEdit = !!existing;
+  const pubFixtures = (loadPublicContent().fixtures || []).filter(f => f.status !== 'Played');
+  const portalMatches = (db.matches || []).filter(m => m.status !== 'Cancelled');
+
+  const matchOptions = [];
+  pubFixtures.forEach(f => {
+    matchOptions.push({
+      label: `${f.homeTeam} vs ${f.awayTeam} (${f.date})`,
+      title: `${f.homeTeam} vs ${f.awayTeam}`,
+      date: extractIsoDateForInput(f),
+      venue: f.venue || 'Alua Primary School Playground',
+      comp: f.comp || 'ADFA Arua City Zone 5th Division'
+    });
+  });
+  portalMatches.forEach(m => {
+    const title = m.homeAway === 'Away' ? `${m.opponent} vs ${db.profile.shortName || 'Daystar United'}` : `${db.profile.shortName || 'Daystar United'} vs ${m.opponent}`;
+    matchOptions.push({
+      label: `${title} (${m.date || 'TBD'})`,
+      title,
+      date: m.date || new Date().toISOString().slice(0, 10),
+      venue: m.venue || db.profile.homeGround || 'Alua Primary School Playground',
+      comp: m.competition || 'West Nile Regional League'
+    });
+  });
+
+  const initialItems = (existing?.items && existing.items.length) ? existing.items : [
+    { name: 'Drinking Water (20L / Cartons)', category: 'Refreshments & Water', qty: 4, unit: 'Cartons', unitCost: 15000 },
+    { name: 'Squad Matchday Transport / Fuel', category: 'Transport & Fuel', qty: 1, unit: 'Trip', unitCost: 120000 }
+  ];
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:860px;width:96%">
+        <div class="modal-head">
+          <h3>${isEdit ? '✏️ Edit Matchday Requisition' : '📑 New Matchday Treasury Requisition Form'}</h3>
+          <button class="btn light" type="button" id="closeReqModal">✕ Close</button>
+        </div>
+        <form id="requisitionForm">
+          <div class="notice" style="margin-bottom:14px">
+            <b>Treasury Requisition Workflow:</b> List all items and costs required for the matchday, then click <b>"Submit to Admin"</b> for official approval, stamping, and PDF generation.
+          </div>
+
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
+            <div class="field">
+              <label>Requisition Number *</label>
+              <input type="text" id="reqNoInput" value="${esc(existing?.reqNo || getNextRequisitionNumber())}" required>
+            </div>
+            <div class="field">
+              <label>Pick Scheduled Matchday (Optional)</label>
+              <select id="reqMatchPreset">
+                <option value="">— Select scheduled match or type below —</option>
+                ${matchOptions.map((m, idx) => `<option value="${idx}">${esc(m.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Matchday / Event Title *</label>
+              <input type="text" id="reqMatchTitle" value="${esc(existing?.matchTitle || (matchOptions[0]?.title || 'Daystar United vs Mvara Boys'))}" required placeholder="e.g. Daystar United vs Mvara Boys">
+            </div>
+            <div class="field">
+              <label>Match Date *</label>
+              <input type="date" id="reqMatchDate" value="${esc(existing?.matchDate || (matchOptions[0]?.date || new Date().toISOString().slice(0, 10)))}" required>
+            </div>
+            <div class="field">
+              <label>Venue / Pitch *</label>
+              <input type="text" id="reqVenue" value="${esc(existing?.venue || (matchOptions[0]?.venue || 'Alua Primary School Playground'))}" required>
+            </div>
+            <div class="field">
+              <label>Competition *</label>
+              <input type="text" id="reqCompetition" value="${esc(existing?.competition || (matchOptions[0]?.comp || 'ADFA Arua City Zone 5th Division'))}" required>
+            </div>
+            <div class="field">
+              <label>Prepared / Requested By *</label>
+              <input type="text" id="reqRequestedBy" value="${esc(existing?.requestedBy || currentUser.fullName)}" required>
+            </div>
+            <div class="field">
+              <label>Treasury Notes / Justification</label>
+              <input type="text" id="reqNotes" value="${esc(existing?.notes || '')}" placeholder="e.g. Matchday 1 logistics, squad welfare & medical prep">
+            </div>
+          </div>
+
+          <!-- Dynamic Matchday Line Items Table -->
+          <div style="margin-top:18px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+            <div style="background:#f8fafc;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e2e8f0">
+              <strong style="font-size:13px;color:var(--navy)">📦 Matchday Items Required</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn light small" id="loadStdMatchKitBtn">⚡ Load Standard Matchday Kit</button>
+                <button type="button" class="btn blue small" id="addReqItemRowBtn">＋ Add Item Row</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:300px;overflow-y:auto">
+              <table style="margin:0;width:100%">
+                <thead>
+                  <tr>
+                    <th style="min-width:190px">Item Description *</th>
+                    <th style="min-width:140px">Category</th>
+                    <th style="width:74px">Qty *</th>
+                    <th style="width:90px">Unit</th>
+                    <th style="width:120px">Unit Cost (UGX) *</th>
+                    <th style="width:120px">Line Total</th>
+                    <th style="width:44px"></th>
+                  </tr>
+                </thead>
+                <tbody id="reqItemsBody"></tbody>
+              </table>
+            </div>
+            <div style="background:#f1f5f9;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #cbd5e1">
+              <span class="muted" style="font-size:12px">All amounts in Uganda Shillings (UGX)</span>
+              <div style="font-size:16px;font-weight:900;color:var(--navy)">GRAND TOTAL: <span id="reqGrandTotalLabel" style="color:#c8001a">UGX 0</span></div>
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:18px;justify-content:space-between;flex-wrap:wrap">
+            <button type="button" class="btn light" id="cancelReqModal">Cancel</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn light" id="saveReqDraftBtn">💾 Save as Draft</button>
+              <button type="submit" class="btn red">📤 Submit Requisition to Admin</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>`;
+
+  const closeFn = () => modal.innerHTML = '';
+  document.getElementById('closeReqModal').onclick = closeFn;
+  document.getElementById('cancelReqModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+
+  const tbody = document.getElementById('reqItemsBody');
+
+  const recalcGrandTotal = () => {
+    let total = 0;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const q = num(tr.querySelector('.ri-qty')?.value);
+      const c = num(tr.querySelector('.ri-cost')?.value);
+      const line = Math.max(0, q) * Math.max(0, c);
+      total += line;
+      const cell = tr.querySelector('.ri-total');
+      if (cell) cell.textContent = fmtMoney(line);
+    });
+    const lbl = document.getElementById('reqGrandTotalLabel');
+    if (lbl) lbl.textContent = fmtMoney(total);
+  };
+
+  const addItemRow = (item = {}) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="ri-name" value="${esc(item.name || '')}" required placeholder="e.g. Mineral Water, Fuel, Ice"></td>
+      <td>
+        <select class="ri-cat">
+          ${REQUISITION_CATEGORIES.map(c => `<option value="${esc(c)}" ${item.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+        </select>
+      </td>
+      <td><input type="number" class="ri-qty" min="1" step="any" value="${esc(item.qty ?? 1)}" required></td>
+      <td><input type="text" class="ri-unit" value="${esc(item.unit || 'Pcs')}" placeholder="Pcs / L"></td>
+      <td><input type="number" class="ri-cost" min="0" step="any" value="${esc(item.unitCost ?? 0)}" required></td>
+      <td class="ri-total" style="font-weight:800;color:var(--navy);white-space:nowrap">UGX 0</td>
+      <td><button type="button" class="icon-btn delete ri-remove" title="Remove row">✕</button></td>
+    `;
+    tr.querySelectorAll('.ri-qty, .ri-cost').forEach(el => el.addEventListener('input', recalcGrandTotal));
+    tr.querySelector('.ri-remove').onclick = () => {
+      if (tbody.querySelectorAll('tr').length <= 1) {
+        toast('At least one item row is required.', 'error');
+        return;
+      }
+      tr.remove();
+      recalcGrandTotal();
+    };
+    tbody.appendChild(tr);
+    recalcGrandTotal();
+  };
+
+  initialItems.forEach(addItemRow);
+
+  document.getElementById('addReqItemRowBtn').onclick = () => addItemRow({ category: 'Other', qty: 1, unit: 'Pcs', unitCost: 0 });
+  document.getElementById('loadStdMatchKitBtn').onclick = () => {
+    tbody.innerHTML = '';
+    [
+      { name: 'Drinking Water (Squad & Technical Bench)', category: 'Refreshments & Water', qty: 5, unit: 'Cartons', unitCost: 15000 },
+      { name: 'Halftime Oranges & Glucose / Energy', category: 'Refreshments & Water', qty: 25, unit: 'Players', unitCost: 3000 },
+      { name: 'First Aid Kit & Ice Packs Replenishment', category: 'Medical & First Aid', qty: 1, unit: 'Set', unitCost: 45000 },
+      { name: 'Team & Equipment Transport / Fuel', category: 'Transport & Fuel', qty: 1, unit: 'Trip', unitCost: 120000 },
+      { name: 'Match Officials Refreshments & Ground Chalk', category: 'Ground & Venue Prep', qty: 1, unit: 'Lot', unitCost: 40000 }
+    ].forEach(addItemRow);
+    toast('Loaded standard matchday requisition items. Adjust quantities or costs as needed.', 'info');
+  };
+
+  document.getElementById('reqMatchPreset').onchange = (e) => {
+    const idx = e.target.value;
+    if (idx === '') return;
+    const m = matchOptions[Number(idx)];
+    if (!m) return;
+    document.getElementById('reqMatchTitle').value = m.title;
+    document.getElementById('reqMatchDate').value = m.date;
+    document.getElementById('reqVenue').value = m.venue;
+    document.getElementById('reqCompetition').value = m.comp;
+  };
+
+  const collectAndSave = (targetStatus) => {
+    const items = [];
+    let valid = true;
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const name = tr.querySelector('.ri-name')?.value.trim();
+      const category = tr.querySelector('.ri-cat')?.value || 'Other';
+      const qty = Math.max(0, num(tr.querySelector('.ri-qty')?.value));
+      const unit = tr.querySelector('.ri-unit')?.value.trim() || 'Pcs';
+      const unitCost = Math.max(0, num(tr.querySelector('.ri-cost')?.value));
+      if (!name || qty <= 0) valid = false;
+      items.push({ name, category, qty, unit, unitCost, total: qty * unitCost });
+    });
+
+    if (!valid || !items.length) {
+      toast('Please fill in a valid item name and quantity (> 0) for every row.', 'error');
+      return;
+    }
+
+    const totalAmount = computeRequisitionTotal(items);
+    const nowIso = new Date().toISOString();
+    const record = {
+      ...(existing || {}),
+      id: existing?.id || 'req_' + Date.now(),
+      reqNo: document.getElementById('reqNoInput').value.trim() || getNextRequisitionNumber(),
+      matchTitle: document.getElementById('reqMatchTitle').value.trim(),
+      matchDate: document.getElementById('reqMatchDate').value,
+      venue: document.getElementById('reqVenue').value.trim(),
+      competition: document.getElementById('reqCompetition').value.trim(),
+      requestedBy: document.getElementById('reqRequestedBy').value.trim() || currentUser.fullName,
+      requestedRole: existing?.requestedRole || (currentUser.title || currentUser.role),
+      notes: document.getElementById('reqNotes').value.trim(),
+      items,
+      totalAmount,
+      status: targetStatus,
+      createdAt: existing?.createdAt || nowIso,
+      submittedAt: targetStatus === 'Pending Approval' ? nowIso : (existing?.submittedAt || ''),
+      approvedBy: targetStatus === 'Approved' ? existing?.approvedBy : '',
+      approvedRole: targetStatus === 'Approved' ? existing?.approvedRole : '',
+      approvedAt: targetStatus === 'Approved' ? existing?.approvedAt : '',
+      approvalCode: targetStatus === 'Approved' ? existing?.approvalCode : '',
+      adminRemarks: targetStatus === 'Pending Approval' ? '' : (existing?.adminRemarks || '')
+    };
+
+    if (!Array.isArray(db.requisitions)) db.requisitions = [];
+    const idx = db.requisitions.findIndex(x => x.id === record.id);
+    if (idx >= 0) db.requisitions[idx] = record;
+    else db.requisitions.unshift(record);
+    saveDB();
+
+    logActivity(isEdit ? 'update' : 'create', `${targetStatus === 'Pending Approval' ? 'Submitted' : 'Saved draft'} matchday requisition ${record.reqNo} (${record.matchTitle} · ${fmtMoney(totalAmount)})`);
+    closeFn();
+    render();
+    updateRequisitionBadge();
+    updateNotificationBell(targetStatus === 'Pending Approval');
+    toast(
+      targetStatus === 'Pending Approval'
+        ? `Requisition ${record.reqNo} submitted to Admin for approval!`
+        : `Requisition ${record.reqNo} saved as draft.`,
+      'success'
+    );
+  };
+
+  document.getElementById('saveReqDraftBtn').onclick = () => {
+    const form = document.getElementById('requisitionForm');
+    if (form && !form.reportValidity()) return;
+    collectAndSave('Draft');
+  };
+
+  document.getElementById('requisitionForm').onsubmit = (e) => {
+    e.preventDefault();
+    collectAndSave('Pending Approval');
+  };
+}
+
+function submitRequisitionToAdmin(reqId) {
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+  req.status = 'Pending Approval';
+  req.submittedAt = new Date().toISOString();
+  req.adminRemarks = '';
+  saveDB();
+  logActivity('update', `Submitted matchday requisition ${req.reqNo} (${req.matchTitle}) to Admin for approval`);
+  toast(`Requisition ${req.reqNo} submitted to Admin!`, 'success');
+  render();
+  updateRequisitionBadge();
+  updateNotificationBell(true);
+}
+
+function approveRequisition(reqId, remarksFromModal = null) {
+  if (normalizeRole(currentUser?.role) !== 'Admin') {
+    toast('Only the Club Admin / CEO can approve and stamp requisitions.', 'error');
+    return;
+  }
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+
+  const remarks = remarksFromModal !== null
+    ? remarksFromModal
+    : (document.getElementById('reqAdminRemarks')?.value.trim() || 'Approved for matchday disbursement.');
+
+  const now = new Date();
+  const stampDatePart = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const randomCode = Math.floor(1000 + Math.random() * 9000);
+
+  req.status = 'Approved';
+  req.approvedBy = currentUser.fullName;
+  req.approvedRole = currentUser.title || currentUser.role;
+  req.approvedAt = now.toISOString();
+  req.approvalCode = req.approvalCode || `APPR-DUFC-${stampDatePart}-${randomCode}`;
+  req.adminRemarks = remarks;
+  saveDB();
+
+  logActivity('update', `Admin (${currentUser.fullName}) approved & stamped requisition ${req.reqNo} (${fmtMoney(req.totalAmount)}) [${req.approvalCode}]`);
+  toast(`Requisition ${req.reqNo} APPROVED with Official Seal (${req.approvalCode})! You can now download or print the PDF.`, 'success');
+  render();
+  updateRequisitionBadge();
+  updateNotificationBell(true);
+  openRequisitionViewModal(req.id);
+}
+
+function returnRequisition(reqId) {
+  if (normalizeRole(currentUser?.role) !== 'Admin') {
+    toast('Only the Club Admin / CEO can return requisitions.', 'error');
+    return;
+  }
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+  const remarks = document.getElementById('reqAdminRemarks')?.value.trim() || 'Please review item quantities / costs and resubmit.';
+  req.status = 'Returned';
+  req.adminRemarks = remarks;
+  saveDB();
+
+  logActivity('update', `Admin returned requisition ${req.reqNo} for revision: ${remarks}`);
+  document.getElementById('modalRoot').innerHTML = '';
+  toast(`Requisition ${req.reqNo} returned to Treasury for revision.`, 'info');
+  render();
+  updateRequisitionBadge();
+  updateNotificationBell(true);
+}
+
+function deleteRequisition(reqId) {
+  if (!canEdit('requisitions')) return;
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+  if (req.status === 'Approved' && normalizeRole(currentUser?.role) !== 'Admin') {
+    toast('Approved requisitions cannot be deleted by non-Admin users.', 'error');
+    return;
+  }
+  if (confirm(`Delete requisition ${req.reqNo} (${req.matchTitle})?`)) {
+    db.requisitions = db.requisitions.filter(x => x.id !== reqId);
+    saveDB();
+    logActivity('delete', `Deleted requisition ${req.reqNo}`);
+    toast('Requisition deleted.');
+    render();
+  }
+}
+
+async function postRequisitionToExpenses(reqId) {
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req || req.status !== 'Approved') return;
+  if (req.postedExpenseId) {
+    toast('This requisition has already been posted to Expenses & Budget.', 'info');
+    return;
+  }
+  const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
+  const expObj = {
+    id: id(),
+    date: req.matchDate || new Date().toISOString().slice(0, 10),
+    category: 'Training',
+    description: `Approved Matchday Requisition ${req.reqNo}: ${req.matchTitle}`,
+    amount: total,
+    paidTo: req.requestedBy || 'Club Treasury',
+    method: 'Cash',
+    reference: `${req.reqNo} / ${req.approvalCode}`,
+    approvedBy: req.approvedBy || currentUser.fullName,
+    activity: req.matchTitle,
+    notes: `${(req.items || []).length} items approved on ${fmtTime(req.approvedAt)}`
+  };
+  db.expenses.push(expObj);
+  req.postedExpenseId = expObj.id;
+  saveDB();
+
+  if (isConnectedToBackend && currentUser?.token) {
+    try {
+      const created = await apiRequest('/expenses', { method: 'POST', body: JSON.stringify(mapLocalRecordToApi('expenses', expObj)) });
+      const i = db.expenses.findIndex(r => r.id === expObj.id);
+      if (i >= 0) db.expenses[i] = mapApiRecordToLocal('expenses', created);
+      saveDB();
+    } catch (e) {}
+  }
+
+  logActivity('create', `Posted approved requisition ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget`);
+  toast(`Posted ${req.reqNo} (${fmtMoney(total)}) to Expenses & Budget!`, 'success');
+  openRequisitionViewModal(req.id);
+}
+
+function openRequisitionViewModal(reqId) {
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
+  const isApproved = req.status === 'Approved';
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:820px;width:96%">
+        <div class="modal-head">
+          <h3>📑 Matchday Requisition Voucher · ${esc(req.reqNo)}</h3>
+          <button class="btn light" type="button" id="closeReqViewModal">✕ Close</button>
+        </div>
+
+        <div style="border:1px solid #cbd5e1;border-top:4px solid #c8001a;border-radius:8px;padding:22px;background:#fff;position:relative">
+          <!-- Voucher Header -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;border-bottom:2px solid #e2e8f0;padding-bottom:14px;margin-bottom:16px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <img src="assets/daystar-logo.png" alt="Club Crest" style="width:54px;height:54px;object-fit:contain" onerror="this.src='assets/daystar-crest.svg'">
+              <div>
+                <h4 style="margin:0;font-size:17px;color:#071d3b;font-weight:900">${esc(db.profile.clubName)}</h4>
+                <div style="font-size:11px;color:#475569">${esc(db.profile.location)}</div>
+                <div style="font-size:11px;font-weight:800;color:#c8001a;margin-top:2px">TREASURY &amp; ACCOUNTING DEPARTMENT · MATCHDAY REQUISITION</div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:15px;font-weight:900;color:#071d3b">${esc(req.reqNo)}</div>
+              <div style="margin-top:4px">${requisitionStatusPill(req.status)}</div>
+            </div>
+          </div>
+
+          <!-- Matchday Meta -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:12px 14px;font-size:12px;margin-bottom:16px">
+            <div><span class="muted">Matchday / Fixture:</span><br><b>${esc(req.matchTitle)}</b></div>
+            <div><span class="muted">Match Date:</span><br><b>${fmtDate(req.matchDate)}</b></div>
+            <div><span class="muted">Venue:</span><br><b>${esc(req.venue || '—')}</b></div>
+            <div><span class="muted">Competition:</span><br><b>${esc(req.competition || '—')}</b></div>
+            <div><span class="muted">Prepared By:</span><br><b>${esc(req.requestedBy)}</b> <small class="muted">(${esc(req.requestedRole || 'Treasurer')})</small></div>
+            <div><span class="muted">Submitted:</span><br><b>${req.submittedAt ? fmtTime(req.submittedAt) : 'Draft'}</b></div>
+          </div>
+
+          ${req.notes ? `<div style="font-size:12px;margin-bottom:14px;padding:8px 12px;background:#fffbeb;border-left:3px solid #d97706;border-radius:4px"><b>Treasury Justification:</b> ${esc(req.notes)}</div>` : ''}
+
+          <!-- Items Table -->
+          <div class="table-wrap" style="border:1px solid #e2e8f0;border-radius:6px;margin-bottom:16px">
+            <table style="margin:0;width:100%">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Item Description</th>
+                  <th>Category</th>
+                  <th>Qty &amp; Unit</th>
+                  <th>Unit Cost</th>
+                  <th>Line Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${(req.items || []).map((it, idx) => `
+                  <tr>
+                    <td>${idx + 1}</td>
+                    <td><b>${esc(it.name)}</b></td>
+                    <td>${esc(it.category)}</td>
+                    <td>${esc(it.qty)} ${esc(it.unit || 'Pcs')}</td>
+                    <td>${fmtMoney(it.unitCost)}</td>
+                    <td><b>${fmtMoney(num(it.qty) * num(it.unitCost))}</b></td>
+                  </tr>`).join('')}
+              </tbody>
+              <tfoot>
+                <tr style="background:#071d3b;color:#fff">
+                  <td colspan="5" style="text-align:right;font-weight:800;padding:10px 12px">TOTAL REQUISITION AMOUNT</td>
+                  <td style="font-weight:900;font-size:14px;padding:10px 12px">${fmtMoney(total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <!-- Signatures & Official Approval Seal -->
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;border-top:1px dashed #cbd5e1;padding-top:16px">
+            <div style="font-size:12px">
+              <div class="muted" style="font-size:10px;text-transform:uppercase;font-weight:700">Prepared &amp; Requested By</div>
+              <div style="font-weight:800;color:#071d3b;font-size:13px;margin-top:4px">${esc(req.requestedBy)}</div>
+              <div class="muted" style="font-size:11px">${esc(req.requestedRole || 'Club Treasurer')}</div>
+              <div class="muted" style="font-size:10.5px;margin-top:2px">${req.submittedAt ? fmtTime(req.submittedAt) : fmtTime(req.createdAt)}</div>
+            </div>
+
+            <div style="text-align:center">
+              ${isApproved
+                ? `<div style="width:155px;height:155px;margin:0 auto">${buildApprovalStampSvg(req)}</div>`
+                : `<div style="border:2px dashed #cbd5e1;border-radius:50%;width:120px;height:120px;display:grid;place-items:center;color:#94a3b8;font-size:11px;font-weight:800;text-align:center;padding:10px">AWAITING<br>ADMIN<br>APPROVAL SEAL</div>`}
+            </div>
+
+            <div style="font-size:12px;text-align:right">
+              <div class="muted" style="font-size:10px;text-transform:uppercase;font-weight:700">Authorized &amp; Approved By</div>
+              ${isApproved ? `
+                <div style="font-weight:800;color:#15803d;font-size:13px;margin-top:4px">${esc(req.approvedBy)}</div>
+                <div class="muted" style="font-size:11px">${esc(req.approvedRole || 'Club Admin / CEO')}</div>
+                <div style="font-size:10.5px;color:#071d3b;font-weight:700;margin-top:2px">Seal ID: ${esc(req.approvalCode)}</div>
+                <div class="muted" style="font-size:10.5px">${fmtTime(req.approvedAt)}</div>
+              ` : `
+                <div style="font-weight:700;color:#b45309;margin-top:4px">${esc(req.status)}</div>
+                ${req.adminRemarks ? `<div class="muted" style="font-size:11px;margin-top:3px">"${esc(req.adminRemarks)}"</div>` : ''}
+              `}
+            </div>
+          </div>
+
+          ${isApproved && req.adminRemarks ? `
+            <div style="margin-top:12px;font-size:11.5px;background:#f0fdf4;border-left:3px solid #16a34a;padding:8px 12px;border-radius:4px">
+              <b>Admin Approval Remarks:</b> ${esc(req.adminRemarks)}
+            </div>` : ''}
+        </div>
+
+        <!-- Admin Approval Action Bar -->
+        ${isAdmin && req.status === 'Pending Approval' ? `
+          <div style="margin-top:16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:14px">
+            <label style="display:block;font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px">Admin Approval Remarks / Disbursement Note</label>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <input type="text" id="reqAdminRemarks" placeholder="e.g. Approved for matchday disbursement from Club Treasury" style="flex:1;min-width:220px">
+              <button type="button" class="btn light" style="border-color:#dc2626;color:#b91c1c" onclick="returnRequisition('${esc(req.id)}')">↩ Return to Treasurer</button>
+              <button type="button" class="btn green" style="background:#15803d;color:#fff;font-weight:800" onclick="approveRequisition('${esc(req.id)}')">✅ Approve &amp; Stamp Seal</button>
+            </div>
+          </div>` : ''}
+
+        <!-- Download PDF / Print / Expense Post Footer -->
+        <div class="form-actions" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap">
+          <div>
+            ${isApproved && !req.postedExpenseId
+              ? `<button type="button" class="btn blue" onclick="postRequisitionToExpenses('${esc(req.id)}')">📒 Record in Expenses &amp; Budget</button>`
+              : (isApproved && req.postedExpenseId ? `<span class="status-chip"><span class="live-dot"></span> Recorded in Expenses</span>` : '')}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn light" id="cancelReqViewModal">Close</button>
+            <button type="button" class="btn light" onclick="printRequisitionDocument('${esc(req.id)}')">🖨️ Print</button>
+            <button type="button" class="btn red" onclick="downloadRequisitionPDF('${esc(req.id)}')">⬇ Download ${isApproved ? 'Approved ' : ''}PDF</button>
+          </div>
+        </div>
+      </section>
+    </div>`;
+
+  const closeFn = () => modal.innerHTML = '';
+  document.getElementById('closeReqViewModal').onclick = closeFn;
+  document.getElementById('cancelReqViewModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+}
+
+function loadImageSafe(src) {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    if (window.location.protocol.startsWith('http') && !src.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return [''];
+  const lines = [];
+  let line = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const test = line + ' ' + words[i];
+    if (ctx.measureText(test).width <= maxWidth) {
+      line = test;
+    } else {
+      lines.push(line);
+      line = words[i];
+    }
+  }
+  lines.push(line);
+  return lines;
+}
+
+function buildPdfBlobFromCanvases(canvases) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let offset = 0;
+  const pushBytes = (bytes) => {
+    chunks.push(bytes);
+    offset += bytes.length;
+  };
+  const pushStr = (str) => pushBytes(enc.encode(str));
+
+  const pageCount = canvases.length;
+  // Object IDs: 1 = Catalog, 2 = Pages, then for each page i:
+  // pageObj = 3 + i*3, imgObj = 4 + i*3, contentObj = 5 + i*3
+  const offsets = new Array(3 + pageCount * 3).fill(0);
+  const pageIds = [];
+  for (let i = 0; i < pageCount; i++) pageIds.push(3 + i * 3);
+
+  pushStr('%PDF-1.4\n');
+  pushBytes(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+  offsets[1] = offset;
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  offsets[2] = offset;
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageIds.map(idNum => `${idNum} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`);
+
+  for (let i = 0; i < pageCount; i++) {
+    const canvas = canvases[i];
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.93);
+    const base64 = dataUrl.split(',')[1];
+    const binStr = atob(base64);
+    const jpegBytes = new Uint8Array(binStr.length);
+    for (let j = 0; j < binStr.length; j++) jpegBytes[j] = binStr.charCodeAt(j);
+
+    const pId = 3 + i * 3;
+    const imId = 4 + i * 3;
+    const cId = 5 + i * 3;
+    const streamCmd = `q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n`;
+    const streamBytes = enc.encode(streamCmd);
+
+    offsets[pId] = offset;
+    pushStr(`${pId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${imId} 0 R >> >> /Contents ${cId} 0 R >>\nendobj\n`);
+
+    offsets[imId] = offset;
+    pushStr(`${imId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
+    pushBytes(jpegBytes);
+    pushStr('\nendstream\nendobj\n');
+
+    offsets[cId] = offset;
+    pushStr(`${cId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushStr('endstream\nendobj\n');
+  }
+
+  const xrefOffset = offset;
+  const totalObjs = offsets.length;
+  pushStr(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+  for (let i = 1; i < totalObjs; i++) {
+    pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  }
+  pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+async function downloadRequisitionPDF(reqId) {
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+
+  const W = 1240;
+  const H = 1754;
+  const margin = 76;
+  const contentW = W - margin * 2;
+  const isApproved = req.status === 'Approved';
+  const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
+
+  const [crestImg, stampImg] = await Promise.all([
+    loadImageSafe('assets/daystar-logo.png').then(im => im || loadImageSafe('assets/daystar-crest.svg')),
+    isApproved ? loadImageSafe(buildApprovalStampDataUrl(req)) : Promise.resolve(null)
+  ]);
+
+  const makePageCanvas = () => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    return { c, ctx };
+  };
+
+  const pages = [];
+  let { c: curCanvas, ctx } = makePageCanvas();
+  pages.push(curCanvas);
+
+  // Header Banner
+  ctx.fillStyle = '#071d3b';
+  ctx.fillRect(0, 0, W, 154);
+  ctx.fillStyle = '#c8001a';
+  ctx.fillRect(0, 154, W, 8);
+
+  if (crestImg) {
+    ctx.drawImage(crestImg, margin, 26, 102, 102);
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px Arial, sans-serif';
+  ctx.fillText(String(db.profile.clubName || 'DAYSTAR UNITED FC'), margin + 122, 68);
+  ctx.font = '18px Arial, sans-serif';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillText(String(db.profile.location || 'Oluko Subcounty, Ayivu East, Arua City, Uganda'), margin + 122, 98);
+  ctx.fillStyle = '#f2c94c';
+  ctx.font = 'bold 16px Arial, sans-serif';
+  ctx.fillText('TREASURY & ACCOUNTING DEPARTMENT · OFFICIAL MATCHDAY REQUISITION', margin + 122, 128);
+
+  // Document Title & Req No
+  let y = 212;
+  ctx.fillStyle = '#071d3b';
+  ctx.font = 'bold 28px Arial, sans-serif';
+  ctx.fillText('MATCHDAY REQUISITION VOUCHER', margin, y);
+
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 24px Arial, sans-serif';
+  ctx.fillStyle = '#c8001a';
+  ctx.fillText(String(req.reqNo || 'REQ'), W - margin, y - 4);
+  ctx.font = 'bold 16px Arial, sans-serif';
+  ctx.fillStyle = isApproved ? '#15803d' : '#b45309';
+  ctx.fillText(`STATUS: ${String(req.status || 'DRAFT').toUpperCase()}`, W - margin, y + 22);
+  ctx.textAlign = 'left';
+
+  // Metadata Box
+  y += 42;
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.fillRect(margin, y, contentW, 146);
+  ctx.strokeRect(margin, y, contentW, 146);
+
+  const metaPairs = [
+    ['Matchday / Fixture:', req.matchTitle || '—', 'Match Date:', fmtDate(req.matchDate)],
+    ['Venue / Stadium:', req.venue || '—', 'Competition:', req.competition || '—'],
+    ['Prepared By:', `${req.requestedBy || 'Treasurer'} (${req.requestedRole || 'Treasury'})`, 'Submitted On:', req.submittedAt ? fmtTime(req.submittedAt) : 'Draft']
+  ];
+  let my = y + 36;
+  metaPairs.forEach(([l1, v1, l2, v2]) => {
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillText(l1, margin + 20, my);
+    ctx.fillText(l2, margin + contentW / 2 + 12, my);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '17px Arial, sans-serif';
+    ctx.fillText(String(v1).slice(0, 38), margin + 175, my);
+    ctx.fillText(String(v2).slice(0, 36), margin + contentW / 2 + 148, my);
+    my += 40;
+  });
+
+  y += 168;
+  if (req.notes) {
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(margin, y, contentW, 44);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(margin, y, 6, 44);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText(`Justification: ${String(req.notes).slice(0, 92)}`, margin + 18, y + 28);
+    y += 62;
+  }
+
+  // Table Header helper
+  const drawTableHeader = (startY) => {
+    ctx.fillStyle = '#071d3b';
+    ctx.fillRect(margin, startY, contentW, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 16px Arial, sans-serif';
+    ctx.fillText('#', margin + 14, startY + 28);
+    ctx.fillText('ITEM DESCRIPTION', margin + 54, startY + 28);
+    ctx.fillText('CATEGORY', margin + 455, startY + 28);
+    ctx.fillText('QTY / UNIT', margin + 655, startY + 28);
+    ctx.textAlign = 'right';
+    ctx.fillText('UNIT COST', margin + 915, startY + 28);
+    ctx.fillText('LINE TOTAL', W - margin - 14, startY + 28);
+    ctx.textAlign = 'left';
+    return startY + 44;
+  };
+
+  y = drawTableHeader(y);
+
+  const items = Array.isArray(req.items) ? req.items : [];
+  items.forEach((it, idx) => {
+    ctx.font = '16px Arial, sans-serif';
+    const descLines = wrapCanvasText(ctx, it.name || '', 380).slice(0, 2);
+    const rowH = descLines.length > 1 ? 58 : 44;
+
+    if (y + rowH > H - 360) {
+      ({ c: curCanvas, ctx } = makePageCanvas());
+      pages.push(curCanvas);
+      y = drawTableHeader(80);
+    }
+
+    ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+    ctx.fillRect(margin, y, contentW, rowH);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(margin, y, contentW, rowH);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText(String(idx + 1), margin + 14, y + 27);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 16px Arial, sans-serif';
+    descLines.forEach((ln, li) => ctx.fillText(ln, margin + 54, y + 25 + li * 20));
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillText(String(it.category || 'Other').slice(0, 22), margin + 455, y + 27);
+    ctx.fillText(`${num(it.qty)} ${String(it.unit || 'Pcs')}`, margin + 655, y + 27);
+
+    ctx.textAlign = 'right';
+    ctx.fillText(fmtMoney(it.unitCost), margin + 915, y + 27);
+    ctx.fillStyle = '#071d3b';
+    ctx.font = 'bold 16px Arial, sans-serif';
+    ctx.fillText(fmtMoney(num(it.qty) * num(it.unitCost)), W - margin - 14, y + 27);
+    ctx.textAlign = 'left';
+
+    y += rowH;
+  });
+
+  // Grand Total Bar
+  ctx.fillStyle = '#071d3b';
+  ctx.fillRect(margin, y, contentW, 52);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px Arial, sans-serif';
+  ctx.fillText('TOTAL REQUISITION AMOUNT', margin + 20, y + 33);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f2c94c';
+  ctx.font = 'bold 24px Arial, sans-serif';
+  ctx.fillText(fmtMoney(total), W - margin - 16, y + 34);
+  ctx.textAlign = 'left';
+  y += 82;
+
+  // Ensure space for Approval & Signatures block
+  if (y > H - 340) {
+    ({ c: curCanvas, ctx } = makePageCanvas());
+    pages.push(curCanvas);
+    y = 90;
+  }
+
+  // Signatures & Official Approval Seal Section
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(margin, y, contentW, 240);
+
+  // Left: Prepared By
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.fillText('PREPARED & SUBMITTED BY (TREASURY)', margin + 24, y + 36);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 20px Arial, sans-serif';
+  ctx.fillText(String(req.requestedBy || 'Club Treasurer'), margin + 24, y + 84);
+  ctx.fillStyle = '#475569';
+  ctx.font = '16px Arial, sans-serif';
+  ctx.fillText(String(req.requestedRole || 'Treasurer'), margin + 24, y + 112);
+  ctx.fillText(req.submittedAt ? `Submitted: ${fmtTime(req.submittedAt)}` : 'Draft', margin + 24, y + 140);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.moveTo(margin + 24, y + 195);
+  ctx.lineTo(margin + 310, y + 195);
+  ctx.stroke();
+  ctx.font = '13px Arial, sans-serif';
+  ctx.fillText('Treasury Officer Signature', margin + 24, y + 216);
+
+  // Center: Generated Official Approval Stamp / Logo
+  if (isApproved && stampImg) {
+    ctx.drawImage(stampImg, W / 2 - 102, y + 18, 204, 204);
+  } else {
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(W / 2, y + 120, 74, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillText('PENDING ADMIN SEAL', W / 2, y + 124);
+    ctx.textAlign = 'left';
+  }
+
+  // Right: Approved By
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.fillText('AUTHORIZED & APPROVED BY (ADMIN)', W - margin - 24, y + 36);
+  if (isApproved) {
+    ctx.fillStyle = '#15803d';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText(String(req.approvedBy || 'Club Administrator'), W - margin - 24, y + 84);
+    ctx.fillStyle = '#475569';
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText(String(req.approvedRole || 'Club CEO / Administrator'), W - margin - 24, y + 112);
+    ctx.fillStyle = '#071d3b';
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillText(`Seal ID: ${req.approvalCode || ''}`, W - margin - 24, y + 140);
+    ctx.fillStyle = '#475569';
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillText(`Approved: ${fmtTime(req.approvedAt)}`, W - margin - 24, y + 166);
+  } else {
+    ctx.fillStyle = '#b45309';
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillText(String(req.status || 'Pending').toUpperCase(), W - margin - 24, y + 88);
+  }
+  ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.moveTo(W - margin - 310, y + 195);
+  ctx.lineTo(W - margin - 24, y + 195);
+  ctx.stroke();
+  ctx.fillStyle = '#475569';
+  ctx.font = '13px Arial, sans-serif';
+  ctx.fillText('Admin / CEO Official Signature', W - margin - 24, y + 216);
+  ctx.textAlign = 'left';
+
+  if (isApproved && req.adminRemarks) {
+    ctx.fillStyle = '#15803d';
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillText(`Admin Remarks: ${String(req.adminRemarks).slice(0, 95)}`, margin, y + 272);
+  }
+
+  // Footer on all pages
+  pages.forEach((pg, pIdx) => {
+    const pCtx = pg.getContext('2d');
+    pCtx.fillStyle = '#64748b';
+    pCtx.font = '14px Arial, sans-serif';
+    pCtx.fillText(`${db.profile.clubName || 'DAYSTAR UNITED FC'} · "${db.profile.motto || 'NEVER GIVE UP'}" · Official Accounting Voucher`, margin, H - 42);
+    pCtx.textAlign = 'right';
+    pCtx.fillText(`Page ${pIdx + 1} of ${pages.length}`, W - margin, H - 42);
+    pCtx.textAlign = 'left';
+  });
+
+  const pdfBlob = buildPdfBlobFromCanvases(pages);
+  const url = URL.createObjectURL(pdfBlob);
+  const a = document.createElement('a');
+  const safeReqNo = String(req.reqNo || req.id).replace(/[^a-z0-9_-]/gi, '_');
+  const suffix = isApproved ? 'APPROVED' : String(req.status || 'DRAFT').toUpperCase().replace(/\s+/g, '_');
+  a.href = url;
+  a.download = `Requisition_${safeReqNo}_${suffix}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+  logActivity('create', `Downloaded PDF for matchday requisition ${req.reqNo} (${req.status})`);
+  toast(`Downloaded ${a.download}!`, 'success');
+}
+
+function printRequisitionDocument(reqId) {
+  const req = (db.requisitions || []).find(x => x.id === reqId);
+  if (!req) return;
+  const w = window.open('', '_blank', 'width=860,height=920');
+  if (!w) {
+    toast('Please allow pop-ups to print the requisition.', 'error');
+    return;
+  }
+  const total = num(req.totalAmount ?? computeRequisitionTotal(req.items));
+  const isApproved = req.status === 'Approved';
+
+  w.document.write(`
+    <!doctype html>
+    <html>
+    <head>
+      <title>Matchday Requisition ${esc(req.reqNo)}</title>
+      <style>
+        body{font:13px Arial,sans-serif;padding:30px;color:#111;margin:0}
+        .header{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #c8001a;padding-bottom:14px;margin-bottom:18px}
+        .brand{display:flex;align-items:center;gap:14px}
+        .brand img{width:64px;height:64px;object-fit:contain}
+        .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1px solid #cbd5e1;padding:12px 14px;border-radius:6px;margin-bottom:16px}
+        table{width:100%;border-collapse:collapse;margin-bottom:16px}
+        th{background:#071d3b;color:#fff;padding:9px 10px;text-align:left;font-size:11.5px;text-transform:uppercase}
+        td{padding:8px 10px;border-bottom:1px solid #e2e8f0;font-size:12.5px}
+        .total-row td{background:#071d3b;color:#fff;font-weight:900;font-size:14px}
+        .sign-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;border:1px solid #cbd5e1;padding:18px;border-radius:6px;margin-top:16px}
+        .foot{margin-top:20px;text-align:center;color:#64748b;font-size:11px}
+        @media print{body{padding:14px}}
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <div class="brand">
+          <img src="assets/daystar-logo.png" onerror="this.style.display='none'">
+          <div>
+            <h1 style="margin:0;font-size:20px;color:#071d3b">${esc(db.profile.clubName)}</h1>
+            <div style="font-size:11.5px;color:#475569">${esc(db.profile.location)}</div>
+            <div style="font-size:11.5px;font-weight:800;color:#c8001a;margin-top:3px">TREASURY &amp; ACCOUNTING DEPARTMENT · MATCHDAY REQUISITION</div>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:18px;font-weight:900;color:#071d3b">${esc(req.reqNo)}</div>
+          <div style="font-size:12px;font-weight:800;color:${isApproved ? '#15803d' : '#b45309'}">${esc(String(req.status || '').toUpperCase())}</div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div><b>Matchday / Fixture:</b> ${esc(req.matchTitle)}</div>
+        <div><b>Match Date:</b> ${fmtDate(req.matchDate)}</div>
+        <div><b>Venue:</b> ${esc(req.venue)}</div>
+        <div><b>Competition:</b> ${esc(req.competition)}</div>
+        <div><b>Prepared By:</b> ${esc(req.requestedBy)} (${esc(req.requestedRole || 'Treasury')})</div>
+        <div><b>Submitted:</b> ${req.submittedAt ? fmtTime(req.submittedAt) : 'Draft'}</div>
+      </div>
+
+      ${req.notes ? `<div style="padding:8px 12px;background:#fffbeb;border-left:3px solid #d97706;margin-bottom:14px"><b>Justification:</b> ${esc(req.notes)}</div>` : ''}
+
+      <table>
+        <thead>
+          <tr><th>#</th><th>Item Description</th><th>Category</th><th>Qty &amp; Unit</th><th>Unit Cost</th><th>Line Total</th></tr>
+        </thead>
+        <tbody>
+          ${(req.items || []).map((it, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><b>${esc(it.name)}</b></td>
+              <td>${esc(it.category)}</td>
+              <td>${esc(it.qty)} ${esc(it.unit || 'Pcs')}</td>
+              <td>${fmtMoney(it.unitCost)}</td>
+              <td><b>${fmtMoney(num(it.qty) * num(it.unitCost))}</b></td>
+            </tr>`).join('')}
+          <tr class="total-row">
+            <td colspan="5" style="text-align:right">TOTAL REQUISITION AMOUNT</td>
+            <td>${fmtMoney(total)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sign-grid">
+        <div>
+          <div style="font-size:10px;color:#64748b;font-weight:800">PREPARED &amp; SUBMITTED BY</div>
+          <div style="font-size:14px;font-weight:800;color:#071d3b;margin-top:6px">${esc(req.requestedBy)}</div>
+          <div style="font-size:11px;color:#475569">${esc(req.requestedRole || 'Club Treasurer')}</div>
+          <div style="border-top:1px solid #94a3b8;margin-top:34px;padding-top:4px;font-size:11px;color:#475569">Treasury Signature</div>
+        </div>
+        <div style="text-align:center">
+          ${isApproved ? buildApprovalStampSvg(req) : '<div style="border:2px dashed #cbd5e1;border-radius:50%;width:120px;height:120px;display:grid;place-items:center;color:#94a3b8;font-weight:800;font-size:11px">PENDING SEAL</div>'}
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:#64748b;font-weight:800">AUTHORIZED &amp; APPROVED BY</div>
+          <div style="font-size:14px;font-weight:800;color:${isApproved ? '#15803d' : '#b45309'};margin-top:6px">${esc(isApproved ? req.approvedBy : req.status)}</div>
+          ${isApproved ? `<div style="font-size:11px;color:#475569">${esc(req.approvedRole || 'Club Admin / CEO')}</div><div style="font-size:11px;font-weight:700;color:#071d3b">Seal: ${esc(req.approvalCode)}</div>` : ''}
+          <div style="border-top:1px solid #94a3b8;margin-top:34px;padding-top:4px;font-size:11px;color:#475569">Admin / CEO Signature</div>
+        </div>
+      </div>
+
+      ${isApproved && req.adminRemarks ? `<div style="margin-top:10px;font-size:11.5px;color:#15803d"><b>Admin Remarks:</b> ${esc(req.adminRemarks)}</div>` : ''}
+
+      <div class="foot">
+        <b>${esc(db.profile.clubName)} · "${esc(db.profile.motto)}"</b> — Official Matchday Treasury Requisition Voucher
+      </div>
+      <script>window.onload = () => window.print();<\/script>
+    </body>
+    </html>`);
+  w.document.close();
+}
+
+window.openRequisitionFormModal = openRequisitionFormModal;
+window.openRequisitionViewModal = openRequisitionViewModal;
+window.submitRequisitionToAdmin = submitRequisitionToAdmin;
+window.approveRequisition = approveRequisition;
+window.returnRequisition = returnRequisition;
+window.deleteRequisition = deleteRequisition;
+window.postRequisitionToExpenses = postRequisitionToExpenses;
+window.downloadRequisitionPDF = downloadRequisitionPDF;
+window.printRequisitionDocument = printRequisitionDocument;
 
 /* ==========================================================================
    DAYSTAR YOUTH ACADEMY MANAGEMENT & PROMOTION ENGINE
@@ -3802,14 +5812,20 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
     scorers: '⚽ D. Aliga 74\', E. Drani 88\' (Daystar) | O. Patrick 31\' (Nebbi)'
   },
   fixtures: [
-    { id: 'fix_1', date: 'Nov 14, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Arua Hill Youth', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_2', date: 'Nov 21, 2026 · 4:00 PM', homeTeam: 'Onduparaka Junior', awayTeam: 'Daystar United', venue: 'Greenlight Stadium Annex (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_3', date: 'Nov 28, 2026 · 4:00 PM', homeTeam: 'Daystar United', awayTeam: 'Total FC', venue: 'Alua Primary Playground (Home)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_4', date: 'Dec 05, 2026 · 4:00 PM', homeTeam: 'Koboko Rising Stars', awayTeam: 'Daystar United', venue: 'Koboko Boma Ground (Away)', comp: 'West Nile Regional League', status: 'Upcoming' },
-    { id: 'fix_5', date: 'Nov 10, 2026', homeTeam: 'Daystar United', awayTeam: 'Nebbi Central', score: '2 - 1', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
-    { id: 'fix_6', date: 'Oct 28, 2026', homeTeam: 'Paidha Black Angels Dev', awayTeam: 'Daystar United', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
-    { id: 'fix_7', date: 'Oct 15, 2026', homeTeam: 'Daystar United', awayTeam: 'Moyo Town Council', score: '3 - 0', venue: 'Alua Primary Playground', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
+    { id: 'fix_1', teamGroup: 'men', date: '08/12/2026 · 4:00 PM', isoDate: '2026-12-08', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MVARA BOYS', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 1 (S/No 2)', status: 'Upcoming', infoNote: 'Free community admission at Alua Primary School Playground. Gates open at 2:30 PM EAT.' },
+    { id: 'fix_2', teamGroup: 'men', date: '11/12/2026 · 4:00 PM', isoDate: '2026-12-11', time: '16:00', homeTeam: 'CLOUD 9', awayTeam: 'DAYSTAR UNITED', venue: 'ARUA P/S (Away)', comp: 'ADFA 5th Division · Match Day 2 (S/No 7)', status: 'Upcoming' },
+    { id: 'fix_3', teamGroup: 'men', date: '15/12/2026 · 4:00 PM', isoDate: '2026-12-15', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ABI-ZARDI FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 3 (S/No 12)', status: 'Upcoming', infoNote: 'Free entry for Oluko & Ayivu East supporters. Arrive early for academy curtain-raiser.' },
+    { id: 'fix_4', teamGroup: 'men', date: '18/12/2026 · 4:00 PM', isoDate: '2026-12-18', time: '16:00', homeTeam: 'TANGANYIKA FC', awayTeam: 'DAYSTAR UNITED', venue: 'BARIFA (Away)', comp: 'ADFA 5th Division · Match Day 4 (S/No 16)', status: 'Upcoming' },
+    { id: 'fix_5', teamGroup: 'men', date: '22/12/2026 · 4:00 PM', isoDate: '2026-12-22', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'EDIOFE FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 5 (S/No 19)', status: 'Upcoming', infoNote: 'Festive community matchday at Alua P/S. Supporter club registration open pitchside.' },
+    { id: 'fix_6', teamGroup: 'men', date: '05/01/2027 · 4:00 PM', isoDate: '2027-01-05', time: '16:00', homeTeam: 'NYAYIA FC', awayTeam: 'DAYSTAR UNITED', venue: 'JIAKO P/S (Away)', comp: 'ADFA 5th Division · Match Day 6 (S/No 22)', status: 'Upcoming' },
+    { id: 'fix_7', teamGroup: 'men', date: '08/01/2027 · 4:00 PM', isoDate: '2027-01-08', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ELITE SOCCER', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 7 (S/No 25)', status: 'Upcoming', infoNote: 'Free admission at Alua P/S.' },
+    { id: 'fix_8', teamGroup: 'men', date: '15/01/2027 · 4:00 PM', isoDate: '2027-01-15', time: '16:00', homeTeam: 'OMBACI SC', awayTeam: 'DAYSTAR UNITED', venue: 'ALIBA P/S (Away)', comp: 'ADFA 5th Division · Match Day 9 (S/No 33)', status: 'Upcoming' },
+    { id: 'res_dec_1', teamGroup: 'men', date: '03/12/2026', isoDate: '2026-12-03', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ARUA HILL YOUTH', score: '2 - 0', venue: 'ALUA P/S (Home)', comp: 'Club Friendly', status: 'Played', scorers: 'D. Aliga 28\', R. Otuti 79\'' },
+    { id: 'res_nov_1', teamGroup: 'men', date: 'Nov 10, 2026', isoDate: '2026-11-10', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'NEBBI CENTRAL FC', score: '2 - 1', venue: 'ALUA P/S (Home)', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
+    { id: 'res_nov_2', teamGroup: 'men', date: 'Nov 03, 2026', isoDate: '2026-11-03', time: '16:00', homeTeam: 'PAIDHA BLACK ANGELS DEV', awayTeam: 'DAYSTAR UNITED', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
+    { id: 'res_oct_1', teamGroup: 'men', date: 'Oct 15, 2026', isoDate: '2026-10-15', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MOYO TOWN COUNCIL', score: '3 - 0', venue: 'ALUA P/S (Home)', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
   ],
+  teamLogos: DEFAULT_TEAM_LOGOS,
   venueAdmission: {
     title: '🏟️ Match Venue & Supporter Admission',
     venueName: 'Alua Primary School Playground',
@@ -3943,6 +5959,7 @@ function loadPublicContent() {
       matchCenter: parsed.matchCenter || DEFAULT_PUBLIC_CONTENT_SEED.matchCenter,
       latestResult: parsed.latestResult || DEFAULT_PUBLIC_CONTENT_SEED.latestResult,
       fixtures: parsed.fixtures && parsed.fixtures.length ? parsed.fixtures : DEFAULT_PUBLIC_CONTENT_SEED.fixtures,
+      teamLogos: (Array.isArray(parsed.teamLogos) && parsed.teamLogos.length) ? parsed.teamLogos : DEFAULT_TEAM_LOGOS,
       venueAdmission: parsed.venueAdmission || DEFAULT_PUBLIC_CONTENT_SEED.venueAdmission,
       standings: parsed.standings || DEFAULT_PUBLIC_CONTENT_SEED.standings,
       squadSpotlight: parsed.squadSpotlight || DEFAULT_PUBLIC_CONTENT_SEED.squadSpotlight,
@@ -4477,7 +6494,36 @@ function cmsHTML() {
 
     <!-- TAB 2: Match Center, Fixtures & Results -->
     <div id="cmsTabMatch" style="${activeCmsTab==='match'?'':'display:none'}">
-      
+
+      <!-- Panel 0: Admin Team & Opponent Logo Library -->
+      <div class="panel" id="cmsTeamLogosSection" style="border-top:3px solid #c8001a">
+        <div class="panel-head">
+          <div>
+            <h3>🛡️ Team &amp; Opponent Logos Library (Full Admin Control)</h3>
+            <div class="panel-sub">Store club and opponent logos here so you can pick any team when scheduling fixtures, results, or the featured matchday countdown on <a href="fixtures.html" target="_blank" style="color:var(--navy);font-weight:700">fixtures.html</a>.</div>
+          </div>
+          <button type="button" class="btn red" onclick="openTeamLogoModal()">＋ Add Team &amp; Logo</button>
+        </div>
+        <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px">
+          ${(content.teamLogos || DEFAULT_TEAM_LOGOS).map(t => {
+            const crest = resolveTeamCrest(t.name, content.teamLogos || DEFAULT_TEAM_LOGOS);
+            const hasCustomImg = !!t.logo;
+            return `
+              <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;background:#fff;display:flex;align-items:center;gap:12px">
+                <img src="${esc(crest.logo)}" alt="${esc(t.name)} Logo" style="width:46px;height:46px;object-fit:contain;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;padding:3px;flex-shrink:0">
+                <div style="min-width:0;flex:1">
+                  <strong style="display:block;font-size:13px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</strong>
+                  <div style="font-size:10.5px;color:var(--muted);margin:2px 0 6px">${esc(t.abbr || 'FC')} · ${hasCustomImg ? '<span style="color:#15803d;font-weight:700">Custom Logo</span>' : 'Generated Crest'}</div>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn light small" style="padding:3px 8px;font-size:10.5px" onclick="openTeamLogoModal('${esc(t.id)}')">✏️ Logo</button>
+                    ${t.id !== 'team_daystar' ? `<button type="button" class="btn red light small" style="padding:3px 8px;font-size:10.5px" onclick="deleteTeamLogo('${esc(t.id)}')">🗑️</button>` : ''}
+                  </div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+
       <!-- Panel 1: Featured Matchday Countdown Clock -->
       <form id="matchCenterForm">
         <div class="panel">
@@ -4498,12 +6544,26 @@ function cmsHTML() {
               <input type="text" id="mcComp" value="${esc(mc.competition)}" required placeholder="e.g. West Nile Regional League · Matchday 15">
             </div>
             <div class="field">
-              <label>Home Team *</label>
-              <input type="text" id="mcHome" value="${esc(mc.homeTeam)}" required>
+              <label>Home Team (Pick Saved Team or Type) *</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <img id="mcHomeLogoPreview" src="${esc(resolveTeamCrest(mc.homeTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, mc.homeCrest).logo)}" alt="Home crest" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid #cbd5e1;background:#fff;padding:2px;flex-shrink:0">
+                <select id="mcHomeSelect" style="max-width:155px">
+                  <option value="">Saved teams…</option>
+                  ${(content.teamLogos || DEFAULT_TEAM_LOGOS).map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(mc.homeTeam) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+                <input type="text" id="mcHome" value="${esc(mc.homeTeam)}" required style="flex:1">
+              </div>
             </div>
             <div class="field">
-              <label>Away Opponent Team *</label>
-              <input type="text" id="mcAway" value="${esc(mc.awayTeam)}" required placeholder="e.g. Arua Hill Youth">
+              <label>Away Opponent Team (Pick Saved Team or Type) *</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <img id="mcAwayLogoPreview" src="${esc(resolveTeamCrest(mc.awayTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, mc.awayCrest).logo)}" alt="Away crest" style="width:36px;height:36px;object-fit:contain;border-radius:6px;border:1px solid #cbd5e1;background:#fff;padding:2px;flex-shrink:0">
+                <select id="mcAwaySelect" style="max-width:155px">
+                  <option value="">Saved teams…</option>
+                  ${(content.teamLogos || DEFAULT_TEAM_LOGOS).map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(mc.awayTeam) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+                <input type="text" id="mcAway" value="${esc(mc.awayTeam)}" required placeholder="e.g. Arua Hill Youth" style="flex:1">
+              </div>
             </div>
             <div class="field">
               <label>Away Team Abbreviation / Initials *</label>
@@ -4544,23 +6604,33 @@ function cmsHTML() {
         <div style="margin-top:14px">
           ${(content.fixtures || []).filter(f => f.status === 'Upcoming').length ? `
             <div style="display:flex;flex-direction:column;gap:10px">
-              ${(content.fixtures || []).filter(f => f.status === 'Upcoming').map(f => `
+              ${(content.fixtures || []).filter(f => f.status === 'Upcoming').map(f => {
+                const hCrest = resolveTeamCrest(f.homeTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, f.homeLogo);
+                const aCrest = resolveTeamCrest(f.awayTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, f.awayLogo);
+                const grpLabel = (f.teamGroup || 'men').toUpperCase();
+                return `
                 <div class="cms-card" style="align-items:center;padding:12px 14px">
-                  <div style="width:140px;flex-shrink:0">
+                  <div style="width:145px;flex-shrink:0">
                     <b style="font-size:12px;color:var(--navy);display:block">🗓️ ${esc(f.date)}</b>
-                    <small style="font-size:10px;color:var(--muted)">${esc(f.comp)}</small>
+                    <small style="font-size:10px;color:var(--muted)">${esc(grpLabel)} · ${esc(f.comp)}</small>
                   </div>
                   <div style="flex:1;min-width:0;padding:0 10px">
-                    <b style="font-size:14px;color:var(--navy)">${esc(f.homeTeam)} <span style="background:var(--red);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;margin:0 4px">VS</span> ${esc(f.awayTeam)}</b>
-                    <div style="font-size:11px;color:var(--muted);margin-top:2px">📍 ${esc(f.venue)}</div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <img src="${esc(hCrest.logo)}" alt="${esc(f.homeTeam)}" style="width:26px;height:26px;object-fit:contain">
+                      <b style="font-size:14px;color:var(--navy)">${esc(f.homeTeam)}</b>
+                      <span style="background:var(--red);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px">VS</span>
+                      <img src="${esc(aCrest.logo)}" alt="${esc(f.awayTeam)}" style="width:26px;height:26px;object-fit:contain">
+                      <b style="font-size:14px;color:var(--navy)">${esc(f.awayTeam)}</b>
+                    </div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:3px">📍 ${esc(f.venue)}</div>
                   </div>
                   <div style="display:flex;gap:6px;flex-shrink:0">
                     <button type="button" class="btn light small" onclick="openFixtureModal('${esc(f.id)}')">✏️ Edit</button>
                     <button type="button" class="btn blue light small" onclick="markFixtureAsPlayed('${esc(f.id)}')">✅ Enter Score</button>
                     <button type="button" class="btn red light small" onclick="deleteFixture('${esc(f.id)}')">🗑️</button>
                   </div>
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           ` : `
             <div class="empty-state">No upcoming fixtures scheduled. Click <b>"＋ Add Upcoming Fixture"</b> to add one.</div>
@@ -4580,16 +6650,21 @@ function cmsHTML() {
         <div style="margin-top:14px">
           ${(content.fixtures || []).filter(f => f.status === 'Played').length ? `
             <div style="display:flex;flex-direction:column;gap:10px">
-              ${(content.fixtures || []).filter(f => f.status === 'Played').map(f => `
+              ${(content.fixtures || []).filter(f => f.status === 'Played').map(f => {
+                const hCrest = resolveTeamCrest(f.homeTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, f.homeLogo);
+                const aCrest = resolveTeamCrest(f.awayTeam, content.teamLogos || DEFAULT_TEAM_LOGOS, f.awayLogo);
+                return `
                 <div class="cms-card" style="align-items:center;padding:12px 14px">
-                  <div style="width:110px;flex-shrink:0">
+                  <div style="width:115px;flex-shrink:0">
                     <b style="font-size:12px;color:var(--navy);display:block">📅 ${esc(f.date)}</b>
                     <span style="font-size:10px;background:#fef3c7;color:#b45309;padding:2px 6px;border-radius:3px;font-weight:700">FULL TIME</span>
                   </div>
                   <div style="flex:1;min-width:0;padding:0 10px">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <img src="${esc(hCrest.logo)}" alt="${esc(f.homeTeam)}" style="width:26px;height:26px;object-fit:contain">
                       <b style="font-size:14px;color:var(--navy)">${esc(f.homeTeam)}</b>
                       <span style="background:var(--red);color:#fff;font-size:13px;font-weight:900;padding:2px 8px;border-radius:4px">${esc(f.score || '0 - 0')}</span>
+                      <img src="${esc(aCrest.logo)}" alt="${esc(f.awayTeam)}" style="width:26px;height:26px;object-fit:contain">
                       <b style="font-size:14px;color:var(--navy)">${esc(f.awayTeam)}</b>
                     </div>
                     <div style="font-size:11px;color:var(--muted);margin-top:3px">
@@ -4600,8 +6675,8 @@ function cmsHTML() {
                     <button type="button" class="btn light small" onclick="openResultModal('${esc(f.id)}')">✏️ Edit</button>
                     <button type="button" class="btn red light small" onclick="deleteFixture('${esc(f.id)}')">🗑️</button>
                   </div>
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           ` : `
             <div class="empty-state">No match results recorded yet. Click <b>"＋ Add Match Result / Scorecard"</b> to add one.</div>
@@ -4866,6 +6941,36 @@ function wireCmsPage() {
   // Match Center form
   const mcForm = document.getElementById('matchCenterForm');
   if (mcForm) {
+    const syncMcPreview = (inputId, previewId) => {
+      const content = loadPublicContent();
+      const val = document.getElementById(inputId)?.value || '';
+      const crest = resolveTeamCrest(val, content.teamLogos || DEFAULT_TEAM_LOGOS);
+      const img = document.getElementById(previewId);
+      if (img) img.src = crest.logo;
+    };
+    const mcHomeSel = document.getElementById('mcHomeSelect');
+    const mcAwaySel = document.getElementById('mcAwaySelect');
+    if (mcHomeSel) {
+      mcHomeSel.onchange = () => {
+        if (!mcHomeSel.value) return;
+        document.getElementById('mcHome').value = mcHomeSel.value;
+        syncMcPreview('mcHome', 'mcHomeLogoPreview');
+      };
+    }
+    if (mcAwaySel) {
+      mcAwaySel.onchange = () => {
+        if (!mcAwaySel.value) return;
+        document.getElementById('mcAway').value = mcAwaySel.value;
+        const content = loadPublicContent();
+        const found = (content.teamLogos || DEFAULT_TEAM_LOGOS).find(t => normalizeTeamKey(t.name) === normalizeTeamKey(mcAwaySel.value));
+        if (found && found.abbr && document.getElementById('mcAwayAbbr')) {
+          document.getElementById('mcAwayAbbr').value = found.abbr;
+        }
+        syncMcPreview('mcAway', 'mcAwayLogoPreview');
+      };
+    }
+    document.getElementById('mcHome')?.addEventListener('input', () => syncMcPreview('mcHome', 'mcHomeLogoPreview'));
+    document.getElementById('mcAway')?.addEventListener('input', () => syncMcPreview('mcAway', 'mcAwayLogoPreview'));
     mcForm.onsubmit = (e) => {
       e.preventDefault();
       saveMatchCenterForm();
@@ -5576,17 +7681,253 @@ function deleteStory(storyId) {
   }
 }
 
+// Team & Opponent Logo Library Modal (Admin Full Control)
+function openTeamLogoModal(teamId = null) {
+  const content = loadPublicContent();
+  const list = content.teamLogos || DEFAULT_TEAM_LOGOS;
+  const existing = teamId ? list.find(t => t.id === teamId) : null;
+  const isEdit = !!existing;
+  const currentCrest = existing
+    ? resolveTeamCrest(existing.name, list)
+    : { logo: buildTeamCrestSvgDataUrl('FC', 'FC', '#071d3b'), color: '#071d3b' };
+
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:540px">
+        <div class="modal-head">
+          <h3>${isEdit ? '✏️ Edit Team &amp; Logo' : '🛡️ Add Team &amp; Logo to Library'}</h3>
+          <button class="btn light" type="button" id="closeTeamLogoModal">✕ Close</button>
+        </div>
+        <form id="teamLogoForm">
+          <div style="display:flex;align-items:center;gap:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px">
+            <img id="tlPreviewImg" src="${esc(currentCrest.logo)}" alt="Team Logo Preview" style="width:62px;height:62px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid #cbd5e1;padding:4px">
+            <div style="font-size:12px;color:var(--muted)">
+              <b style="display:block;color:var(--navy);font-size:13px">Live Crest Preview</b>
+              Upload a PNG/JPG/SVG logo from your device or paste an image URL below. Saved teams appear in all fixture &amp; result pickers.
+            </div>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
+            <div class="field">
+              <label>Team / Club Name *</label>
+              <input type="text" id="tlName" value="${esc(existing?.name || '')}" required placeholder="e.g. Mvara Boys">
+            </div>
+            <div class="field">
+              <label>Short Code / Initials *</label>
+              <input type="text" id="tlAbbr" value="${esc(existing?.abbr || '')}" required maxlength="4" placeholder="e.g. MB">
+            </div>
+            <div class="field">
+              <label>Fallback Crest Color</label>
+              <input type="color" id="tlColor" value="${esc(existing?.color || '#071d3b')}" style="height:38px;padding:3px">
+            </div>
+            <div class="field">
+              <label>Upload Logo File (PNG/JPG/SVG)</label>
+              <input type="file" id="tlFile" accept="image/*">
+            </div>
+            <div class="field full">
+              <label>Or Logo Image URL / Data Path</label>
+              <input type="text" id="tlUrl" value="${esc(existing?.logo || '')}" placeholder="e.g. assets/daystar-logo.png or https://...">
+              <small class="hint">Leave blank to use the clean shield crest generated from Short Code &amp; Color.</small>
+            </div>
+            <div class="field full">
+              <label>Alternate Names (comma-separated, optional)</label>
+              <input type="text" id="tlAliases" value="${esc((existing?.aliases || []).join(', '))}" placeholder="e.g. Mvara Boys FC, Mvara FC">
+            </div>
+          </div>
+          <div style="margin-top:16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn light" id="tlClearLogoBtn">Use Generated Crest</button>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn light" id="cancelTeamLogoModal">Cancel</button>
+              <button type="submit" class="btn red">${isEdit ? 'Save Team & Logo' : 'Add Team to Library'}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  `;
+
+  const closeFn = () => modal.innerHTML = '';
+  document.getElementById('closeTeamLogoModal').onclick = closeFn;
+  document.getElementById('cancelTeamLogoModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+
+  const refreshPreview = () => {
+    const url = document.getElementById('tlUrl').value.trim();
+    const name = document.getElementById('tlName').value.trim() || 'FC';
+    const abbr = document.getElementById('tlAbbr').value.trim();
+    const color = document.getElementById('tlColor').value || '#071d3b';
+    const img = document.getElementById('tlPreviewImg');
+    if (img) img.src = url ? safeUrl(url, buildTeamCrestSvgDataUrl(name, abbr, color)) : buildTeamCrestSvgDataUrl(name, abbr, color);
+  };
+
+  document.getElementById('tlUrl').addEventListener('input', refreshPreview);
+  document.getElementById('tlName').addEventListener('input', refreshPreview);
+  document.getElementById('tlAbbr').addEventListener('input', refreshPreview);
+  document.getElementById('tlColor').addEventListener('input', refreshPreview);
+
+  document.getElementById('tlClearLogoBtn').onclick = () => {
+    document.getElementById('tlUrl').value = '';
+    const fIn = document.getElementById('tlFile');
+    if (fIn) fIn.value = '';
+    refreshPreview();
+  };
+
+  document.getElementById('tlFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await readLogoFileAsDataUrl(file, 256);
+      document.getElementById('tlUrl').value = dataUrl;
+      refreshPreview();
+      toast('Logo image loaded! Click Save to keep it in your library.', 'success');
+    } catch (err) {
+      toast(err.message || 'Could not process logo image.', 'error');
+    }
+  });
+
+  document.getElementById('teamLogoForm').onsubmit = (e) => {
+    e.preventDefault();
+    const contentData = loadPublicContent();
+    const logos = Array.isArray(contentData.teamLogos) ? [...contentData.teamLogos] : [...DEFAULT_TEAM_LOGOS];
+    const name = document.getElementById('tlName').value.trim();
+    const abbr = document.getElementById('tlAbbr').value.trim().toUpperCase();
+    const color = document.getElementById('tlColor').value || '#071d3b';
+    const rawLogo = document.getElementById('tlUrl').value.trim();
+    const logo = rawLogo ? safeUrl(rawLogo, '') : '';
+    const aliases = document.getElementById('tlAliases').value.split(',').map(s => s.trim()).filter(Boolean);
+
+    if (!name) return;
+
+    const entry = {
+      id: existing?.id || 'team_' + Date.now(),
+      name,
+      abbr,
+      color,
+      logo,
+      aliases
+    };
+
+    const idx = existing ? logos.findIndex(t => t.id === existing.id) : logos.findIndex(t => normalizeTeamKey(t.name) === normalizeTeamKey(name));
+    if (idx >= 0) {
+      logos[idx] = { ...logos[idx], ...entry, id: logos[idx].id };
+    } else {
+      logos.push(entry);
+    }
+
+    contentData.teamLogos = logos;
+    savePublicContent(contentData);
+    logActivity('update', `${isEdit ? 'Updated' : 'Added'} team logo in library: ${name}`);
+    toast(`Saved ${name} & logo to your Dashboard Library!`, 'success');
+    closeFn();
+    render();
+  };
+}
+
+function deleteTeamLogo(teamId) {
+  if (teamId === 'team_daystar') {
+    toast('Daystar United primary club crest cannot be deleted.', 'error');
+    return;
+  }
+  const content = loadPublicContent();
+  const list = content.teamLogos || [...DEFAULT_TEAM_LOGOS];
+  const target = list.find(t => t.id === teamId);
+  if (!target) return;
+  if (confirm(`Remove "${target.name}" from your Team Logos Library?`)) {
+    content.teamLogos = list.filter(t => t.id !== teamId);
+    savePublicContent(content);
+    logActivity('delete', `Removed team logo from library: ${target.name}`);
+    toast(`Removed ${target.name} from Team Logos Library.`, 'info');
+    render();
+  }
+}
+
+window.openTeamLogoModal = openTeamLogoModal;
+window.deleteTeamLogo = deleteTeamLogo;
+
+function extractIsoDateForInput(f) {
+  if (f?.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(f.isoDate)) return f.isoDate;
+  const raw = String(f?.date || '').trim();
+  const dmy = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  const parsed = Date.parse(raw.split('·')[0].trim());
+  if (!isNaN(parsed)) {
+    const d = new Date(parsed);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  return new Date().toISOString().slice(0, 10);
+}
+
+function extractTimeForInput(f) {
+  if (f?.time && /^\d{2}:\d{2}$/.test(f.time)) return f.time;
+  const raw = String(f?.date || '');
+  const m = raw.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (m) {
+    let hh = parseInt(m[1], 10);
+    const mm = m[2];
+    const ap = (m[3] || '').toUpperCase();
+    if (ap === 'PM' && hh < 12) hh += 12;
+    if (ap === 'AM' && hh === 12) hh = 0;
+    return `${String(hh).padStart(2, '0')}:${mm}`;
+  }
+  return '16:00';
+}
+
+function formatFixtureDisplayDate(isoDate, time24) {
+  if (!isoDate) return '';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const base = `${parts[2]}/${parts[1]}/${parts[0]}`;
+  if (!time24) return base;
+  const [hStr, mStr] = time24.split(':');
+  const h = parseInt(hStr, 10);
+  if (isNaN(h)) return base;
+  const ap = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${base} · ${h12}:${mStr || '00'} ${ap}`;
+}
+
+function upsertTeamLogoFromMatchForm(contentData, teamName, explicitLogo) {
+  const cleanName = String(teamName || '').trim();
+  if (!cleanName) return;
+  if (!Array.isArray(contentData.teamLogos)) contentData.teamLogos = [...DEFAULT_TEAM_LOGOS];
+  const idx = contentData.teamLogos.findIndex(t =>
+    normalizeTeamKey(t.name) === normalizeTeamKey(cleanName) ||
+    (Array.isArray(t.aliases) && t.aliases.some(a => normalizeTeamKey(a) === normalizeTeamKey(cleanName)))
+  );
+  if (idx >= 0) {
+    if (explicitLogo) contentData.teamLogos[idx].logo = explicitLogo;
+  } else {
+    const abbr = cleanName.replace(/\b(fc|sc|united|youth|dev|club)\b/gi, '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase().slice(0, 3) || cleanName.slice(0, 2).toUpperCase();
+    contentData.teamLogos.push({
+      id: 'team_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      name: cleanName,
+      abbr,
+      color: '#1e293b',
+      logo: explicitLogo || '',
+      aliases: []
+    });
+  }
+}
+
 // Save Match Center Form
 function saveMatchCenterForm() {
   const content = loadPublicContent();
   const badgeEl = document.getElementById('mcBadge');
+  const homeTeam = document.getElementById('mcHome').value.trim();
+  const awayTeam = document.getElementById('mcAway').value.trim();
+  const homeCrest = resolveTeamCrest(homeTeam, content.teamLogos || DEFAULT_TEAM_LOGOS).logo;
+  const awayCrestObj = resolveTeamCrest(awayTeam, content.teamLogos || DEFAULT_TEAM_LOGOS);
 
   content.matchCenter = {
     badge: badgeEl ? badgeEl.value.trim() : 'MATCHDAY 15',
     competition: document.getElementById('mcComp').value.trim(),
-    homeTeam: document.getElementById('mcHome').value.trim(),
-    homeCrest: 'assets/daystar-logo.png',
-    awayTeam: document.getElementById('mcAway').value.trim(),
+    homeTeam,
+    homeCrest,
+    awayTeam,
+    awayCrest: awayCrestObj.logo,
     awayAbbr: document.getElementById('mcAwayAbbr').value.trim().toUpperCase(),
     venue: document.getElementById('mcVenue').value.trim(),
     venueSub: document.getElementById('mcVenueSub').value.trim(),
@@ -5600,44 +7941,103 @@ function saveMatchCenterForm() {
   render();
 }
 
-// 1. Fixture Modal (Add or Edit upcoming fixture)
+// 1. Fixture Modal (Add or Edit upcoming fixture with Saved Team & Logo Pickers)
 function openFixtureModal(fixtureId = null) {
   const content = loadPublicContent();
+  const logos = content.teamLogos || DEFAULT_TEAM_LOGOS;
   const f = fixtureId ? (content.fixtures || []).find(x => x.id === fixtureId) : null;
   const isEdit = !!f;
+  const defaultIso = extractIsoDateForInput(f);
+  const defaultTime = extractTimeForInput(f);
+  const homeName = f?.homeTeam || 'DAYSTAR UNITED';
+  const awayName = f?.awayTeam || '';
+  const homeCrest = resolveTeamCrest(homeName, logos, f?.homeLogo);
+  const awayCrest = resolveTeamCrest(awayName || 'Opponent', logos, f?.awayLogo);
 
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
     <div class="modal-backdrop" id="modalBackdrop">
-      <section class="modal" style="max-width:540px">
+      <section class="modal" style="max-width:640px">
         <div class="modal-head">
           <h3>${isEdit ? '✏️ Edit Upcoming Fixture' : '📅 Schedule New Upcoming Fixture'}</h3>
           <button class="btn light" type="button" id="closeFixtureModal">✕ Close</button>
         </div>
         <form id="fixtureModalForm">
           <div class="notice" style="margin-bottom:14px">
-            <b>Public Fixtures Schedule:</b> Fixtures saved here appear under "Upcoming Fixtures" on <a href="fixtures.html" target="_blank" style="color:var(--navy);font-weight:700">fixtures.html</a>.
+            <b>Choose Teams &amp; Logos:</b> Pick any saved club from your Team Logos Library, or type a new opponent name and upload its logo right here.
           </div>
           <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
-            <div class="field full">
-              <label>Match Date & Kickoff Time *</label>
-              <input type="text" id="fixDate" value="${esc(f?.date || '')}" required placeholder="e.g. Nov 28, 2026 · 4:00 PM">
+            <div class="field">
+              <label>Match Date *</label>
+              <input type="date" id="fixIsoDate" value="${esc(defaultIso)}" required>
             </div>
-            <div class="field full">
+            <div class="field">
+              <label>Kickoff Time (24h) *</label>
+              <input type="time" id="fixTime" value="${esc(defaultTime)}" required>
+            </div>
+            <div class="field">
+              <label>Squad / Team Category *</label>
+              <select id="fixTeamGroup">
+                <option value="men" ${(f?.teamGroup || 'men') === 'men' ? 'selected' : ''}>Men (Senior First Team)</option>
+                <option value="women" ${f?.teamGroup === 'women' ? 'selected' : ''}>Women</option>
+                <option value="academy" ${f?.teamGroup === 'academy' ? 'selected' : ''}>Academy</option>
+              </select>
+            </div>
+            <div class="field">
               <label>Competition Name *</label>
-              <input type="text" id="fixComp" value="${esc(f?.comp || 'West Nile Regional League')}" required>
+              <input type="text" id="fixComp" value="${esc(f?.comp || 'ADFA Arua City Zone 5th Division')}" required>
             </div>
-            <div class="field">
+
+            <!-- Home Team + Logo Picker -->
+            <div class="field" style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0">
               <label>Home Team *</label>
-              <input type="text" id="fixHome" value="${esc(f?.homeTeam || 'Daystar United')}" required>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <img id="fixHomePreview" src="${esc(homeCrest.logo)}" alt="Home logo" style="width:38px;height:38px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #cbd5e1;padding:2px">
+                <select id="fixHomeSelect" style="flex:1">
+                  <option value="">Choose saved team…</option>
+                  ${logos.map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(homeName) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <input type="text" id="fixHome" value="${esc(homeName)}" required placeholder="Home team name">
+              <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                <input type="text" id="fixHomeLogo" value="${esc(f?.homeLogo || '')}" placeholder="Optional custom logo URL" style="flex:1;font-size:11px">
+                <label class="btn light small" style="margin:0;cursor:pointer;padding:5px 8px;font-size:10.5px" title="Upload custom logo">
+                  📁<input type="file" id="fixHomeLogoFile" accept="image/*" hidden>
+                </label>
+              </div>
             </div>
-            <div class="field">
+
+            <!-- Away Team + Logo Picker -->
+            <div class="field" style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0">
               <label>Away Team *</label>
-              <input type="text" id="fixAway" value="${esc(f?.awayTeam || '')}" required placeholder="e.g. Total FC">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <img id="fixAwayPreview" src="${esc(awayCrest.logo)}" alt="Away logo" style="width:38px;height:38px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #cbd5e1;padding:2px">
+                <select id="fixAwaySelect" style="flex:1">
+                  <option value="">Choose saved team…</option>
+                  ${logos.map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(awayName) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <input type="text" id="fixAway" value="${esc(awayName)}" required placeholder="Away team name">
+              <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                <input type="text" id="fixAwayLogo" value="${esc(f?.awayLogo || '')}" placeholder="Optional custom logo URL" style="flex:1;font-size:11px">
+                <label class="btn light small" style="margin:0;cursor:pointer;padding:5px 8px;font-size:10.5px" title="Upload custom logo">
+                  📁<input type="file" id="fixAwayLogoFile" accept="image/*" hidden>
+                </label>
+              </div>
+            </div>
+
+            <div class="field full">
+              <label>Venue (Stadium / Pitch &amp; Home/Away tag) *</label>
+              <input type="text" id="fixVenue" value="${esc(f?.venue || 'ALUA P/S (Home)')}" required>
             </div>
             <div class="field full">
-              <label>Venue (e.g. Pitch name & Home/Away tag) *</label>
-              <input type="text" id="fixVenue" value="${esc(f?.venue || 'Alua Primary Playground (Home)')}" required>
+              <label>Matchday / Ticket Info Tooltip (Optional — shows on (i) button)</label>
+              <input type="text" id="fixInfoNote" value="${esc(f?.infoNote || '')}" placeholder="e.g. Free community admission at Alua P/S · Gates open at 2:30 PM EAT">
+            </div>
+            <div class="field full">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer">
+                <input type="checkbox" id="fixSaveLogosToLib" checked> Save any new team names / uploaded logos into my Team Logos Library
+              </label>
             </div>
           </div>
           <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
@@ -5652,19 +8052,76 @@ function openFixtureModal(fixtureId = null) {
   const closeFn = () => modal.innerHTML = '';
   document.getElementById('closeFixtureModal').onclick = closeFn;
   document.getElementById('cancelFixtureModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+
+  const bindTeamSide = (selId, txtId, urlId, fileId, previewId) => {
+    const sel = document.getElementById(selId);
+    const txt = document.getElementById(txtId);
+    const urlIn = document.getElementById(urlId);
+    const fileIn = document.getElementById(fileId);
+    const img = document.getElementById(previewId);
+
+    const updatePreview = () => {
+      const latestLogos = loadPublicContent().teamLogos || DEFAULT_TEAM_LOGOS;
+      const c = resolveTeamCrest(txt.value.trim() || 'FC', latestLogos, urlIn.value.trim());
+      if (img) img.src = c.logo;
+    };
+
+    sel.onchange = () => {
+      if (!sel.value) return;
+      txt.value = sel.value;
+      urlIn.value = '';
+      updatePreview();
+    };
+    txt.addEventListener('input', updatePreview);
+    urlIn.addEventListener('input', updatePreview);
+    fileIn.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        urlIn.value = await readLogoFileAsDataUrl(file, 256);
+        updatePreview();
+      } catch (err) {
+        toast(err.message || 'Could not load logo.', 'error');
+      }
+    });
+  };
+
+  bindTeamSide('fixHomeSelect', 'fixHome', 'fixHomeLogo', 'fixHomeLogoFile', 'fixHomePreview');
+  bindTeamSide('fixAwaySelect', 'fixAway', 'fixAwayLogo', 'fixAwayLogoFile', 'fixAwayPreview');
 
   document.getElementById('fixtureModalForm').onsubmit = (e) => {
     e.preventDefault();
     const contentData = loadPublicContent();
     if (!contentData.fixtures) contentData.fixtures = [];
 
+    const isoDate = document.getElementById('fixIsoDate').value;
+    const time = document.getElementById('fixTime').value || '16:00';
+    const homeTeam = document.getElementById('fixHome').value.trim();
+    const awayTeam = document.getElementById('fixAway').value.trim();
+    const homeLogoRaw = document.getElementById('fixHomeLogo').value.trim();
+    const awayLogoRaw = document.getElementById('fixAwayLogo').value.trim();
+    const homeLogo = homeLogoRaw ? safeUrl(homeLogoRaw, '') : '';
+    const awayLogo = awayLogoRaw ? safeUrl(awayLogoRaw, '') : '';
+
+    if (document.getElementById('fixSaveLogosToLib')?.checked) {
+      upsertTeamLogoFromMatchForm(contentData, homeTeam, homeLogo);
+      upsertTeamLogoFromMatchForm(contentData, awayTeam, awayLogo);
+    }
+
     const fixObj = {
       id: f?.id || 'fix_' + Date.now(),
-      date: document.getElementById('fixDate').value.trim(),
+      teamGroup: document.getElementById('fixTeamGroup').value || 'men',
+      isoDate,
+      time,
+      date: formatFixtureDisplayDate(isoDate, time),
       comp: document.getElementById('fixComp').value.trim(),
-      homeTeam: document.getElementById('fixHome').value.trim(),
-      awayTeam: document.getElementById('fixAway').value.trim(),
+      homeTeam,
+      awayTeam,
+      homeLogo,
+      awayLogo,
       venue: document.getElementById('fixVenue').value.trim(),
+      infoNote: document.getElementById('fixInfoNote').value.trim(),
       status: 'Upcoming'
     };
 
@@ -5685,52 +8142,102 @@ function openFixtureModal(fixtureId = null) {
   };
 }
 
-// 2. Result Modal (Add or Edit match result scorecard)
+// 2. Result Modal (Add or Edit match result scorecard with Saved Team & Logo Pickers)
 function openResultModal(resultId = null) {
   const content = loadPublicContent();
+  const logos = content.teamLogos || DEFAULT_TEAM_LOGOS;
   const f = resultId ? (content.fixtures || []).find(x => x.id === resultId) : null;
   const isEdit = !!f;
+  const defaultIso = extractIsoDateForInput(f);
+  const homeName = f?.homeTeam || 'DAYSTAR UNITED';
+  const awayName = f?.awayTeam || '';
+  const homeCrest = resolveTeamCrest(homeName, logos, f?.homeLogo);
+  const awayCrest = resolveTeamCrest(awayName || 'Opponent', logos, f?.awayLogo);
 
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
     <div class="modal-backdrop" id="modalBackdrop">
-      <section class="modal" style="max-width:560px">
+      <section class="modal" style="max-width:640px">
         <div class="modal-head">
           <h3>${isEdit ? '✏️ Edit Match Result & Scorecard' : '🏁 Publish New Match Result & Scorecard'}</h3>
           <button class="btn light" type="button" id="closeResultModal">✕ Close</button>
         </div>
         <form id="resultModalForm">
           <div class="notice" style="margin-bottom:14px">
-            <b>Public Results & Scorecards:</b> Results saved here appear under "Recent Match Results" on <a href="fixtures.html" target="_blank" style="color:var(--navy);font-weight:700">fixtures.html</a> and the homepage sidebar.
+            <b>Public Results & Scorecards:</b> Results saved here appear under Results &amp; Month cards on <a href="fixtures.html" target="_blank" style="color:var(--navy);font-weight:700">fixtures.html</a> and the homepage sidebar.
           </div>
           <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px">
             <div class="field">
               <label>Match Date *</label>
-              <input type="text" id="resDate" value="${esc(f?.date || '')}" required placeholder="e.g. Nov 10, 2026">
+              <input type="date" id="resIsoDate" value="${esc(defaultIso)}" required>
             </div>
             <div class="field">
+              <label>Squad / Team Category *</label>
+              <select id="resTeamGroup">
+                <option value="men" ${(f?.teamGroup || 'men') === 'men' ? 'selected' : ''}>Men (Senior First Team)</option>
+                <option value="women" ${f?.teamGroup === 'women' ? 'selected' : ''}>Women</option>
+                <option value="academy" ${f?.teamGroup === 'academy' ? 'selected' : ''}>Academy</option>
+              </select>
+            </div>
+            <div class="field full">
               <label>Competition *</label>
-              <input type="text" id="resComp" value="${esc(f?.comp || 'West Nile Regional League')}" required>
+              <input type="text" id="resComp" value="${esc(f?.comp || 'ADFA Arua City Zone 5th Division')}" required>
             </div>
-            <div class="field">
+
+            <!-- Home Team + Logo Picker -->
+            <div class="field" style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0">
               <label>Home Team *</label>
-              <input type="text" id="resHome" value="${esc(f?.homeTeam || 'Daystar United')}" required>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <img id="resHomePreview" src="${esc(homeCrest.logo)}" alt="Home logo" style="width:38px;height:38px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #cbd5e1;padding:2px">
+                <select id="resHomeSelect" style="flex:1">
+                  <option value="">Choose saved team…</option>
+                  ${logos.map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(homeName) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <input type="text" id="resHome" value="${esc(homeName)}" required>
+              <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                <input type="text" id="resHomeLogo" value="${esc(f?.homeLogo || '')}" placeholder="Optional custom logo URL" style="flex:1;font-size:11px">
+                <label class="btn light small" style="margin:0;cursor:pointer;padding:5px 8px;font-size:10.5px" title="Upload custom logo">
+                  📁<input type="file" id="resHomeLogoFile" accept="image/*" hidden>
+                </label>
+              </div>
             </div>
-            <div class="field">
+
+            <!-- Away Team + Logo Picker -->
+            <div class="field" style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0">
               <label>Away Team *</label>
-              <input type="text" id="resAway" value="${esc(f?.awayTeam || '')}" required placeholder="e.g. Nebbi Central">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <img id="resAwayPreview" src="${esc(awayCrest.logo)}" alt="Away logo" style="width:38px;height:38px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #cbd5e1;padding:2px">
+                <select id="resAwaySelect" style="flex:1">
+                  <option value="">Choose saved team…</option>
+                  ${logos.map(t => `<option value="${esc(t.name)}" ${normalizeTeamKey(t.name) === normalizeTeamKey(awayName) ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+                </select>
+              </div>
+              <input type="text" id="resAway" value="${esc(awayName)}" required placeholder="e.g. Nebbi Central FC">
+              <div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                <input type="text" id="resAwayLogo" value="${esc(f?.awayLogo || '')}" placeholder="Optional custom logo URL" style="flex:1;font-size:11px">
+                <label class="btn light small" style="margin:0;cursor:pointer;padding:5px 8px;font-size:10.5px" title="Upload custom logo">
+                  📁<input type="file" id="resAwayLogoFile" accept="image/*" hidden>
+                </label>
+              </div>
             </div>
+
             <div class="field">
               <label>Final Score (e.g. 2 - 1) *</label>
               <input type="text" id="resScore" value="${esc(f?.score || '2 - 1')}" required placeholder="e.g. 2 - 1">
             </div>
             <div class="field">
               <label>Match Venue *</label>
-              <input type="text" id="resVenue" value="${esc(f?.venue || 'Alua Primary Playground')}" required>
+              <input type="text" id="resVenue" value="${esc(f?.venue || 'Alua Primary School Playground')}" required>
             </div>
             <div class="field full">
               <label>Goalscorers Commentary *</label>
               <input type="text" id="resScorers" value="${esc(f?.scorers || '')}" placeholder="e.g. D. Aliga 74', E. Drani 88' (Daystar) | O. Patrick 31' (Nebbi)">
+            </div>
+            <div class="field full">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer">
+                <input type="checkbox" id="resSaveLogosToLib" checked> Save any new team names / uploaded logos into my Team Logos Library
+              </label>
             </div>
           </div>
           <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
@@ -5745,18 +8252,72 @@ function openResultModal(resultId = null) {
   const closeFn = () => modal.innerHTML = '';
   document.getElementById('closeResultModal').onclick = closeFn;
   document.getElementById('cancelResultModal').onclick = closeFn;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') closeFn(); });
+
+  const bindResSide = (selId, txtId, urlId, fileId, previewId) => {
+    const sel = document.getElementById(selId);
+    const txt = document.getElementById(txtId);
+    const urlIn = document.getElementById(urlId);
+    const fileIn = document.getElementById(fileId);
+    const img = document.getElementById(previewId);
+
+    const updatePreview = () => {
+      const latestLogos = loadPublicContent().teamLogos || DEFAULT_TEAM_LOGOS;
+      const c = resolveTeamCrest(txt.value.trim() || 'FC', latestLogos, urlIn.value.trim());
+      if (img) img.src = c.logo;
+    };
+    sel.onchange = () => {
+      if (!sel.value) return;
+      txt.value = sel.value;
+      urlIn.value = '';
+      updatePreview();
+    };
+    txt.addEventListener('input', updatePreview);
+    urlIn.addEventListener('input', updatePreview);
+    fileIn.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        urlIn.value = await readLogoFileAsDataUrl(file, 256);
+        updatePreview();
+      } catch (err) {
+        toast(err.message || 'Could not load logo.', 'error');
+      }
+    });
+  };
+
+  bindResSide('resHomeSelect', 'resHome', 'resHomeLogo', 'resHomeLogoFile', 'resHomePreview');
+  bindResSide('resAwaySelect', 'resAway', 'resAwayLogo', 'resAwayLogoFile', 'resAwayPreview');
 
   document.getElementById('resultModalForm').onsubmit = (e) => {
     e.preventDefault();
     const contentData = loadPublicContent();
     if (!contentData.fixtures) contentData.fixtures = [];
 
+    const isoDate = document.getElementById('resIsoDate').value;
+    const homeTeam = document.getElementById('resHome').value.trim();
+    const awayTeam = document.getElementById('resAway').value.trim();
+    const homeLogoRaw = document.getElementById('resHomeLogo').value.trim();
+    const awayLogoRaw = document.getElementById('resAwayLogo').value.trim();
+    const homeLogo = homeLogoRaw ? safeUrl(homeLogoRaw, '') : '';
+    const awayLogo = awayLogoRaw ? safeUrl(awayLogoRaw, '') : '';
+
+    if (document.getElementById('resSaveLogosToLib')?.checked) {
+      upsertTeamLogoFromMatchForm(contentData, homeTeam, homeLogo);
+      upsertTeamLogoFromMatchForm(contentData, awayTeam, awayLogo);
+    }
+
     const resObj = {
       id: f?.id || 'res_' + Date.now(),
-      date: document.getElementById('resDate').value.trim(),
+      teamGroup: document.getElementById('resTeamGroup').value || 'men',
+      isoDate,
+      time: f?.time || '16:00',
+      date: formatFixtureDisplayDate(isoDate, ''),
       comp: document.getElementById('resComp').value.trim(),
-      homeTeam: document.getElementById('resHome').value.trim(),
-      awayTeam: document.getElementById('resAway').value.trim(),
+      homeTeam,
+      awayTeam,
+      homeLogo,
+      awayLogo,
       score: document.getElementById('resScore').value.trim(),
       venue: document.getElementById('resVenue').value.trim(),
       scorers: document.getElementById('resScorers').value.trim(),
@@ -5775,7 +8336,7 @@ function openResultModal(resultId = null) {
     }
 
     // Also update contentData.latestResult if this involves Daystar United
-    if (resObj.homeTeam.includes('Daystar') || resObj.awayTeam.includes('Daystar')) {
+    if (resObj.homeTeam.toLowerCase().includes('daystar') || resObj.awayTeam.toLowerCase().includes('daystar')) {
       const scoreParts = resObj.score.split('-').map(s => s.trim());
       contentData.latestResult = {
         homeTeam: resObj.homeTeam,
@@ -6054,6 +8615,492 @@ function saveSocialChannelsForm() {
 }
 
 window.saveSocialChannelsForm = saveSocialChannelsForm;
+
+/* ==========================================================================
+   MANAGEMENT COMMUNICATION & INTERNAL CHAT ROOM
+   Real-time cross-tab + optional Laravel API sync across club officials
+   ========================================================================== */
+const CHAT_STORAGE_KEY = 'daystar_management_chat_v1';
+const CHAT_READ_KEY = 'daystar_management_chat_read_v1';
+
+const CHAT_CHANNELS = [
+  { id: 'general', name: 'All Management', icon: '🏛️', desc: 'Club-wide official coordination' },
+  { id: 'executive', name: 'Executive Board', icon: '👑', desc: 'CEO, leadership & key decisions' },
+  { id: 'technical', name: 'Technical & Squad', icon: '⚽', desc: 'Coaches, players, training & fixtures' },
+  { id: 'finance', name: 'Finance & Treasury', icon: '💰', desc: 'Contributions, budgets & expenses' },
+  { id: 'secretariat', name: 'Secretariat & Academy', icon: '📋', desc: 'Members, inquiries & youth trials' }
+];
+
+let activeChatChannel = 'general';
+let activeChatReplyId = null;
+let chatSearchTerm = '';
+
+function defaultChatSeed() {
+  const now = Date.now();
+  return [
+    {
+      id: 'chat_seed_1',
+      username: 'admin',
+      fullName: 'Otuti Ronald',
+      role: 'Admin',
+      channel: 'general',
+      message: 'Welcome to the Management Communication Room. Use these channels to coordinate matchday logistics, budgets, squad updates, and public inquiries.',
+      priority: 'normal',
+      pinned: true,
+      replyToId: null,
+      createdAt: new Date(now - 3600000 * 5).toISOString()
+    },
+    {
+      id: 'chat_seed_2',
+      username: 'manager',
+      fullName: 'Demo Team Manager',
+      role: 'Team Manager',
+      channel: 'technical',
+      message: 'Training session confirmed at Alua Primary School Playground at 4:00 PM. All senior squad players should report 30 minutes early.',
+      priority: 'normal',
+      pinned: false,
+      replyToId: null,
+      createdAt: new Date(now - 3600000 * 3).toISOString()
+    },
+    {
+      id: 'chat_seed_3',
+      username: 'treasurer',
+      fullName: 'Demo Treasurer',
+      role: 'Treasurer',
+      channel: 'finance',
+      message: 'Matchday transport & refreshment budget has been updated. Please submit any new receipts in the Expenses module before Friday.',
+      priority: 'normal',
+      pinned: false,
+      replyToId: null,
+      createdAt: new Date(now - 3600000 * 2).toISOString()
+    }
+  ];
+}
+
+function loadChatMessages() {
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) {
+      const seed = defaultChatSeed();
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return defaultChatSeed();
+  }
+}
+
+function saveChatMessages(list) {
+  try {
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(list.slice(-300)));
+  } catch (e) {}
+}
+
+function loadChatReadMap() {
+  try {
+    const raw = localStorage.getItem(CHAT_READ_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveChatReadMap(map) {
+  try {
+    localStorage.setItem(CHAT_READ_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+
+function markChatChannelRead(channelId = activeChatChannel) {
+  if (!currentUser) return;
+  const msgs = loadChatMessages().filter(m => m.channel === channelId);
+  const map = loadChatReadMap();
+  const userKey = currentUser.username || 'guest';
+  if (!map[userKey] || typeof map[userKey] !== 'object') map[userKey] = {};
+  const latest = msgs[msgs.length - 1];
+  map[userKey][channelId] = latest ? latest.createdAt : new Date().toISOString();
+  saveChatReadMap(map);
+  updateChatUnreadBadge();
+}
+
+function getUnreadChatMessages() {
+  if (!currentUser) return [];
+  const msgs = loadChatMessages();
+  const map = loadChatReadMap();
+  const userMap = map[currentUser.username] || {};
+  return msgs.filter(m => {
+    if (m.username === currentUser.username) return false;
+    const lastSeen = userMap[m.channel];
+    if (!lastSeen) return (Date.now() - new Date(m.createdAt).getTime()) < 7 * 24 * 3600000;
+    return String(m.createdAt || '') > String(lastSeen);
+  });
+}
+
+function updateChatUnreadBadge() {
+  const badge = document.getElementById('navChatBadge');
+  if (!badge) return;
+  const unread = getUnreadChatMessages();
+  if (unread.length > 0 && page !== 'chat') {
+    badge.textContent = unread.length > 99 ? '99+' : String(unread.length);
+    badge.style.display = 'inline-block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function mapApiChatMessage(m) {
+  return {
+    id: String(m.id),
+    username: m.username,
+    fullName: m.full_name || m.fullName || m.username,
+    role: m.role || 'Official',
+    channel: m.channel || 'general',
+    message: m.message || '',
+    priority: m.priority || 'normal',
+    pinned: !!m.pinned,
+    replyToId: m.reply_to_id != null ? String(m.reply_to_id) : null,
+    createdAt: m.created_at || m.createdAt || new Date().toISOString()
+  };
+}
+
+async function fetchChatMessagesFromApi() {
+  if (!isConnectedToBackend || !currentUser?.token) return;
+  try {
+    const rows = await apiRequest('/chat');
+    if (Array.isArray(rows) && rows.length) {
+      const mapped = rows.map(mapApiChatMessage);
+      saveChatMessages(mapped);
+      updateChatUnreadBadge();
+      if (page === 'chat') {
+        const feed = document.getElementById('chatFeedMount');
+        if (feed) renderChatFeedOnly();
+      }
+    }
+  } catch (e) {}
+}
+
+function formatChatTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function renderChatMessagesHTML(allMsgs, channelId) {
+  const canModerate = currentUser?.role === 'Admin';
+  const editable = canEdit('chat');
+  const term = chatSearchTerm.trim().toLowerCase();
+  const channelMsgs = allMsgs.filter(m => m.channel === channelId && (!term || String(m.message || '').toLowerCase().includes(term) || String(m.fullName || '').toLowerCase().includes(term)));
+
+  if (!channelMsgs.length) {
+    return `
+      <div class="empty-state" style="margin:auto">
+        <b>${term ? 'No matching messages found' : 'No messages in this channel yet'}</b>
+        ${editable ? 'Start the conversation with your management team below.' : 'Messages posted by club officials will appear here.'}
+      </div>`;
+  }
+
+  return channelMsgs.map(m => {
+    const isOwn = currentUser && m.username === currentUser.username;
+    const roleClass = String(m.role || 'viewer').toLowerCase().replace(/\s+/g, '');
+    const replyTarget = m.replyToId ? allMsgs.find(x => String(x.id) === String(m.replyToId)) : null;
+    return `
+      <div class="chat-msg ${isOwn ? 'own' : 'other'} ${m.priority === 'urgent' ? 'urgent' : ''}" data-msg-id="${esc(m.id)}">
+        <div class="chat-msg-meta">
+          <strong>${esc(m.fullName || m.username)}</strong>
+          <span class="role-pill ${esc(roleClass)}">${esc(m.role)}</span>
+          ${m.priority === 'urgent' ? '<span class="notif-sev urgent">🚨 URGENT</span>' : ''}
+          ${m.pinned ? '<span class="notif-sev warning">📌 PINNED</span>' : ''}
+          <span>${esc(formatChatTime(m.createdAt))}</span>
+        </div>
+        <div class="chat-bubble">
+          ${replyTarget ? `<div class="chat-reply-quote"><b>↩ ${esc(replyTarget.fullName)}:</b> ${esc(String(replyTarget.message || '').slice(0, 90))}</div>` : ''}
+          <div>${esc(m.message)}</div>
+        </div>
+        <div class="chat-msg-actions">
+          ${editable ? `<button type="button" class="chat-act-btn" onclick="setChatReply('${esc(m.id)}')">↩ Reply</button>` : ''}
+          ${canModerate ? `<button type="button" class="chat-act-btn" onclick="togglePinChatMessage('${esc(m.id)}')">${m.pinned ? 'Unpin' : '📌 Pin'}</button>` : ''}
+          ${(canModerate || isOwn) && editable ? `<button type="button" class="chat-act-btn" style="color:#b91c1c" onclick="deleteChatMessage('${esc(m.id)}')">Delete</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderChatFeedOnly() {
+  const feed = document.getElementById('chatFeedMount');
+  if (!feed) return;
+  const allMsgs = loadChatMessages();
+  feed.innerHTML = renderChatMessagesHTML(allMsgs, activeChatChannel);
+  feed.scrollTop = feed.scrollHeight;
+  markChatChannelRead(activeChatChannel);
+}
+
+function chatHTML() {
+  if (!canAccessPage('chat')) return accessDeniedHTML();
+
+  const allMsgs = loadChatMessages();
+  const unread = getUnreadChatMessages();
+  const currentCh = CHAT_CHANNELS.find(c => c.id === activeChatChannel) || CHAT_CHANNELS[0];
+  const pinnedMsg = [...allMsgs].reverse().find(m => m.channel === currentCh.id && m.pinned);
+  const editable = canEdit('chat');
+  const officials = Object.entries(AUTHORIZED_ACCOUNTS);
+  const replyTarget = activeChatReplyId ? allMsgs.find(m => String(m.id) === String(activeChatReplyId)) : null;
+
+  return `
+    <div class="page-heading">
+      <div>
+        <h2>💬 Management Communication Hub</h2>
+        <p>Private internal chat room for ${esc(db.profile.clubName)} officials across Executive, Technical, Treasury, and Secretariat desks.</p>
+      </div>
+      <div class="heading-actions">
+        <button type="button" class="btn light small" onclick="exportChatTranscript()">⬇ Export Transcript</button>
+        <span class="status-chip"><span class="live-dot"></span> ${isConnectedToBackend ? 'API Live Sync' : 'Live Browser Sync'}</span>
+      </div>
+    </div>
+
+    <div class="chat-shell">
+      <!-- Channel Sidebar -->
+      <aside class="chat-channels" aria-label="Management Chat Channels">
+        <div style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;padding:2px 4px">Management Channels</div>
+        ${CHAT_CHANNELS.map(ch => {
+          const chUnread = unread.filter(u => u.channel === ch.id).length;
+          return `
+            <button type="button" class="chat-channel-btn ${ch.id === currentCh.id ? 'active' : ''}" data-chat-channel="${esc(ch.id)}">
+              <div>
+                <div>${ch.icon} #${esc(ch.id)} · ${esc(ch.name)}</div>
+                <small>${esc(ch.desc)}</small>
+              </div>
+              ${chUnread && ch.id !== currentCh.id ? `<span class="chat-ch-count">${chUnread}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+
+        <div class="chat-officials-box">
+          <div style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:6px">Club Officials (${officials.length})</div>
+          ${officials.map(([u, acc]) => `
+            <div class="chat-official-pill">
+              <span class="live-dot ${u === currentUser?.username ? '' : 'warn'}" style="width:7px;height:7px;flex-shrink:0"></span>
+              <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                <b>${esc(acc.fullName)}</b> <span class="muted">(${esc(acc.role)})</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </aside>
+
+      <!-- Active Channel Window -->
+      <section class="chat-main">
+        <div class="chat-head">
+          <div>
+            <strong style="font-size:15px;color:var(--navy)">${currentCh.icon} #${esc(currentCh.id)} — ${esc(currentCh.name)}</strong>
+            <div class="muted" style="font-size:11px">${esc(currentCh.desc)}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="search" id="chatSearchInput" class="search" style="min-width:170px;padding:7px 10px;font-size:12px" placeholder="Search messages..." value="${esc(chatSearchTerm)}">
+          </div>
+        </div>
+
+        ${pinnedMsg ? `
+          <div class="chat-pinned-bar">
+            <div>📌 <b>Pinned Directive (${esc(pinnedMsg.fullName)}):</b> ${esc(pinnedMsg.message)}</div>
+            ${currentUser?.role === 'Admin' ? `<button type="button" class="btn light small" style="padding:2px 8px;font-size:10px" onclick="togglePinChatMessage('${esc(pinnedMsg.id)}')">Unpin</button>` : ''}
+          </div>` : ''}
+
+        <div class="chat-feed" id="chatFeedMount">
+          ${renderChatMessagesHTML(allMsgs, currentCh.id)}
+        </div>
+
+        ${editable ? `
+          <form class="chat-compose" id="chatComposeForm">
+            ${replyTarget ? `
+              <div class="chat-reply-banner">
+                <span>↩ Replying to <b>${esc(replyTarget.fullName)}</b>: "${esc(String(replyTarget.message || '').slice(0, 80))}"</span>
+                <button type="button" class="chat-act-btn" onclick="clearChatReply()">✕ Cancel</button>
+              </div>` : ''}
+            <div class="chat-compose-row">
+              <textarea id="chatMessageInput" placeholder="Write a message to #${esc(currentCh.id)} (${esc(currentCh.name)})... Press Enter to send, Shift+Enter for new line." required maxlength="2000"></textarea>
+              <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+                <label style="font-size:10px;font-weight:700;color:#b91c1c;display:flex;align-items:center;gap:4px;cursor:pointer" title="Triggers notification bell & alarm for other officials">
+                  <input type="checkbox" id="chatUrgentCheck"> 🚨 Urgent
+                </label>
+                <button type="submit" class="btn red">Send ↗</button>
+              </div>
+            </div>
+          </form>` : `
+          <div class="chat-compose">
+            <div class="notice" style="margin:0">👁️ <b>Read-Only Access:</b> Your role (${esc(currentUser.role)}) can view management discussions but cannot post messages.</div>
+          </div>`}
+      </section>
+    </div>
+  `;
+}
+
+function wireChatPage() {
+  markChatChannelRead(activeChatChannel);
+  const feed = document.getElementById('chatFeedMount');
+  if (feed) feed.scrollTop = feed.scrollHeight;
+
+  document.querySelectorAll('[data-chat-channel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeChatChannel = btn.dataset.chatChannel;
+      activeChatReplyId = null;
+      render();
+    });
+  });
+
+  const searchInput = document.getElementById('chatSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      chatSearchTerm = searchInput.value;
+      renderChatFeedOnly();
+    });
+  }
+
+  const form = document.getElementById('chatComposeForm');
+  const input = document.getElementById('chatMessageInput');
+  if (input && form) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await sendManagementChatMessage();
+    });
+  }
+}
+
+async function sendManagementChatMessage() {
+  if (!canEdit('chat')) {
+    toast('Read-only role cannot send messages.', 'error');
+    return;
+  }
+  const input = document.getElementById('chatMessageInput');
+  const urgentEl = document.getElementById('chatUrgentCheck');
+  const text = input?.value.trim();
+  if (!text) return;
+
+  const priority = urgentEl?.checked ? 'urgent' : 'normal';
+  const localMsg = {
+    id: 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    username: currentUser.username,
+    fullName: currentUser.fullName || currentUser.username,
+    role: currentUser.role,
+    channel: activeChatChannel,
+    message: text,
+    priority,
+    pinned: false,
+    replyToId: activeChatReplyId,
+    createdAt: new Date().toISOString()
+  };
+
+  if (isConnectedToBackend && currentUser?.token) {
+    try {
+      const saved = await apiRequest('/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          channel: activeChatChannel,
+          message: text,
+          priority,
+          reply_to_id: /^\d+$/.test(String(activeChatReplyId || '')) ? Number(activeChatReplyId) : null
+        })
+      });
+      if (saved && saved.id) {
+        localMsg.id = String(saved.id);
+        localMsg.createdAt = saved.created_at || localMsg.createdAt;
+      }
+    } catch (e) {}
+  }
+
+  const all = loadChatMessages();
+  all.push(localMsg);
+  saveChatMessages(all);
+  activeChatReplyId = null;
+  if (input) input.value = '';
+  if (urgentEl) urgentEl.checked = false;
+
+  if (priority === 'urgent') {
+    logActivity('create', `Sent urgent management chat broadcast in #${activeChatChannel}`);
+    toast('🚨 Urgent broadcast sent to management!', 'success');
+  }
+  markChatChannelRead(activeChatChannel);
+  render();
+}
+
+window.setChatReply = function(msgId) {
+  activeChatReplyId = msgId;
+  render();
+  setTimeout(() => document.getElementById('chatMessageInput')?.focus(), 40);
+};
+
+window.clearChatReply = function() {
+  activeChatReplyId = null;
+  render();
+};
+
+window.togglePinChatMessage = async function(msgId) {
+  if (currentUser?.role !== 'Admin') {
+    toast('Only Admin can pin or unpin messages.', 'error');
+    return;
+  }
+  const all = loadChatMessages();
+  const target = all.find(m => String(m.id) === String(msgId));
+  if (!target) return;
+  target.pinned = !target.pinned;
+  saveChatMessages(all);
+
+  if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(msgId))) {
+    apiRequest(`/chat/${msgId}/pin`, { method: 'PATCH' }).catch(() => {});
+  }
+  toast(target.pinned ? '📌 Message pinned to channel.' : 'Message unpinned.', 'info');
+  render();
+};
+
+window.deleteChatMessage = async function(msgId) {
+  const all = loadChatMessages();
+  const target = all.find(m => String(m.id) === String(msgId));
+  if (!target) return;
+  if (currentUser?.role !== 'Admin' && target.username !== currentUser?.username) {
+    toast('You can only delete your own messages.', 'error');
+    return;
+  }
+  if (!confirm('Delete this chat message?')) return;
+
+  saveChatMessages(all.filter(m => String(m.id) !== String(msgId)));
+  if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(msgId))) {
+    apiRequest(`/chat/${msgId}`, { method: 'DELETE' }).catch(() => {});
+  }
+  toast('Message deleted.');
+  render();
+};
+
+window.exportChatTranscript = function() {
+  const all = loadChatMessages().filter(m => m.channel === activeChatChannel);
+  const lines = all.map(m => `[${formatChatTime(m.createdAt)}] ${m.fullName} (${m.role})${m.priority === 'urgent' ? ' [URGENT]' : ''}: ${m.message}`);
+  const blob = new Blob([`# ${db.profile.clubName} — Management Chat (#${activeChatChannel})\n\n` + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `management-chat-${activeChatChannel}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+window.addEventListener('storage', (e) => {
+  if (e.key === CHAT_STORAGE_KEY && currentUser) {
+    updateChatUnreadBadge();
+    updateNotificationBell(true);
+    if (page === 'chat') renderChatFeedOnly();
+  }
+});
 
 // Start
 initApp();

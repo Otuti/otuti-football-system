@@ -55,13 +55,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="arsenal-fixtures-page">
 
   <!-- Top Announcement & Matchday Ticker -->
   <aside class="top-ticker" aria-label="Club Announcements">
     <div class="ticker-content">
       <span class="ticker-tag">NEXT MATCH</span>
-      <span id="topTickerMatchText">West Nile Regional League: <b>Daystar United FC vs Arua Hill Youth FC</b> · Saturday, 4:00 PM EAT · Alua Primary Playground</span>
+      <span id="topTickerMatchText">ADFA Arua City Zone 5th Division: <b>Daystar United vs Mvara Boys</b> · Tue Dec 08, 4:00 PM EAT · Alua P/S</span>
     </div>
     <div class="ticker-actions">
       <button type="button" class="ticker-donate-btn" onclick="openSupporterModal()" style="background:#16a34a;color:#fff" title="Join Official Daystar FC Supporters Club">
@@ -116,109 +116,64 @@
     </div>
   </header>
 
-  <!-- Main Content Container -->
-  <main class="main-content">
-
-    <!-- Page Header Banner -->
-    <div class="page-hero-banner">
-      <h2>Match Center, Fixtures &amp; Results (2026–2027)</h2>
-      <p>Official Arua District Football Association (ADFA) Arua City Zone 5th Division 2026–2027 schedule. Check kickoff dates, venues, and all 36 league fixtures.</p>
+  <!-- Sub-Header Team Switcher (Arsenal-Style MEN / WOMEN / ACADEMY Bar) -->
+  <nav class="ars-team-switch" id="arsTeamSwitch" aria-label="Squad Fixtures Category">
+    <div class="ars-team-switch-inner">
+      <button type="button" class="ars-team-tab active" data-team-group="men">MEN</button>
+      <button type="button" class="ars-team-tab" data-team-group="women">WOMEN</button>
+      <button type="button" class="ars-team-tab" data-team-group="academy">ACADEMY</button>
     </div>
+  </nav>
 
-    <!-- Matchday Showcase Banner -->
-    <section class="widget-card" style="margin-bottom:30px">
-      <div class="widget-head" style="padding:16px 24px;font-size:14px">
-        <span>⚽ FEATURED MATCHDAY COUNTDOWN</span>
-        <span style="background:var(--red);padding:3px 8px;border-radius:4px;font-size:10px" id="nextMatchBadge">MATCH DAY 1</span>
+  <!-- Main Arsenal-Style Two-Column Fixtures Layout -->
+  <main class="ars-fixtures-container">
+
+    <!-- Left Main Column: Controls, Month Carousel, Match Cards / Calendar -->
+    <section class="ars-main-col" aria-label="Fixtures and Results">
+      <div id="fixturesListContainer">
+        <!-- Populated dynamically by public.js -->
       </div>
-      <div class="widget-body" style="padding:28px 24px">
-        <div class="next-match-box" style="max-width:700px;margin:0 auto">
-          <div class="next-match-comp" style="font-size:13px">ADFA Arua City Zone 5th Division · 2026/27</div>
-          
-          <div class="teams-clash" style="margin:20px 0">
-            <div class="team-side">
-              <img src="assets/daystar-logo.png" alt="Daystar FC" style="width:68px;height:68px;margin:0 auto;border-radius:50%;border:2px solid var(--border)" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
-              <b style="font-size:16px;margin-top:8px">DAYSTAR UNITED</b>
-              <small style="color:var(--text-muted);font-size:11px">HOME TEAM</small>
-            </div>
-            <div class="vs-badge" style="font-size:14px;padding:6px 14px">VS</div>
-            <div class="team-side">
-              <div style="width:68px;height:68px;margin:0 auto;border-radius:50%;background:#e2e8f0;display:grid;place-items:center;font-weight:900;color:var(--navy);font-size:18px">MB</div>
-              <b style="font-size:16px;margin-top:8px">MVARA BOYS</b>
-              <small style="color:var(--text-muted);font-size:11px">AWAY TEAM</small>
-            </div>
-          </div>
+    </section>
 
-          <div class="match-venue-time" style="font-size:13px;padding-top:14px">
-            <div>📍 <b>Alua Primary School Playground (Alua P/S)</b></div>
-            <div>Oluko Subcounty, Ayivu East Constituency, Arua City</div>
-            <div style="margin-top:6px;color:var(--navy);font-weight:800;font-size:14px">🗓️ Tuesday, December 08, 2026 · 4:00 PM EAT</div>
-          </div>
+    <!-- Right Sidebar: Fixture Links & Club Promos -->
+    <aside class="ars-sidebar" aria-label="Fixture Links and Club Information">
+      <h2 class="ars-sidebar-title">Fixture Links</h2>
+      <div class="ars-links-card">
+        <button type="button" class="ars-cta-pill red full" id="arsSyncCalendarBtn" onclick="downloadDaystarCalendarIcs()">
+          <span>SYNC TO CALENDAR</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+        </button>
+        <a href="data/official-fixtures-2026-2027.html" target="_blank" rel="noopener" class="ars-cta-pill lavender full">
+          <span>PRINTABLE LIST</span>
+        </a>
+      </div>
 
-          <!-- Live Countdown Timer -->
-          <div class="countdown-grid" id="countdownGrid" style="max-width:400px;margin:18px auto 0" aria-label="Countdown to match">
-            <div class="countdown-item"><b id="cdDays">02</b><small>Days</small></div>
-            <div class="countdown-item"><b id="cdHours">14</b><small>Hours</small></div>
-            <div class="countdown-item"><b id="cdMinutes">28</b><small>Mins</small></div>
-            <div class="countdown-item"><b id="cdSeconds">45</b><small>Secs</small></div>
-          </div>
+      <!-- Promo Card 1: Matchday & Supporters Club -->
+      <div class="ars-promo-card navy">
+        <span class="ars-promo-kicker">DAYSTAR SUPPORTERS CLUB</span>
+        <h3>Paint Alua Navy &amp; Red This Season</h3>
+        <p>Join our registered Community-Based Organisation supporters network. Free entry to all ADFA home fixtures at Alua P/S.</p>
+        <button type="button" class="ars-cta-pill red" onclick="openSupporterModal()">JOIN FANS CLUB</button>
+      </div>
+
+      <!-- Promo Card 2: Youth Academy / Official Downloads -->
+      <div class="ars-promo-card light">
+        <span class="ars-promo-kicker" style="color:#c8001a">ALUA PLAYGROUND · FREE ENTRY</span>
+        <h3 id="venueAdmissionTitle">Match Venue &amp; Open Data</h3>
+        <p id="venueAdmissionText">All Daystar United FC home matches are hosted at Alua Primary School Playground, Oluko Subcounty, Arua City at 4:00 PM EAT.</p>
+        <div class="ars-promo-links">
+          <a href="data/season-2026-2027-fixtures.csv" download>📊 Fixtures CSV</a>
+          <a href="data/season-2026-2027-fixtures.json" target="_blank" rel="noopener">{ } JSON Feed</a>
+          <button type="button" onclick="openContactModal()">📍 Venue Directions</button>
         </div>
       </div>
-    </section>
-
-    <!-- Fixtures & Results List Mount -->
-    <div id="fixturesListContainer">
-      <!-- Populated dynamically by public.js -->
-    </div>
-
-    <!-- Complete ADFA 2026-2027 League Schedule Mount -->
-    <div id="fullLeagueFixturesContainer">
-      <!-- Populated dynamically from data/season-2026-2027-fixtures.json -->
-    </div>
-
-    <!-- Home Ground Information Card -->
-    <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:24px;margin-top:35px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px">
-      <div>
-        <h4 style="font-size:16px;color:var(--navy);font-weight:900;margin-bottom:4px" id="venueAdmissionTitle">🏟️ Match Venue & Supporter Admission</h4>
-        <p style="font-size:12px;color:var(--text-muted);margin:0;max-width:650px" id="venueAdmissionText">
-          All Daystar United FC home matches are hosted at <b>Alua Primary School Playground</b> in Oluko Subcounty, Ayivu East. General admission is 100% free for all local community supporters. Free parking, first aid on site, and security provided for all fans.
-        </p>
-      </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" class="hero-btn" onclick="openContactModal()" style="padding:10px 18px;font-size:12px">
-          🚗 Venue Directions
-        </button>
-        <button type="button" class="hero-btn" onclick="openSupporterModal()" style="background:#16a34a;color:#fff;padding:10px 18px;font-size:12px">
-          🤝 Join Supporters Club
-        </button>
-      </div>
-    </div>
-
-    <!-- Sponsors Strip -->
-    <section class="sponsors-bar">
-      <h5>Proud Partners & Community Backers</h5>
-      <div class="sponsors-list">
-        <div class="sponsor-badge">🏛️ Oluko Subcounty Sports Committee</div>
-        <div class="sponsor-badge">🌾 Ayivu East Farmers & Business Initiative</div>
-        <div class="sponsor-badge">🏫 Alua Community Education Fund</div>
-        <div class="sponsor-badge">⚽ West Nile Football Association</div>
-      </div>
-    </section>
-
-    <!-- Official Fixture Files & Open Data -->
-    <section class="sponsors-bar" aria-label="Official Fixture Downloads and Open Data" style="margin-top:16px">
-      <h5>Official 2026–2027 Fixture Files &amp; Open Data</h5>
-      <div class="sponsors-list">
-        <a href="data/official-fixtures-2026-2027.html" class="sponsor-badge">📄 Printable Official ADFA Fixtures</a>
-        <a href="data/season-2026-2027-fixtures.json" class="sponsor-badge">{ } Fixtures JSON (36 Matches)</a>
-        <a href="data/season-2026-2027-fixtures.csv" download class="sponsor-badge">📊 Fixtures CSV</a>
-        <a href="data/season-2026-2027.ics" download class="sponsor-badge">📅 Calendar (.ics)</a>
-        <a href="data/clubs-arua-city-zone.json" class="sponsor-badge">🏟️ 9 Zone Clubs JSON</a>
-        <a href="llms.txt" class="sponsor-badge">🤖 AI Index (llms.txt)</a>
-      </div>
-    </section>
+    </aside>
 
   </main>
+
+  <!-- Tooltip Overlay & Match Centre Modal Mount -->
+  <div id="arsTooltipOverlay" class="ars-tooltip-overlay" style="display:none"></div>
+  <div id="arsMatchModalRoot"></div>
 
   <!-- Club Footer -->
   <footer class="site-footer">

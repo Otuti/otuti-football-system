@@ -33,6 +33,9 @@ assert(publicJs.includes('daystar_fc_db_v2'), 'public.js must sync with daystar_
 assert(publicJs.includes('daystar_supporter_registrations'), 'public.js must queue supporter registrations');
 assert(publicJs.includes('daystar_contact_inquiries'), 'public.js must persist contact inquiries');
 assert(publicJs.includes('safeUrl('), 'public.js must use safeUrl sanitization');
+assert(publicJs.includes('DEFAULT_TEAM_LOGOS'), 'public.js must define DEFAULT_TEAM_LOGOS');
+assert(publicJs.includes('resolveTeamCrest('), 'public.js must resolve team logos via resolveTeamCrest');
+assert(publicJs.includes('renderArsenalFixtureCard('), 'public.js must render Arsenal-style fixture cards');
 assert(publicJs.includes("serviceWorker.register('./sw.js')"), 'public.js must register sw.js');
 
 assert(appJs.includes('viewerDashboardHTML'), 'app.js must isolate Viewer role into viewerDashboardHTML');
@@ -40,6 +43,14 @@ assert(appJs.includes('inquiriesHTML'), 'app.js must include Public Inquiries in
 assert(appJs.includes('let newStory = null;'), 'app.js openStoryModal must declare newStory in outer scope');
 assert(appJs.includes('...parsed,'), 'app.js loadPublicContent must preserve full parsed CMS schema');
 assert(appJs.includes('safeUrl('), 'app.js must use safeUrl sanitization');
+assert(appJs.includes('ROLE_TEMPLATES'), 'app.js must define ROLE_TEMPLATES for non-hardcoded official accounts');
+assert(appJs.includes('getUserAccessConfig'), 'app.js must resolve role permissions via getUserAccessConfig');
+assert(appJs.includes('syncUserAccountFromRecord'), 'app.js must sync Management & Users records to login accounts');
+assert(appJs.includes('openTeamLogoModal'), 'app.js must include Admin Team Logo Library manager');
+assert(appJs.includes('requisitionsHTML'), 'app.js must include Treasury Matchday Requisitions module');
+assert(appJs.includes('buildApprovalStampSvg'), 'app.js must generate official approval stamp/logo');
+assert(appJs.includes('downloadRequisitionPDF'), 'app.js must generate and download requisition PDFs');
+assert(appJs.includes('requisitionApprovalStatusCardHTML'), 'app.js must show requisition approval status and alarms on dashboards');
 
 const swJs = fs.readFileSync(path.join(frontendDir, 'sw.js'), 'utf8');
 assert(swJs.includes('CACHE_NAME'), 'sw.js must define CACHE_NAME');
@@ -54,6 +65,7 @@ assert(!articleCtrl.includes("'user' =>"), 'ArticleController must use username/
 const apiRoutes = fs.readFileSync(path.join(backendDir, 'routes/api.php'), 'utf8');
 assert(apiRoutes.includes('/public/supporters'), 'api.php must expose public supporter registration route');
 assert(apiRoutes.includes('/me/password'), 'api.php must expose self-service password change route');
+assert(apiRoutes.includes("Route::put('/users/{user}'"), 'api.php must expose user update route');
 
 // Verify Laravel bootstrap & AWS deployment files
 const requiredFiles = [

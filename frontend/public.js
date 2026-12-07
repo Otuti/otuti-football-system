@@ -25,10 +25,77 @@ let countdownTimerId = null;
 function safeUrl(url, fallback = 'assets/daystar-crest.svg') {
   if (!url || typeof url !== 'string') return fallback;
   const trimmed = url.trim();
-  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,)/i.test(trimmed)) {
+  if (/^(https?:\/\/|\/|\.\/|assets\/|data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);(base64,|utf8,))/i.test(trimmed)) {
     return trimmed;
   }
   return fallback;
+}
+
+const DEFAULT_TEAM_LOGOS = [
+  { id: 'team_daystar', name: 'Daystar United', abbr: 'DU', color: '#071d3b', logo: 'assets/daystar-logo.png', aliases: ['Daystar United FC', 'Daystar FC', 'Daystar'] },
+  { id: 'team_mvara', name: 'Mvara Boys', abbr: 'MB', color: '#b91c1c', logo: '', aliases: [] },
+  { id: 'team_cloud9', name: 'Cloud 9', abbr: 'C9', color: '#0284c7', logo: '', aliases: [] },
+  { id: 'team_abizardi', name: 'Abi-Zardi FC', abbr: 'AZ', color: '#15803d', logo: '', aliases: [] },
+  { id: 'team_tanganyika', name: 'Tanganyika FC', abbr: 'TN', color: '#b45309', logo: '', aliases: ['Tanganyika'] },
+  { id: 'team_ediofe', name: 'Ediofe FC', abbr: 'ED', color: '#6d28d9', logo: '', aliases: [] },
+  { id: 'team_nyayia', name: 'Nyayia FC', abbr: 'NY', color: '#0f766e', logo: '', aliases: [] },
+  { id: 'team_elite', name: 'Elite Soccer', abbr: 'ES', color: '#1d4ed8', logo: '', aliases: ['Elite SC'] },
+  { id: 'team_ombaci', name: 'Ombaci SC', abbr: 'OM', color: '#be123c', logo: '', aliases: [] },
+  { id: 'team_aruahill', name: 'Arua Hill Youth', abbr: 'AHY', color: '#111827', logo: '', aliases: ['Arua Hill Youth FC'] },
+  { id: 'team_nebbi', name: 'Nebbi Central FC', abbr: 'NC', color: '#0369a1', logo: '', aliases: ['Nebbi Central'] },
+  { id: 'team_onduparaka', name: 'Onduparaka Junior', abbr: 'OJ', color: '#166534', logo: '', aliases: ['Onduparaka Junior Team'] },
+  { id: 'team_paidha', name: 'Paidha Black Angels Dev', abbr: 'PBA', color: '#334155', logo: '', aliases: [] },
+  { id: 'team_moyo', name: 'Moyo Town Council', abbr: 'MTC', color: '#9a3412', logo: '', aliases: [] }
+];
+
+function buildTeamCrestSvgDataUrl(teamName = 'FC', abbr = '', accentColor = '#071d3b') {
+  const letters = (String(abbr || '').trim() || String(teamName || 'FC')
+    .replace(/\b(fc|sc|united|youth|dev|club)\b/gi, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('') || String(teamName || 'FC').slice(0, 2)).toUpperCase().slice(0, 3);
+  const safeColor = /^#[0-9a-f]{3,8}$/i.test(String(accentColor || '')) ? accentColor : '#071d3b';
+  const safeText = letters.replace(/[^A-Z0-9]/g, '') || 'FC';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 4 L56 12 V30 C56 46 44 56 32 60 C20 56 8 46 8 30 V12 Z" fill="${safeColor}" stroke="#e2e8f0" stroke-width="2.5"/><path d="M32 9 L51 15.5 V29.5 C51 42.5 41.5 51 32 54.5 C22.5 51 13 42.5 13 29.5 V15.5 Z" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/><text x="32" y="38" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="${safeText.length > 2 ? '15' : '18'}" fill="#ffffff">${safeText}</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+function normalizeTeamKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function resolveTeamCrest(teamName, teamLogos = [], explicitLogo = '') {
+  if (explicitLogo) {
+    const safe = safeUrl(explicitLogo, '');
+    if (safe) return { name: teamName, logo: safe, abbr: '', color: '#071d3b' };
+  }
+  const list = Array.isArray(teamLogos) && teamLogos.length ? teamLogos : DEFAULT_TEAM_LOGOS;
+  const target = normalizeTeamKey(teamName);
+  const match = list.find(t => {
+    if (normalizeTeamKey(t.name) === target) return true;
+    const aliases = Array.isArray(t.aliases) ? t.aliases : [];
+    return aliases.some(a => normalizeTeamKey(a) === target);
+  }) || list.find(t => target && (target.includes(normalizeTeamKey(t.name)) || normalizeTeamKey(t.name).includes(target)));
+
+  if (match) {
+    const customLogo = match.logo ? safeUrl(match.logo, '') : '';
+    return {
+      ...match,
+      logo: customLogo || buildTeamCrestSvgDataUrl(match.name, match.abbr, match.color)
+    };
+  }
+  if (target.includes('daystar')) {
+    return { name: teamName, abbr: 'DU', color: '#071d3b', logo: 'assets/daystar-logo.png' };
+  }
+  return {
+    name: teamName,
+    abbr: '',
+    color: '#1e293b',
+    logo: buildTeamCrestSvgDataUrl(teamName, '', '#1e293b')
+  };
 }
 
 function showPublicToast(message, type = 'info') {
@@ -215,15 +282,21 @@ const DEFAULT_PUBLIC_CONTENT = {
   },
 
   fixtures: [
-    { id: 'fix_1', date: '08/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MVARA BOYS', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 1 (S/No 2)', status: 'Upcoming' },
-    { id: 'fix_2', date: '11/12/2026 · 4:00 PM', homeTeam: 'CLOUD 9', awayTeam: 'DAYSTAR UNITED', venue: 'ARUA P/S (Away)', comp: 'ADFA 5th Division · Match Day 2 (S/No 7)', status: 'Upcoming' },
-    { id: 'fix_3', date: '15/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ABI-ZARDI FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 3 (S/No 12)', status: 'Upcoming' },
-    { id: 'fix_4', date: '18/12/2026 · 4:00 PM', homeTeam: 'TANGANYIKA FC', awayTeam: 'DAYSTAR UNITED', venue: 'BARIFA (Away)', comp: 'ADFA 5th Division · Match Day 4 (S/No 16)', status: 'Upcoming' },
-    { id: 'fix_5', date: '22/12/2026 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'EDIOFE FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 5 (S/No 19)', status: 'Upcoming' },
-    { id: 'fix_6', date: '05/01/2027 · 4:00 PM', homeTeam: 'NYAYIA FC', awayTeam: 'DAYSTAR UNITED', venue: 'JIAKO P/S (Away)', comp: 'ADFA 5th Division · Match Day 6 (S/No 22)', status: 'Upcoming' },
-    { id: 'fix_7', date: '08/01/2027 · 4:00 PM', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ELITE SOCCER', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 7 (S/No 25)', status: 'Upcoming' },
-    { id: 'fix_8', date: '15/01/2027 · 4:00 PM', homeTeam: 'OMBACI SC', awayTeam: 'DAYSTAR UNITED', venue: 'ALIBA P/S (Away)', comp: 'ADFA 5th Division · Match Day 9 (S/No 33)', status: 'Upcoming' }
+    { id: 'fix_1', teamGroup: 'men', date: '08/12/2026 · 4:00 PM', isoDate: '2026-12-08', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MVARA BOYS', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 1 (S/No 2)', status: 'Upcoming', infoNote: 'Free community admission at Alua Primary School Playground. Gates open at 2:30 PM EAT.' },
+    { id: 'fix_2', teamGroup: 'men', date: '11/12/2026 · 4:00 PM', isoDate: '2026-12-11', time: '16:00', homeTeam: 'CLOUD 9', awayTeam: 'DAYSTAR UNITED', venue: 'ARUA P/S (Away)', comp: 'ADFA 5th Division · Match Day 2 (S/No 7)', status: 'Upcoming' },
+    { id: 'fix_3', teamGroup: 'men', date: '15/12/2026 · 4:00 PM', isoDate: '2026-12-15', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ABI-ZARDI FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 3 (S/No 12)', status: 'Upcoming', infoNote: 'Free entry for Oluko & Ayivu East supporters. Arrive early for academy curtain-raiser.' },
+    { id: 'fix_4', teamGroup: 'men', date: '18/12/2026 · 4:00 PM', isoDate: '2026-12-18', time: '16:00', homeTeam: 'TANGANYIKA FC', awayTeam: 'DAYSTAR UNITED', venue: 'BARIFA (Away)', comp: 'ADFA 5th Division · Match Day 4 (S/No 16)', status: 'Upcoming' },
+    { id: 'fix_5', teamGroup: 'men', date: '22/12/2026 · 4:00 PM', isoDate: '2026-12-22', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'EDIOFE FC', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 5 (S/No 19)', status: 'Upcoming', infoNote: 'Festive community matchday at Alua P/S. Supporter club registration open pitchside.' },
+    { id: 'fix_6', teamGroup: 'men', date: '05/01/2027 · 4:00 PM', isoDate: '2027-01-05', time: '16:00', homeTeam: 'NYAYIA FC', awayTeam: 'DAYSTAR UNITED', venue: 'JIAKO P/S (Away)', comp: 'ADFA 5th Division · Match Day 6 (S/No 22)', status: 'Upcoming' },
+    { id: 'fix_7', teamGroup: 'men', date: '08/01/2027 · 4:00 PM', isoDate: '2027-01-08', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ELITE SOCCER', venue: 'ALUA P/S (Home)', comp: 'ADFA 5th Division · Match Day 7 (S/No 25)', status: 'Upcoming', infoNote: 'Free admission at Alua P/S.' },
+    { id: 'fix_8', teamGroup: 'men', date: '15/01/2027 · 4:00 PM', isoDate: '2027-01-15', time: '16:00', homeTeam: 'OMBACI SC', awayTeam: 'DAYSTAR UNITED', venue: 'ALIBA P/S (Away)', comp: 'ADFA 5th Division · Match Day 9 (S/No 33)', status: 'Upcoming' },
+    { id: 'res_dec_1', teamGroup: 'men', date: '03/12/2026', isoDate: '2026-12-03', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'ARUA HILL YOUTH', score: '2 - 0', venue: 'ALUA P/S (Home)', comp: 'Club Friendly', status: 'Played', scorers: 'D. Aliga 28\', R. Otuti 79\'' },
+    { id: 'res_nov_1', teamGroup: 'men', date: 'Nov 10, 2026', isoDate: '2026-11-10', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'NEBBI CENTRAL FC', score: '2 - 1', venue: 'ALUA P/S (Home)', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 74\', E. Drani 88\'' },
+    { id: 'res_nov_2', teamGroup: 'men', date: 'Nov 03, 2026', isoDate: '2026-11-03', time: '16:00', homeTeam: 'PAIDHA BLACK ANGELS DEV', awayTeam: 'DAYSTAR UNITED', score: '0 - 1', venue: 'Zombo District Ground', comp: 'West Nile Regional League', status: 'Played', scorers: 'R. Otuti 52\'' },
+    { id: 'res_oct_1', teamGroup: 'men', date: 'Oct 15, 2026', isoDate: '2026-10-15', time: '16:00', homeTeam: 'DAYSTAR UNITED', awayTeam: 'MOYO TOWN COUNCIL', score: '3 - 0', venue: 'ALUA P/S (Home)', comp: 'West Nile Regional League', status: 'Played', scorers: 'D. Aliga 14\', 68\', R. Otuti 81\'' }
   ],
+
+  teamLogos: DEFAULT_TEAM_LOGOS,
 
   venueAdmission: {
     title: '🏟️ Match Venue & Supporter Admission',
@@ -430,6 +503,7 @@ function getPublicContent() {
       matchCenter: parsed.matchCenter || DEFAULT_PUBLIC_CONTENT.matchCenter,
       latestResult: parsed.latestResult || DEFAULT_PUBLIC_CONTENT.latestResult,
       fixtures: parsed.fixtures || DEFAULT_PUBLIC_CONTENT.fixtures,
+      teamLogos: (Array.isArray(parsed.teamLogos) && parsed.teamLogos.length) ? parsed.teamLogos : DEFAULT_PUBLIC_CONTENT.teamLogos,
       venueAdmission: parsed.venueAdmission || DEFAULT_PUBLIC_CONTENT.venueAdmission,
       standings: parsed.standings || DEFAULT_PUBLIC_CONTENT.standings,
       squad: parsed.squad || DEFAULT_PUBLIC_CONTENT.squad,
@@ -608,98 +682,633 @@ function renderNewsPage() {
 }
 
 /**
- * 3. Dedicated Fixtures & Results Page (fixtures.html)
+ * 3. Dedicated Fixtures & Results Page (fixtures.html — Arsenal-Style Layout)
  */
-let currentFixtureFilter = 'all';
+const ARS_MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const ARS_WEEKDAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+const arsFixturesState = {
+  teamGroup: 'men',
+  viewMode: 'list',
+  selectedTeam: 'daystar',
+  selectedComp: 'all',
+  selectedSeason: '2026/2027',
+  selectedMonth: null, // { year, month, mode: 'fixtures' | 'results' | 'all' }
+  mobileFiltersOpen: false,
+  openPopoverId: null,
+  zoneFixturesLoaded: false,
+  zoneFixtures: []
+};
+
+function parseFixtureDateMeta(f) {
+  let dObj = null;
+  if (f?.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(f.isoDate)) {
+    const [y, m, d] = f.isoDate.split('-').map(Number);
+    dObj = new Date(y, m - 1, d);
+  } else {
+    const raw = String(f?.date || '').trim();
+    const datePart = raw.split('·')[0].trim();
+    const dmy = datePart.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmy) {
+      dObj = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+    } else {
+      const parsed = Date.parse(datePart);
+      if (!isNaN(parsed)) dObj = new Date(parsed);
+    }
+  }
+
+  let time24 = f?.time || '';
+  if (!time24) {
+    const tm = String(f?.date || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (tm) {
+      let hh = parseInt(tm[1], 10);
+      const mm = tm[2];
+      const ap = (tm[3] || '').toUpperCase();
+      if (ap === 'PM' && hh < 12) hh += 12;
+      if (ap === 'AM' && hh === 12) hh = 0;
+      time24 = `${String(hh).padStart(2, '0')}:${mm}`;
+    } else {
+      time24 = '16:00';
+    }
+  }
+
+  if (!dObj || isNaN(dObj.getTime())) {
+    const now = new Date();
+    return {
+      year: now.getFullYear(),
+      month: now.getMonth(),
+      day: now.getDate(),
+      isoDate: '',
+      time24,
+      headerDateLabel: String(f?.date || 'TBD').toUpperCase(),
+      sortKey: 0
+    };
+  }
+
+  const year = dObj.getFullYear();
+  const month = dObj.getMonth();
+  const day = dObj.getDate();
+  const isoDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const headerDateLabel = `${ARS_WEEKDAY_NAMES[dObj.getDay()]} ${ARS_MONTH_NAMES[month]} ${day}`;
+  return {
+    year,
+    month,
+    day,
+    isoDate,
+    time24,
+    headerDateLabel,
+    sortKey: dObj.getTime()
+  };
+}
+
+function getCompetitionBadgeSvg(comp) {
+  const c = String(comp || '').toLowerCase();
+  if (c.includes('friendly')) {
+    return `<svg viewBox="0 0 36 28" aria-label="Club Friendly"><circle cx="18" cy="14" r="11" fill="#071d3b" stroke="#c8001a" stroke-width="2"/><text x="18" y="17.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#ffffff" font-family="Inter,Arial,sans-serif">CF</text></svg>`;
+  }
+  if (c.includes('cup')) {
+    return `<svg viewBox="0 0 36 28" aria-label="Cup Competition"><path d="M10 5 H26 V12 C26 17 22.5 20.5 18 21.5 C13.5 20.5 10 17 10 12 Z" fill="#c8001a"/><rect x="16" y="21" width="4" height="3" fill="#111111"/><rect x="12" y="24" width="12" height="2.5" rx="1" fill="#111111"/></svg>`;
+  }
+  return `<svg viewBox="0 0 36 28" aria-label="ADFA League"><path d="M18 2 L31 6.5 V14.5 C31 20.5 25 25 18 26.5 C11 25 5 20.5 5 14.5 V6.5 Z" fill="#111111"/><path d="M18 5 L27.5 8.5 V14.5 C27.5 18.8 23 22 18 23.3 C13 22 8.5 18.8 8.5 14.5 V8.5 Z" fill="#c8001a"/><circle cx="18" cy="14" r="4.2" fill="#ffffff"/></svg>`;
+}
+
+function getActiveMonthList(allMatches) {
+  const now = new Date();
+  const curY = now.getFullYear();
+  const curM = now.getMonth();
+
+  // Base season timeline around current month (matches Arsenal's SEP..MAY with split current month)
+  const baseMonths = [
+    { year: 2026, month: 8 },
+    { year: 2026, month: 9 },
+    { year: 2026, month: 10 },
+    { year: 2026, month: 11 },
+    { year: 2027, month: 0 },
+    { year: 2027, month: 1 },
+    { year: 2027, month: 2 },
+    { year: 2027, month: 3 },
+    { year: 2027, month: 4 }
+  ];
+
+  const seenYm = new Set(baseMonths.map(x => `${x.year}-${x.month}`));
+  allMatches.forEach(m => {
+    const key = `${m._meta.year}-${m._meta.month}`;
+    if (!seenYm.has(key)) {
+      seenYm.add(key);
+      baseMonths.push({ year: m._meta.year, month: m._meta.month });
+    }
+  });
+  baseMonths.sort((a, b) => (a.year * 12 + a.month) - (b.year * 12 + b.month));
+
+  const tabs = [];
+  baseMonths.forEach(({ year, month }) => {
+    if (year === curY && month === curM) {
+      tabs.push({ year, month, mode: 'results', labelTop: ARS_MONTH_NAMES[month], labelBottom: 'Results', isSplit: true });
+      tabs.push({ year, month, mode: 'fixtures', labelTop: ARS_MONTH_NAMES[month], labelBottom: 'Fixtures', isSplit: true });
+    } else {
+      tabs.push({ year, month, mode: 'all', labelTop: ARS_MONTH_NAMES[month], labelBottom: String(year), isSplit: false });
+    }
+  });
+  return tabs;
+}
+
+function ensureZoneFixturesLoaded() {
+  if (arsFixturesState.zoneFixturesLoaded) return;
+  arsFixturesState.zoneFixturesLoaded = true;
+  fetch('data/season-2026-2027-fixtures.json')
+    .then(r => (r.ok ? r.json() : null))
+    .then(schedule => {
+      if (!schedule || !Array.isArray(schedule.fixtures)) return;
+      arsFixturesState.zoneFixtures = schedule.fixtures.map(m => ({
+        id: `zone_${m.sno}`,
+        teamGroup: 'men',
+        isoDate: m.date,
+        time: '16:00',
+        date: `${m.displayDate || m.date} · ${m.time || '4:00 PM'}`,
+        comp: `ADFA 5th Division · Match Day ${m.matchday || 1}`,
+        homeTeam: m.home,
+        awayTeam: m.away,
+        venue: m.venue,
+        status: 'Upcoming',
+        matchdayLabel: `MD ${m.matchday || 1}`,
+        isZoneRecord: true
+      }));
+      if (arsFixturesState.selectedTeam === 'all') {
+        renderFixturesPage();
+      }
+    })
+    .catch(() => {});
+}
+
+function buildUnifiedFixtures(data) {
+  const cmsFixtures = (data.fixtures || []).map(f => ({
+    ...f,
+    teamGroup: f.teamGroup || 'men',
+    _meta: parseFixtureDateMeta(f)
+  }));
+
+  if (arsFixturesState.selectedTeam === 'all' && arsFixturesState.zoneFixtures.length) {
+    const existingKeys = new Set(cmsFixtures.map(f => `${f._meta.isoDate}|${normalizeTeamKey(f.homeTeam)}|${normalizeTeamKey(f.awayTeam)}`));
+    const extras = arsFixturesState.zoneFixtures
+      .map(z => ({ ...z, _meta: parseFixtureDateMeta(z) }))
+      .filter(z => !existingKeys.has(`${z._meta.isoDate}|${normalizeTeamKey(z.homeTeam)}|${normalizeTeamKey(z.awayTeam)}`));
+    return [...cmsFixtures, ...extras];
+  }
+  return cmsFixtures;
+}
+
+function renderArsenalFixtureCard(f, teamLogos) {
+  const homeCrest = resolveTeamCrest(f.homeTeam, teamLogos, f.homeLogo);
+  const awayCrest = resolveTeamCrest(f.awayTeam, teamLogos, f.awayLogo);
+  const isPlayed = f.status === 'Played';
+  const isDaystarHome = String(f.homeTeam || '').toLowerCase().includes('daystar');
+  const isDaystarAway = String(f.awayTeam || '').toLowerCase().includes('daystar');
+  const isHomeVenue = isDaystarHome || String(f.venue || '').toLowerCase().includes('(home)') || String(f.venue || '').toLowerCase().includes('alua');
+  const centerValue = isPlayed ? (f.score || '0 - 0') : (f._meta.time24 || '16:00');
+  const cleanVenue = String(f.venue || 'Alua Primary School Playground').replace(/\s*\((Home|Away)\)\s*/gi, '').trim();
+  const mdTag = f.matchdayLabel || (String(f.comp || '').match(/Match\s*Day\s*\d+/i)?.[0]?.toUpperCase() || '');
+  const infoText = f.infoNote || 'General supporter admission is free at Alua Primary School Playground. Gates open at 2:30 PM EAT.';
+  const isPopoverOpen = arsFixturesState.openPopoverId === f.id;
+
+  let footerHtml = '';
+  if (isPlayed) {
+    footerHtml = `
+      <div class="ars-card-footer">
+        <button type="button" class="ars-cta-pill red" onclick="openArsenalMatchModal('${escapeHtml(f.id)}')">MATCH CENTRE</button>
+      </div>`;
+  } else if (isHomeVenue) {
+    footerHtml = `
+      <div class="ars-card-footer">
+        <button type="button" class="ars-cta-pill red" onclick="openArsenalMatchModal('${escapeHtml(f.id)}')">MATCHDAY INFO</button>
+        <button type="button" class="ars-cta-pill lavender" onclick="openContactModal()">VENUE &amp; DIRECTIONS</button>
+        <button type="button" class="ars-info-btn" onclick="toggleArsenalInfoPopover('${escapeHtml(f.id)}')" aria-label="Matchday admission information">
+          i
+          <span class="ars-info-dot" aria-hidden="true"></span>
+        </button>
+        ${isPopoverOpen ? `
+          <div class="ars-info-popover" role="dialog" aria-label="Matchday Note">
+            <button type="button" class="ars-info-popover-close" onclick="closeArsenalInfoPopover()" aria-label="Close">×</button>
+            ${escapeHtml(infoText)}
+          </div>` : ''}
+      </div>`;
+  } else {
+    footerHtml = `
+      <div class="ars-card-footer">
+        <button type="button" class="ars-cta-pill red" onclick="openArsenalMatchModal('${escapeHtml(f.id)}')">MATCH INFO</button>
+        <button type="button" class="ars-cta-pill lavender" onclick="openArsenalMatchModal('${escapeHtml(f.id)}')">AWAY VENUE</button>
+      </div>`;
+  }
+
+  return `
+    <article class="ars-fixture-card">
+      <div class="ars-card-header">
+        <div class="ars-comp-badge">${getCompetitionBadgeSvg(f.comp)}</div>
+        <div class="ars-header-center">
+          <h3>${escapeHtml(f._meta.headerDateLabel)}</h3>
+          <p>${escapeHtml(cleanVenue)}</p>
+        </div>
+        <div class="ars-header-right">${escapeHtml(mdTag)}</div>
+      </div>
+      <div class="ars-card-scoreline">
+        <div class="ars-team-block home">
+          <span class="ars-team-name ${isDaystarHome ? 'is-daystar' : ''}">${escapeHtml(f.homeTeam)}</span>
+          <img src="${escapeHtml(homeCrest.logo)}" alt="${escapeHtml(f.homeTeam)} Crest" class="ars-team-crest">
+        </div>
+        <div class="ars-center-pill">${escapeHtml(centerValue)}</div>
+        <div class="ars-team-block away">
+          <img src="${escapeHtml(awayCrest.logo)}" alt="${escapeHtml(f.awayTeam)} Crest" class="ars-team-crest">
+          <span class="ars-team-name ${isDaystarAway ? 'is-daystar' : ''}">${escapeHtml(f.awayTeam)}</span>
+        </div>
+      </div>
+      ${footerHtml}
+    </article>`;
+}
+
+function renderArsenalCalendarGrid(matchesInMonth, year, month, mode, teamLogos) {
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0..Sun=6
+  const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+  const byIso = new Map();
+  matchesInMonth.forEach(m => {
+    if (!m._meta.isoDate) return;
+    if (!byIso.has(m._meta.isoDate)) byIso.set(m._meta.isoDate, []);
+    byIso.get(m._meta.isoDate).push(m);
+  });
+
+  const cells = [];
+  for (let i = 0; i < totalCells; i++) {
+    const dayNum = i - startOffset + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      cells.push(`<div class="ars-cal-cell outside"></div>`);
+      continue;
+    }
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+    const isToday = iso === todayIso;
+    const dayMatches = byIso.get(iso) || [];
+    const primary = dayMatches[0];
+
+    if (primary) {
+      const isDaystarHome = String(primary.homeTeam || '').toLowerCase().includes('daystar');
+      const oppName = isDaystarHome ? primary.awayTeam : primary.homeTeam;
+      const oppLogo = isDaystarHome ? primary.awayLogo : primary.homeLogo;
+      const oppCrest = resolveTeamCrest(oppName, teamLogos, oppLogo);
+      const isPlayed = primary.status === 'Played';
+      const haTag = isDaystarHome ? 'H' : 'A';
+      const dimOutsideSplit = (mode === 'results' && !isPlayed) || (mode === 'fixtures' && isPlayed);
+
+      cells.push(`
+        <div class="ars-cal-cell ${isToday ? 'is-today' : ''}" style="${dimOutsideSplit ? 'opacity:0.42' : ''}">
+          <div class="ars-cal-num">${dayNum}</div>
+          <button type="button" class="ars-cal-match-btn" onclick="openArsenalMatchModal('${escapeHtml(primary.id)}')" title="${escapeHtml(primary.homeTeam)} vs ${escapeHtml(primary.awayTeam)}">
+            <img src="${escapeHtml(oppCrest.logo)}" alt="${escapeHtml(oppName)}">
+            ${isPlayed
+              ? `<span class="ars-cal-score">${escapeHtml(primary.score || 'FT')}</span>`
+              : `<span class="ars-cal-time">${escapeHtml(primary._meta.time24 || '16:00')}</span>`}
+            <span class="ars-cal-ha">${haTag}${dayMatches.length > 1 ? ` (+${dayMatches.length - 1})` : ''}</span>
+          </button>
+        </div>`);
+    } else {
+      cells.push(`
+        <div class="ars-cal-cell ${isToday ? 'is-today' : ''}">
+          <div class="ars-cal-num">${dayNum}</div>
+        </div>`);
+    }
+  }
+
+  return `
+    <div class="ars-calendar-wrap">
+      <div class="ars-calendar-weekdays">
+        <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+      </div>
+      <div class="ars-calendar-grid" role="grid">
+        ${cells.join('')}
+      </div>
+    </div>`;
+}
 
 function renderFixturesPage() {
   const data = getPublicContent();
   const listEl = document.getElementById('fixturesListContainer');
   if (!listEl) return;
 
-  const fixtures = data.fixtures || [];
-  const upcoming = fixtures.filter(f => f.status === 'Upcoming');
-  const played = fixtures.filter(f => f.status === 'Played');
+  ensureZoneFixturesLoaded();
+  const teamLogos = data.teamLogos || DEFAULT_TEAM_LOGOS;
 
-  let filteredUpcoming = upcoming;
-  let filteredPlayed = played;
+  // Wire top MEN / WOMEN / ACADEMY bar
+  document.querySelectorAll('.ars-team-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.teamGroup === arsFixturesState.teamGroup);
+    btn.onclick = () => {
+      arsFixturesState.teamGroup = btn.dataset.teamGroup || 'men';
+      arsFixturesState.openPopoverId = null;
+      renderFixturesPage();
+    };
+  });
 
-  if (currentFixtureFilter === 'upcoming') {
-    filteredPlayed = [];
-  } else if (currentFixtureFilter === 'results') {
-    filteredUpcoming = [];
+  const allUnified = buildUnifiedFixtures(data).filter(f => (f.teamGroup || 'men') === arsFixturesState.teamGroup);
+
+  // Filter by team & competition
+  const compSet = Array.from(new Set(allUnified.map(f => f.comp).filter(Boolean)));
+  const filteredMatches = allUnified.filter(f => {
+    if (arsFixturesState.selectedTeam === 'daystar') {
+      const involvesDaystar = String(f.homeTeam || '').toLowerCase().includes('daystar') || String(f.awayTeam || '').toLowerCase().includes('daystar');
+      if (!involvesDaystar) return false;
+    }
+    if (arsFixturesState.selectedComp !== 'all' && f.comp !== arsFixturesState.selectedComp) return false;
+    return true;
+  });
+
+  const monthTabs = getActiveMonthList(filteredMatches);
+  if (!arsFixturesState.selectedMonth) {
+    const now = new Date();
+    const curFixturesTab = monthTabs.find(t => t.year === now.getFullYear() && t.month === now.getMonth() && t.mode === 'fixtures');
+    const firstWithData = monthTabs.find(t => filteredMatches.some(m => m._meta.year === t.year && m._meta.month === t.month));
+    arsFixturesState.selectedMonth = curFixturesTab || firstWithData || monthTabs[0];
   }
 
+  const selM = arsFixturesState.selectedMonth;
+  const activeTabIdx = monthTabs.findIndex(t => t.year === selM.year && t.month === selM.month && t.mode === selM.mode);
+  const currentTab = activeTabIdx >= 0 ? monthTabs[activeTabIdx] : monthTabs[0];
+
+  const monthMatches = filteredMatches
+    .filter(m => m._meta.year === currentTab.year && m._meta.month === currentTab.month)
+    .filter(m => {
+      if (arsFixturesState.viewMode === 'calendar') return true;
+      if (currentTab.mode === 'results') return m.status === 'Played';
+      if (currentTab.mode === 'fixtures') return m.status !== 'Played';
+      return true;
+    })
+    .sort((a, b) => currentTab.mode === 'results' ? (b._meta.sortKey - a._meta.sortKey) : (a._meta.sortKey - b._meta.sortKey));
+
+  const compOptionsHtml = compSet.map(c => `<option value="${escapeHtml(c)}" ${arsFixturesState.selectedComp === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+
   listEl.innerHTML = `
-    <!-- Interactive Fixture Filter Tabs -->
-    <div class="fixture-filter-tabs">
-      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'all' ? 'active' : ''}" onclick="setFixtureFilter('all')">
-        ⚽ All Matches (${fixtures.length})
+    <!-- Row 1: Pill Switcher + Comboboxes -->
+    <div class="ars-controls-top">
+      <div class="ars-pill-switch" role="radiogroup" aria-label="Match Center Sections">
+        <button type="button" class="ars-pill-item active">FIXTURES</button>
+        <a href="standings.html" class="ars-pill-item">TABLES</a>
+        <a href="squad.html" class="ars-pill-item">PLAYERS</a>
+      </div>
+
+      <button type="button" class="ars-mobile-filter-btn" onclick="toggleArsMobileFilters()">
+        <span>FILTERS</span>
+        <span>${arsFixturesState.mobileFiltersOpen ? '▲' : '▼'}</span>
       </button>
-      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'upcoming' ? 'active' : ''}" onclick="setFixtureFilter('upcoming')">
-        📅 Upcoming Fixtures (${upcoming.length})
-      </button>
-      <button type="button" class="fixture-tab-btn ${currentFixtureFilter === 'results' ? 'active' : ''}" onclick="setFixtureFilter('results')">
-        🏁 Results & Scores (${played.length})
-      </button>
+
+      <div class="ars-select-group ${arsFixturesState.mobileFiltersOpen ? 'open-mobile' : ''}">
+        <div class="ars-select-wrap">
+          <select class="ars-select team-select" id="arsTeamFilterSelect" aria-label="Select Team">
+            <option value="daystar" ${arsFixturesState.selectedTeam === 'daystar' ? 'selected' : ''}>Daystar United</option>
+            <option value="all" ${arsFixturesState.selectedTeam === 'all' ? 'selected' : ''}>All Zone Clubs</option>
+          </select>
+        </div>
+        <div class="ars-select-wrap">
+          <select class="ars-select comp-select" id="arsCompFilterSelect" aria-label="Select Competition">
+            <option value="all">All Competitions</option>
+            ${compOptionsHtml}
+          </select>
+        </div>
+        <div class="ars-select-wrap">
+          <select class="ars-select season-select" id="arsSeasonFilterSelect" aria-label="Select Season">
+            <option value="2026/2027" ${arsFixturesState.selectedSeason === '2026/2027' ? 'selected' : ''}>2026/2027</option>
+            <option value="all" ${arsFixturesState.selectedSeason === 'all' ? 'selected' : ''}>All Seasons</option>
+          </select>
+        </div>
+      </div>
     </div>
 
-    ${filteredUpcoming.length ? `
-      <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:20px 0 14px;border-bottom:2px solid var(--red);padding-bottom:6px">
-        📅 Daystar United FC — 2026/2027 Official Fixtures (ADFA Arua City Zone 5th Division)
-      </h3>
-      ${filteredUpcoming.map(f => {
-        const isDaystarHome = String(f.homeTeam || '').toUpperCase().includes('DAYSTAR');
-        const isDaystarAway = String(f.awayTeam || '').toUpperCase().includes('DAYSTAR');
-        return `
-        <div class="fixture-row-card">
-          <div class="fixture-date-box">
-            <b>${escapeHtml(f.date)}</b>
-            <span>${escapeHtml(f.comp)}</span>
-          </div>
-          <div class="fixture-teams-box">
-            <span style="${isDaystarHome ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.homeTeam)}</span>
-            <span style="background:var(--red);color:#fff;font-size:10px;padding:3px 8px;border-radius:4px">VS</span>
-            <span style="${isDaystarAway ? 'font-weight:900;color:var(--navy)' : ''}">${escapeHtml(f.awayTeam)}</span>
-          </div>
-          <div class="fixture-venue-box">
-            <b>📍 ${escapeHtml(f.venue)}</b>
-            <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px">Official Kickoff · 4:00 PM EAT</div>
-          </div>
-        </div>
-      `;
-      }).join('')}
-    ` : ''}
+    <!-- Row 2: Full-Width List View / Calendar View Toggle -->
+    <div class="ars-view-toggle" role="tablist" aria-label="Fixtures Display Mode">
+      <button type="button" class="ars-view-btn ${arsFixturesState.viewMode === 'list' ? 'active' : ''}" onclick="setArsViewMode('list')">LIST VIEW</button>
+      <button type="button" class="ars-view-btn ${arsFixturesState.viewMode === 'calendar' ? 'active' : ''}" onclick="setArsViewMode('calendar')">CALENDAR VIEW</button>
+    </div>
 
-    ${filteredPlayed.length ? `
-      <h3 style="font-size:18px;font-weight:900;color:var(--navy);margin:32px 0 14px;border-bottom:2px solid var(--navy);padding-bottom:6px">
-        🏁 Recent Match Results & Scorecards
-      </h3>
-      ${filteredPlayed.map(f => `
-        <div class="fixture-row-card">
-          <div class="fixture-date-box">
-            <b>${escapeHtml(f.date)}</b>
-            <span style="color:var(--gold);font-weight:700">FULL TIME</span>
-          </div>
-          <div class="fixture-teams-box">
-            <span style="${f.homeTeam.includes('Daystar') ? 'color:var(--red);font-weight:900' : ''}">${escapeHtml(f.homeTeam)}</span>
-            <span class="score-pill">${escapeHtml(f.score)}</span>
-            <span style="${f.awayTeam.includes('Daystar') ? 'color:var(--red);font-weight:900' : ''}">${escapeHtml(f.awayTeam)}</span>
-          </div>
-          <div class="fixture-venue-box">
-            <b>${escapeHtml(f.scorers || 'Match Completed')}</b>
-            <div>${escapeHtml(f.venue)}</div>
-          </div>
-        </div>
-      `).join('')}
-    ` : ''}
+    <!-- Row 3: Horizontal Month Carousel -->
+    <div class="ars-month-bar" role="navigation" aria-label="Month Selector">
+      <button type="button" class="ars-month-arrow" id="arsMonthPrevBtn" ${activeTabIdx <= 0 ? 'disabled' : ''} aria-label="Previous Month">‹</button>
+      <div class="ars-month-scroll" id="arsMonthScroll">
+        ${monthTabs.map((t, idx) => {
+          const isActive = idx === activeTabIdx;
+          const isSplitSibling = !isActive && t.isSplit;
+          return `
+            <button type="button" class="ars-month-tile ${isActive ? 'active' : isSplitSibling ? 'split-inactive' : ''}" data-month-idx="${idx}">
+              <b>${escapeHtml(t.labelTop)}</b>
+              <span>${escapeHtml(t.labelBottom)}</span>
+            </button>`;
+        }).join('')}
+      </div>
+      <button type="button" class="ars-month-arrow" id="arsMonthNextBtn" ${activeTabIdx >= monthTabs.length - 1 ? 'disabled' : ''} aria-label="Next Month">›</button>
+    </div>
+
+    <!-- Match Cards or Calendar Grid -->
+    ${arsFixturesState.viewMode === 'calendar'
+      ? renderArsenalCalendarGrid(monthMatches, currentTab.year, currentTab.month, currentTab.mode, teamLogos)
+      : (monthMatches.length
+          ? `<div class="ars-cards-list">${monthMatches.map(f => renderArsenalFixtureCard(f, teamLogos)).join('')}</div>`
+          : `<div class="ars-empty-month">
+               <b>No ${currentTab.mode === 'results' ? 'results' : 'fixtures'} scheduled in ${escapeHtml(currentTab.labelTop)} ${escapeHtml(currentTab.labelBottom)}</b>
+               <p>Select another month above or switch the team filter to view more matches.</p>
+               ${arsFixturesState.teamGroup !== 'men'
+                 ? `<button type="button" class="ars-cta-pill red" onclick="document.querySelector('[data-team-group=\\'men\\']')?.click()">VIEW MEN'S FIXTURES</button>`
+                 : `<button type="button" class="ars-cta-pill lavender" onclick="jumpToNextActiveMonth()">JUMP TO NEXT MATCH</button>`}
+             </div>`)}
+
+    <p class="ars-disclaimer">
+      Please note, fixtures, dates, and kick-off times are subject to change.<br>
+      All times are shown in your local time (EAT).
+    </p>
   `;
+
+  // Bind dropdowns & month buttons
+  document.getElementById('arsTeamFilterSelect')?.addEventListener('change', (e) => {
+    arsFixturesState.selectedTeam = e.target.value;
+    arsFixturesState.openPopoverId = null;
+    renderFixturesPage();
+  });
+  document.getElementById('arsCompFilterSelect')?.addEventListener('change', (e) => {
+    arsFixturesState.selectedComp = e.target.value;
+    arsFixturesState.openPopoverId = null;
+    renderFixturesPage();
+  });
+  document.getElementById('arsSeasonFilterSelect')?.addEventListener('change', (e) => {
+    arsFixturesState.selectedSeason = e.target.value;
+    renderFixturesPage();
+  });
+
+  document.querySelectorAll('.ars-month-tile').forEach(btn => {
+    btn.onclick = () => {
+      const idx = Number(btn.dataset.monthIdx);
+      if (!isNaN(idx) && monthTabs[idx]) {
+        arsFixturesState.selectedMonth = monthTabs[idx];
+        arsFixturesState.openPopoverId = null;
+        renderFixturesPage();
+      }
+    };
+  });
+
+  document.getElementById('arsMonthPrevBtn')?.addEventListener('click', () => {
+    if (activeTabIdx > 0) {
+      arsFixturesState.selectedMonth = monthTabs[activeTabIdx - 1];
+      renderFixturesPage();
+    }
+  });
+  document.getElementById('arsMonthNextBtn')?.addEventListener('click', () => {
+    if (activeTabIdx < monthTabs.length - 1) {
+      arsFixturesState.selectedMonth = monthTabs[activeTabIdx + 1];
+      renderFixturesPage();
+    }
+  });
+
+  // Scroll active month into center smoothly
+  const activeTile = listEl.querySelector('.ars-month-tile.active');
+  if (activeTile) {
+    activeTile.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+  }
+
+  // Sync tooltip backdrop overlay
+  const overlay = document.getElementById('arsTooltipOverlay');
+  if (overlay) {
+    overlay.style.display = arsFixturesState.openPopoverId ? 'block' : 'none';
+    overlay.onclick = closeArsenalInfoPopover;
+  }
 
   renderSharedWidgets(data);
 }
 
+function setArsViewMode(mode) {
+  arsFixturesState.viewMode = mode;
+  arsFixturesState.openPopoverId = null;
+  renderFixturesPage();
+}
+
+function toggleArsMobileFilters() {
+  arsFixturesState.mobileFiltersOpen = !arsFixturesState.mobileFiltersOpen;
+  renderFixturesPage();
+}
+
+function toggleArsenalInfoPopover(fixtureId) {
+  arsFixturesState.openPopoverId = arsFixturesState.openPopoverId === fixtureId ? null : fixtureId;
+  renderFixturesPage();
+}
+
+function closeArsenalInfoPopover() {
+  arsFixturesState.openPopoverId = null;
+  renderFixturesPage();
+}
+
+function jumpToNextActiveMonth() {
+  const data = getPublicContent();
+  const all = buildUnifiedFixtures(data).filter(f => (f.teamGroup || 'men') === arsFixturesState.teamGroup);
+  const firstUpcoming = all.find(f => f.status !== 'Played') || all[0];
+  if (firstUpcoming) {
+    const m = firstUpcoming._meta;
+    const now = new Date();
+    const isCur = m.year === now.getFullYear() && m.month === now.getMonth();
+    arsFixturesState.selectedMonth = {
+      year: m.year,
+      month: m.month,
+      mode: isCur ? (firstUpcoming.status === 'Played' ? 'results' : 'fixtures') : 'all'
+    };
+    renderFixturesPage();
+  }
+}
+
+function openArsenalMatchModal(fixtureId) {
+  const data = getPublicContent();
+  const teamLogos = data.teamLogos || DEFAULT_TEAM_LOGOS;
+  const all = buildUnifiedFixtures(data);
+  const f = all.find(x => x.id === fixtureId);
+  const mount = document.getElementById('arsMatchModalRoot');
+  if (!f || !mount) return;
+
+  const homeCrest = resolveTeamCrest(f.homeTeam, teamLogos, f.homeLogo);
+  const awayCrest = resolveTeamCrest(f.awayTeam, teamLogos, f.awayLogo);
+  const isPlayed = f.status === 'Played';
+
+  mount.innerHTML = `
+    <div class="ars-modal-backdrop" onclick="if(event.target===this) closeArsenalMatchModal()">
+      <div class="ars-modal-box" role="dialog" aria-modal="true" aria-label="Match Centre">
+        <div class="ars-modal-head">
+          <h3>${isPlayed ? '🏁 Match Centre Scorecard' : '⚽ Matchday Details'}</h3>
+          <button type="button" class="ars-modal-close" onclick="closeArsenalMatchModal()" aria-label="Close">×</button>
+        </div>
+        <div class="ars-modal-body">
+          <div style="text-align:center;font-size:12px;font-weight:700;color:#6e727a;margin-bottom:14px">
+            ${escapeHtml(f.comp)} · ${escapeHtml(f._meta.headerDateLabel)}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;padding:18px;background:#f8f9fb;border-radius:8px;border:1px solid #e2e2e6">
+            <div style="text-align:center">
+              <img src="${escapeHtml(homeCrest.logo)}" alt="${escapeHtml(f.homeTeam)}" style="width:62px;height:62px;object-fit:contain;margin:0 auto 8px;display:block">
+              <strong style="font-size:15px;color:#111111">${escapeHtml(f.homeTeam)}</strong>
+            </div>
+            <div class="ars-center-pill" style="background:#ffffff;border:1px solid #dcdce0">
+              ${escapeHtml(isPlayed ? (f.score || '0 - 0') : (f._meta.time24 || '16:00'))}
+            </div>
+            <div style="text-align:center">
+              <img src="${escapeHtml(awayCrest.logo)}" alt="${escapeHtml(f.awayTeam)}" style="width:62px;height:62px;object-fit:contain;margin:0 auto 8px;display:block">
+              <strong style="font-size:15px;color:#111111">${escapeHtml(f.awayTeam)}</strong>
+            </div>
+          </div>
+          <div style="margin-top:16px;font-size:13px;color:#111111;display:grid;gap:8px">
+            <div><b>📍 Venue:</b> ${escapeHtml(f.venue || 'Alua Primary School Playground')}</div>
+            ${isPlayed
+              ? `<div><b>⚽ Goalscorers &amp; Notes:</b> ${escapeHtml(f.scorers || 'Match concluded')}</div>`
+              : `<div><b>🕒 Kickoff:</b> ${escapeHtml(f.date)} (EAT)</div>`}
+            ${f.infoNote ? `<div style="background:#fff5f5;border-left:3px solid #c8001a;padding:10px 12px;border-radius:4px;font-size:12px">${escapeHtml(f.infoNote)}</div>` : ''}
+          </div>
+          <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+            <button type="button" class="ars-cta-pill lavender" onclick="closeArsenalMatchModal()">CLOSE</button>
+            ${!isPlayed ? `<button type="button" class="ars-cta-pill red" onclick="closeArsenalMatchModal(); openSupporterModal();">JOIN FANS CLUB</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function closeArsenalMatchModal() {
+  const mount = document.getElementById('arsMatchModalRoot');
+  if (mount) mount.innerHTML = '';
+}
+
+function downloadDaystarCalendarIcs() {
+  const data = getPublicContent();
+  const upcoming = buildUnifiedFixtures(data).filter(f => f.status !== 'Played' && f._meta.isoDate);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Daystar United FC//Fixtures Calendar//EN',
+    'X-WR-CALNAME:Daystar United FC Fixtures'
+  ];
+  upcoming.forEach(f => {
+    const dt = f._meta.isoDate.replace(/-/g, '');
+    const hhmm = (f._meta.time24 || '16:00').replace(':', '') + '00';
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${f.id}@daystarunitedfc.top`);
+    lines.push(`DTSTART:${dt}T${hhmm}`);
+    lines.push(`SUMMARY:${f.homeTeam} vs ${f.awayTeam}`);
+    lines.push(`DESCRIPTION:${f.comp || 'Daystar United FC Match'}`);
+    lines.push(`LOCATION:${f.venue || 'Alua Primary School Playground'}`);
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'daystar-united-fixtures.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showPublicToast('Downloaded Daystar United FC calendar (.ics)!', 'success');
+}
+
 function setFixtureFilter(filter) {
-  currentFixtureFilter = filter;
+  arsFixturesState.viewMode = 'list';
   renderFixturesPage();
 }
 
@@ -1010,6 +1619,7 @@ function filterAcademyScholars(cat, btn) {
 function renderSharedWidgets(data) {
   // Match Center details
   const mc = data.matchCenter;
+  const teamLogos = data.teamLogos || DEFAULT_TEAM_LOGOS;
   if (mc) {
     const badgeEl = document.getElementById('nextMatchBadge');
     if (badgeEl) badgeEl.textContent = mc.badge || 'MATCHDAY 15';
@@ -1020,11 +1630,26 @@ function renderSharedWidgets(data) {
     const homeB = document.querySelector('.teams-clash .team-side:first-child b');
     if (homeB) homeB.textContent = mc.homeTeam || 'Daystar United';
 
+    const homeImg = document.querySelector('.teams-clash .team-side:first-child img');
+    if (homeImg) {
+      homeImg.src = resolveTeamCrest(mc.homeTeam || 'Daystar United', teamLogos, mc.homeCrest).logo;
+    }
+
     const awayB = document.querySelector('.teams-clash .team-side:last-child b');
     if (awayB) awayB.textContent = mc.awayTeam || 'Arua Hill Youth';
 
-    const awayAvatar = document.querySelector('.teams-clash .team-side:last-child div');
-    if (awayAvatar) awayAvatar.textContent = mc.awayAbbr || 'AHY';
+    const awayCrest = resolveTeamCrest(mc.awayTeam || 'Arua Hill Youth', teamLogos, mc.awayCrest);
+    const awaySide = document.querySelector('.teams-clash .team-side:last-child');
+    if (awaySide) {
+      const existingAvatar = awaySide.querySelector('div, img');
+      if (existingAvatar) {
+        const img = document.createElement('img');
+        img.src = awayCrest.logo;
+        img.alt = mc.awayTeam || 'Opponent';
+        img.style.cssText = 'width:52px;height:52px;margin:0 auto;object-fit:contain;';
+        existingAvatar.replaceWith(img);
+      }
+    }
 
     const venueDiv = document.querySelector('.match-venue-time');
     if (venueDiv) {
@@ -1056,24 +1681,19 @@ function renderSharedWidgets(data) {
   const lr = data.latestResult;
   const lrMount = document.getElementById('latestResultWidgetBody');
   if (lrMount && lr) {
-    const awayAbbr = String(lr.awayTeam || 'OPP')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map(w => w[0])
-      .join('')
-      .toUpperCase() || 'OPP';
+    const lrHomeCrest = resolveTeamCrest(lr.homeTeam || 'Daystar United FC', teamLogos);
+    const lrAwayCrest = resolveTeamCrest(lr.awayTeam || 'Opponent FC', teamLogos);
     lrMount.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0 8px;border-bottom:1px solid var(--border)">
         <div style="display:flex;align-items:center;gap:8px">
-          <img src="assets/daystar-logo.png" alt="Daystar FC" style="width:26px;height:26px;border-radius:50%" onerror="this.src='assets/daystar-crest.svg'">
+          <img src="${escapeHtml(lrHomeCrest.logo)}" alt="${escapeHtml(lr.homeTeam || 'Daystar FC')}" style="width:26px;height:26px;object-fit:contain">
           <b style="font-size:12px;color:var(--navy)">${escapeHtml(lr.homeTeam || 'Daystar United FC')}</b>
         </div>
         <b style="font-size:16px;color:var(--red)">${escapeHtml(lr.homeScore ?? '0')}</b>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 6px">
         <div style="display:flex;align-items:center;gap:8px">
-          <div style="width:26px;height:26px;border-radius:50%;background:#e2e8f0;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--navy)">${escapeHtml(awayAbbr)}</div>
+          <img src="${escapeHtml(lrAwayCrest.logo)}" alt="${escapeHtml(lr.awayTeam || 'Opponent FC')}" style="width:26px;height:26px;object-fit:contain">
           <span style="font-size:12px;color:var(--text-dark)">${escapeHtml(lr.awayTeam || 'Opponent FC')}</span>
         </div>
         <b style="font-size:16px;color:var(--text-muted)">${escapeHtml(lr.awayScore ?? '0')}</b>

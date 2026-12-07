@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\MatchController;
@@ -56,6 +57,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Dashboard Overview (Aggregates filtered strictly per role)
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
+    // Internal Management Chat (All authenticated officials; Viewer is read-only)
+    Route::get('/chat', [ChatController::class, 'index']);
+    Route::post('/chat', [ChatController::class, 'store']);
+    Route::patch('/chat/{managementMessage}/pin', [ChatController::class, 'togglePin']);
+    Route::delete('/chat/{managementMessage}', [ChatController::class, 'destroy']);
+
     // 1. Financial Scope: Contributions, Expenses, Sponsors (Admin, Treasurer Only)
     Route::middleware('role:Admin,Treasurer')->group(function () {
         Route::apiResource('contributions', ContributionController::class);
@@ -90,6 +97,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/activity-logs', [ActivityLogController::class, 'index']);
         Route::get('/users', [UserController::class, 'index']);
         Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
         Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
