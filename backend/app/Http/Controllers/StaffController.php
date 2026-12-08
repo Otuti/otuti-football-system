@@ -24,7 +24,12 @@ class StaffController extends Controller
             'start_date' => 'nullable|date',
             'status' => 'nullable|string',
             'notes' => 'nullable|string',
+            'photo' => 'nullable|string|max:2000000',
         ]);
+
+        if (!$request->user()?->isAdmin()) {
+            unset($validated['photo']);
+        }
 
         $staff = Staff::create($validated);
         return response()->json($staff, 201);
@@ -46,7 +51,12 @@ class StaffController extends Controller
             'start_date' => 'nullable|date',
             'status' => 'nullable|string',
             'notes' => 'nullable|string',
+            'photo' => 'nullable|string|max:2000000',
         ]);
+
+        if (!$request->user()?->isAdmin()) {
+            unset($validated['photo']);
+        }
 
         $staff->update($validated);
         return response()->json($staff);

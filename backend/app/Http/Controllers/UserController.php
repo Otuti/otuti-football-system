@@ -11,7 +11,7 @@ class UserController extends Controller
 {
     public function index(): JsonResponse
     {
-        $users = User::select('id', 'full_name', 'username', 'email', 'role', 'department', 'phone', 'active', 'created_at')
+        $users = User::select('id', 'full_name', 'username', 'email', 'role', 'department', 'phone', 'photo', 'active', 'created_at')
             ->orderBy('id', 'asc')
             ->get();
 
@@ -27,6 +27,7 @@ class UserController extends Controller
             'role' => 'required|string',
             'department' => 'nullable|string|max:100',
             'phone' => 'nullable|string|max:50',
+            'photo' => 'nullable|string|max:2000000',
             'password' => 'required|string|min:8',
         ]);
 
@@ -44,6 +45,7 @@ class UserController extends Controller
             'role' => $user->role,
             'department' => $user->department,
             'phone' => $user->phone,
+            'photo' => $user->photo,
             'active' => $user->active,
         ], 201);
     }
@@ -57,6 +59,7 @@ class UserController extends Controller
             'role' => 'required|string',
             'department' => 'nullable|string|max:100',
             'phone' => 'nullable|string|max:50',
+            'photo' => 'nullable|string|max:2000000',
             'active' => 'sometimes|boolean',
             'password' => 'nullable|string|min:8',
         ]);
@@ -82,6 +85,7 @@ class UserController extends Controller
             'role' => $user->role,
             'department' => $user->department,
             'phone' => $user->phone,
+            'photo' => $user->photo,
             'active' => $user->active,
         ]);
     }

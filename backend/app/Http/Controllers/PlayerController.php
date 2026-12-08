@@ -8,6 +8,11 @@ use Illuminate\Http\Request;
 
 class PlayerController extends Controller
 {
+    private function isAdmin($user): bool
+    {
+        return $user && in_array($user->role, ['Admin', 'Super Administrator', 'Club CEO'], true);
+    }
+
     public function index(): JsonResponse
     {
         return response()->json(Player::orderBy('jersey', 'asc')->get());
@@ -26,7 +31,12 @@ class PlayerController extends Controller
             'joined' => 'nullable|date',
             'status' => 'nullable|string',
             'notes' => 'nullable|string',
+            'photo' => 'nullable|string|max:2000000',
         ]);
+
+        if (!$this->isAdmin($request->user())) {
+            unset($validated['photo']);
+        }
 
         $player = Player::create($validated);
         return response()->json($player, 201);
@@ -50,7 +60,12 @@ class PlayerController extends Controller
             'joined' => 'nullable|date',
             'status' => 'nullable|string',
             'notes' => 'nullable|string',
+            'photo' => 'nullable|string|max:2000000',
         ]);
+
+        if (!$this->isAdmin($request->user())) {
+            unset($validated['photo']);
+        }
 
         $player->update($validated);
         return response()->json($player);

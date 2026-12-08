@@ -17,6 +17,7 @@ class Player extends Model
         'joined',
         'status',
         'notes',
+        'photo',
     ];
 
     protected $casts = [

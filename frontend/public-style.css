@@ -1,18 +1,18 @@
 /* DAYSTAR UNITED FC - PUBLIC CLUB WEBSITE & NEWS HUB STYLES */
 :root {
-  --navy: #071d3b;
+  --navy: #081c38;
   --navy-dark: #041226;
-  --navy-light: #0d315b;
-  --red: #e21d2b;
-  --red-dark: #c91525;
-  --gold: #f2c94c;
-  --text-dark: #162438;
+  --navy-light: #0f2b52;
+  --red: #d71928;
+  --red-dark: #b81220;
+  --gold: #e5b93c;
+  --text-dark: #0f172a;
   --text-muted: #64748b;
-  --bg-page: #f6f8fc;
+  --bg-page: #f4f7fb;
   --card-bg: #ffffff;
   --border: #e2e8f0;
   --radius: 10px;
-  --shadow: 0 4px 20px rgba(7, 29, 59, 0.08);
+  --shadow: 0 4px 20px rgba(8, 28, 56, 0.08);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -660,6 +660,14 @@ img { max-width: 100%; display: block; }
   font-weight: 900;
   font-size: 20px;
   color: var(--navy);
+  overflow: hidden;
+}
+.player-avatar img,
+.player-avatar-large img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .squad-card b { display: block; font-size: 14px; color: var(--navy); margin-bottom: 2px; }
 .squad-card span { display: block; font-size: 11px; color: var(--text-muted); }
@@ -1726,6 +1734,7 @@ img { max-width: 100%; display: block; }
   font-weight: 900;
   border: 3px solid var(--gold);
   flex-shrink: 0;
+  overflow: hidden;
   box-shadow: 0 4px 15px rgba(0,0,0,0.2);
 }
 .player-hero-info {

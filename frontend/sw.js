@@ -3,7 +3,7 @@
  * Caches core shell pages, stylesheets, scripts, and club crest assets
  * so supporters and officials can browse seamlessly even on low-bandwidth connections.
  */
-const CACHE_NAME = 'daystar-fc-v2.10';
+const CACHE_NAME = 'daystar-fc-v2.11';
 const CORE_ASSETS = [
   './',
   './index.html',

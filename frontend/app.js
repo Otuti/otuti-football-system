@@ -393,6 +393,7 @@ function syncUserAccountFromRecord(userObj, newPassword = '', oldUsername = '') 
     title: userObj.department || prevAcc?.title || perm.defaultTitle,
     badgeClass: perm.badgeClass,
     email: userObj.email || prevAcc?.email || '',
+    photo: userObj.photo !== undefined ? userObj.photo : (prevAcc?.photo || ''),
     status: userObj.status || prevAcc?.status || 'Active',
     allowedPages: perm.allowedPages,
     canEdit: perm.canEdit
@@ -415,6 +416,7 @@ function reconcileUsersAndAccounts() {
         title: u.department || AUTHORIZED_ACCOUNTS[uname].title || perm.defaultTitle,
         badgeClass: perm.badgeClass,
         email: u.email || AUTHORIZED_ACCOUNTS[uname].email || '',
+        photo: u.photo || AUTHORIZED_ACCOUNTS[uname].photo || '',
         status: u.status || 'Active',
         allowedPages: perm.allowedPages,
         canEdit: perm.canEdit
@@ -676,6 +678,40 @@ function readLogoFileAsDataUrl(file, maxSize = 256) {
     reader.onerror = () => reject(new Error('Could not read file.'));
     reader.readAsDataURL(file);
   });
+}
+function readPlayerPhotoAsDataUrl(file, maxSize = 420) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error('No file selected.'));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxSize / Math.max(img.width || maxSize, img.height || maxSize));
+          const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+          const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#081c38';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.86));
+        } catch (err) {
+          resolve(String(reader.result || ''));
+        }
+      };
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.readAsDataURL(file);
+  });
+}
+function playerInitials(name) {
+  const parts = String(name || 'DF').trim().split(/\s+/).filter(Boolean);
+  return (parts.map(n => n[0]).join('').slice(0, 2) || 'DF').toUpperCase();
 }
 function num(v) { return Number(v) || 0; }
 function fmtMoney(v) { return 'UGX ' + num(v).toLocaleString('en-UG', { maximumFractionDigits: 0 }); }
@@ -1062,6 +1098,7 @@ function setPasswordVisibility(visible) {
 }
 
 function showLogin() {
+  if (typeof setMobileSidebarOpen === 'function') setMobileSidebarOpen(false);
   document.getElementById('loginScreen').style.display = 'grid';
   document.getElementById('appContainer').style.display = 'none';
   const pass = document.getElementById('passwordInput');
@@ -1069,22 +1106,35 @@ function showLogin() {
   setPasswordVisibility(false);
 }
 
+function updateSidebarUserAvatar() {
+  const avatar = document.getElementById('userAvatar');
+  if (!avatar || !currentUser) return;
+  const uname = String(currentUser.username || '').trim().toLowerCase();
+  const dbMatch = (db.users || []).find(u => String(u.username || '').trim().toLowerCase() === uname);
+  const rawPhoto = currentUser.photo || dbMatch?.photo || AUTHORIZED_ACCOUNTS[uname]?.photo || '';
+  const photoSrc = rawPhoto ? safeUrl(rawPhoto, '') : '';
+  const names = (currentUser.fullName || currentUser.username).split(' ');
+  const initials = names.map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  if (photoSrc) {
+    avatar.innerHTML = `<img src="${esc(photoSrc)}" alt="${esc(currentUser.fullName || 'Official')}">`;
+  } else {
+    avatar.textContent = initials;
+  }
+}
+
 function showApp() {
   document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('appContainer').style.display = 'grid';
+  document.getElementById('appContainer').style.display = '';
+  if (typeof setMobileSidebarOpen === 'function') setMobileSidebarOpen(false);
 
   const userConf = getUserAccessConfig(currentUser) || { role: currentUser.role, badgeClass: 'viewer', allowedPages: ['dashboard', 'chat'] };
 
   // Update User Profile in Sidebar
-  const avatar = document.getElementById('userAvatar');
   const nameEl = document.getElementById('userFullName');
   const roleTitleEl = document.getElementById('userRoleTitle');
   const roleBadge = document.getElementById('userRoleBadge');
 
-  const names = (currentUser.fullName || currentUser.username).split(' ');
-  const initials = names.map(n => n[0]).join('').slice(0, 2).toUpperCase();
-
-  if (avatar) avatar.textContent = initials;
+  updateSidebarUserAvatar();
   if (nameEl) nameEl.textContent = currentUser.fullName;
   if (roleTitleEl) roleTitleEl.textContent = currentUser.title || currentUser.role;
   if (roleBadge) {
@@ -1312,6 +1362,7 @@ function mapApiRecordToLocal(key, r) {
     paidTo: r.paid_to ?? r.paidTo,
     approvedBy: r.approved_by ?? r.approvedBy,
     supportType: r.support_type ?? r.supportType,
+    photo: r.photo ?? '',
     status: r.status ?? (r.active === false ? 'Suspended' : r.active === true ? 'Active' : undefined)
   };
 }
@@ -1356,8 +1407,69 @@ async function handleLogout() {
   showLogin();
 }
 
+function setMobileSidebarOpen(open) {
+  const sidebar = document.getElementById('portalSidebar');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  const toggle = document.getElementById('mobileSidebarToggle');
+  const shouldOpen = !!open && window.innerWidth <= 850;
+  if (sidebar) sidebar.classList.toggle('open', shouldOpen);
+  if (backdrop) {
+    backdrop.classList.toggle('open', shouldOpen);
+    backdrop.setAttribute('aria-hidden', shouldOpen ? 'false' : 'true');
+  }
+  if (toggle) {
+    toggle.classList.toggle('active', shouldOpen);
+    toggle.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    toggle.setAttribute('aria-label', shouldOpen ? 'Close navigation menu' : 'Open navigation menu');
+  }
+  document.body.classList.toggle('sidebar-open', shouldOpen);
+}
+
+function initMobileSidebar() {
+  const toggle = document.getElementById('mobileSidebarToggle');
+  const closeBtn = document.getElementById('mobileSidebarClose');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  const sidebar = document.getElementById('portalSidebar');
+
+  if (toggle) {
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = sidebar?.classList.contains('open');
+      setMobileSidebarOpen(!isOpen);
+    });
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => setMobileSidebarOpen(false));
+  }
+  if (backdrop) {
+    backdrop.addEventListener('click', () => setMobileSidebarOpen(false));
+  }
+  if (sidebar) {
+    sidebar.querySelectorAll('a.nav-item').forEach(link => {
+      link.addEventListener('click', () => setMobileSidebarOpen(false));
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar?.classList.contains('open')) {
+      setMobileSidebarOpen(false);
+    }
+  });
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(min-width: 851px)');
+    const handleViewport = (ev) => {
+      if (ev.matches) setMobileSidebarOpen(false);
+    };
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', handleViewport);
+    else if (typeof mq.addListener === 'function') mq.addListener(handleViewport);
+  }
+}
+
 // Event Listeners Setup
 function setupEventListeners() {
+  initMobileSidebar();
+
   const loginForm = document.getElementById('loginForm');
   if (loginForm) {
     loginForm.addEventListener('submit', e => {
@@ -1377,7 +1489,10 @@ function setupEventListeners() {
   }
 
   const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+  if (logoutBtn) logoutBtn.addEventListener('click', () => {
+    setMobileSidebarOpen(false);
+    handleLogout();
+  });
 
   const nav = document.getElementById('navigation');
   if (nav) {
@@ -1390,6 +1505,7 @@ function setupEventListeners() {
           return;
         }
         setPage(targetPage);
+        setMobileSidebarOpen(false);
       }
     });
   }
@@ -2482,6 +2598,250 @@ function requisitionApprovalStatusCardHTML(isAdmin) {
 }
 
 // 1. Super Admin / CEO Dashboard (Full Oversight + Brand/SEO Identity + Live Alarms)
+function adminDashboardPlayersSectionHTML() {
+  const players = Array.isArray(db.players) ? db.players : [];
+  const withPhotoCount = players.filter(p => !!p.photo).length;
+  const displayPlayers = [...players]
+    .sort((a, b) => (num(a.jersey) || 999) - (num(b.jersey) || 999))
+    .slice(0, 8);
+
+  return `
+    <section class="panel" id="adminPlayersShowcase" style="border-top:3px solid var(--navy)">
+      <div class="panel-head">
+        <div>
+          <h3>📸 Squad Player Profiles &amp; Official Portraits</h3>
+          <div class="panel-sub">Admin-controlled player register (${players.length} total · ${withPhotoCount} with profile photo). Create profiles with player pictures directly from here.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="admin-authority-pill">Admin Authority</span>
+          <button type="button" class="btn red small" data-new="players">＋ Add Player &amp; Photo</button>
+          <button type="button" class="btn light small" data-goto="players">All Players (${players.length}) →</button>
+        </div>
+      </div>
+      ${displayPlayers.length ? `
+        <div class="admin-players-grid">
+          ${displayPlayers.map(pl => {
+            const photoSrc = pl.photo ? safeUrl(pl.photo, '') : '';
+            const statusCls = String(pl.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
+            const initials = playerInitials(pl.fullName);
+            return `
+              <article class="admin-player-card">
+                <div class="admin-player-banner">
+                  <div class="admin-player-avatar">
+                    ${photoSrc ? `<img src="${esc(photoSrc)}" alt="${esc(pl.fullName)} portrait">` : esc(initials)}
+                  </div>
+                  <div class="admin-player-head">
+                    <b title="${esc(pl.fullName)}">${esc(pl.fullName || 'Unnamed Player')}</b>
+                    <small>${esc(pl.position || 'Player')} · ${esc(pl.team || 'Senior')}</small>
+                  </div>
+                  <span class="admin-player-jersey">#${esc(pl.jersey || '—')}</span>
+                </div>
+                <div class="admin-player-body">
+                  <div class="admin-player-meta">
+                    <span class="player-status-pill ${esc(statusCls)}">${esc(pl.status || 'Active')}</span>
+                    <span class="muted">${esc(pl.playerId || 'No ID')}</span>
+                  </div>
+                  <div class="muted" style="font-size:10.5px">
+                    ${pl.phone ? `📞 ${esc(pl.phone)}` : '📞 No contact set'} ${pl.joined ? `· Joined ${fmtDate(pl.joined)}` : ''}
+                  </div>
+                </div>
+                <div class="admin-player-foot">
+                  <button type="button" class="btn light small" onclick="openPortalPlayerProfileModal('${esc(pl.id)}')">👁️ View</button>
+                  <button type="button" class="btn small" data-edit="players" data-id="${esc(pl.id)}">📷 Edit / Photo</button>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="empty-state" style="padding:26px 14px">
+          <b>No player profiles registered yet</b>
+          <p class="muted" style="margin:0 0 12px">Add senior or development squad players with official profile pictures under Admin authority to display them here.</p>
+          <button type="button" class="btn red" data-new="players">📸 Register First Player &amp; Photo</button>
+        </div>
+      `}
+    </section>`;
+}
+
+window.openPortalPlayerProfileModal = function(playerId) {
+  const pl = (db.players || []).find(x => String(x.id) === String(playerId));
+  if (!pl) return;
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const photoSrc = pl.photo ? safeUrl(pl.photo, '') : '';
+  const statusCls = String(pl.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:560px">
+        <div class="modal-head">
+          <h3>⚽ Player Profile</h3>
+          <button class="btn light" type="button" id="closeModal">✕ Close</button>
+        </div>
+        <div style="background:linear-gradient(135deg,#081c38 0%,#123564 100%);color:#fff;border-radius:12px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:4px solid var(--red);margin-bottom:16px">
+          <div style="width:88px;height:88px;border-radius:14px;overflow:hidden;border:3px solid var(--gold);background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:28px;font-weight:900;color:var(--gold);flex-shrink:0">
+            ${photoSrc ? `<img src="${esc(photoSrc)}" alt="${esc(pl.fullName)}" style="width:100%;height:100%;object-fit:cover">` : esc(playerInitials(pl.fullName))}
+          </div>
+          <div style="flex:1;min-width:180px">
+            <span style="display:inline-block;background:var(--red);color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:5px">#${esc(pl.jersey || '—')} · ${esc(pl.team || 'Senior')} Squad</span>
+            <h4 style="margin:0;font-size:20px;font-weight:850">${esc(pl.fullName)}</h4>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:3px">${esc(pl.position || 'Player')} · ID: ${esc(pl.playerId || '—')}</div>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:14px">
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Status</span><div style="margin-top:5px"><span class="player-status-pill ${esc(statusCls)}">${esc(pl.status || 'Active')}</span></div></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Date of Birth</span><b style="font-size:14px">${fmtDate(pl.dob)}</b></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Phone / Guardian</span><b style="font-size:14px">${esc(pl.phone || '—')}</b></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Date Joined</span><b style="font-size:14px">${fmtDate(pl.joined)}</b></div>
+        </div>
+        ${pl.notes ? `<div class="notice" style="background:#f8fafc;border-color:var(--line);color:var(--ink)"><b>Medical / Contract Notes:</b><br>${esc(pl.notes)}</div>` : ''}
+        <div class="form-actions">
+          <button type="button" class="btn light" id="closePlayerViewBtn">Close</button>
+          ${isAdmin ? `<button type="button" class="btn red" id="editPlayerFromViewBtn">📷 Edit Profile &amp; Photo</button>` : ''}
+        </div>
+      </section>
+    </div>`;
+  const close = () => modal.innerHTML = '';
+  document.getElementById('closeModal').onclick = close;
+  document.getElementById('closePlayerViewBtn').onclick = close;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
+  const editBtn = document.getElementById('editPlayerFromViewBtn');
+  if (editBtn) editBtn.onclick = () => openForm('players', pl.id);
+};
+
+function adminDashboardManagementSectionHTML() {
+  const usersList = Array.isArray(db.users) ? db.users : [];
+  const staffList = Array.isArray(db.staff) ? db.staff : [];
+  const combined = [
+    ...usersList.map(u => ({
+      sourceKey: 'users',
+      id: u.id,
+      fullName: u.fullName || u.username,
+      subtitle: u.department || u.role || 'Management Official',
+      badge: u.role || 'Official',
+      meta: u.username ? `@${u.username}` : 'Portal Official',
+      contact: u.phone || u.email || 'No contact set',
+      status: u.status || 'Active',
+      photo: u.photo || AUTHORIZED_ACCOUNTS[String(u.username || '').trim().toLowerCase()]?.photo || ''
+    })),
+    ...staffList.map(st => ({
+      sourceKey: 'staff',
+      id: st.id,
+      fullName: st.fullName,
+      subtitle: st.role || 'Technical Staff',
+      badge: st.department || 'Technical',
+      meta: 'Team Management',
+      contact: st.phone || st.email || 'No contact set',
+      status: st.status || 'Active',
+      photo: st.photo || ''
+    }))
+  ];
+  const withPhotoCount = combined.filter(m => !!m.photo).length;
+  const displayItems = combined.slice(0, 8);
+
+  return `
+    <section class="panel" id="adminManagementShowcase" style="border-top:3px solid var(--gold)">
+      <div class="panel-head">
+        <div>
+          <h3>👔 Management &amp; Technical Staff Profiles</h3>
+          <div class="panel-sub">Admin-controlled official directory (${usersList.length} portal officials · ${staffList.length} team staff · ${withPhotoCount} with photo). Upload management portraits as Admin.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="admin-authority-pill">Admin Authority</span>
+          <button type="button" class="btn red small" data-new="users">＋ Add Official &amp; Photo</button>
+          <button type="button" class="btn small" data-new="staff">＋ Add Team Staff &amp; Photo</button>
+          <button type="button" class="btn light small" data-goto="users">All Management (${usersList.length}) →</button>
+        </div>
+      </div>
+      ${displayItems.length ? `
+        <div class="admin-players-grid">
+          ${displayItems.map(m => {
+            const photoSrc = m.photo ? safeUrl(m.photo, '') : '';
+            const statusCls = String(m.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
+            const initials = playerInitials(m.fullName);
+            return `
+              <article class="admin-player-card">
+                <div class="admin-player-banner">
+                  <div class="admin-player-avatar">
+                    ${photoSrc ? `<img src="${esc(photoSrc)}" alt="${esc(m.fullName)} portrait">` : esc(initials)}
+                  </div>
+                  <div class="admin-player-head">
+                    <b title="${esc(m.fullName)}">${esc(m.fullName || 'Official')}</b>
+                    <small>${esc(m.subtitle)}</small>
+                  </div>
+                  <span class="admin-player-jersey" style="background:var(--gold);color:var(--navy)">${esc(m.badge)}</span>
+                </div>
+                <div class="admin-player-body">
+                  <div class="admin-player-meta">
+                    <span class="player-status-pill ${esc(statusCls)}">${esc(m.status || 'Active')}</span>
+                    <span class="muted">${esc(m.meta)}</span>
+                  </div>
+                  <div class="muted" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                    📞 ${esc(m.contact)}
+                  </div>
+                </div>
+                <div class="admin-player-foot">
+                  <button type="button" class="btn light small" onclick="openPortalManagementProfileModal('${esc(m.sourceKey)}','${esc(m.id)}')">👁️ View</button>
+                  <button type="button" class="btn small" data-edit="${esc(m.sourceKey)}" data-id="${esc(m.id)}">📷 Edit / Photo</button>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="empty-state" style="padding:26px 14px">
+          <b>No management or technical staff records yet</b>
+          <p class="muted" style="margin:0 0 12px">Add management officials or technical staff with profile portraits under Admin authority.</p>
+          <button type="button" class="btn red" data-new="users">📷 Add First Official &amp; Photo</button>
+        </div>
+      `}
+    </section>`;
+}
+
+window.openPortalManagementProfileModal = function(sourceKey, recordId) {
+  const list = sourceKey === 'staff' ? (db.staff || []) : (db.users || []);
+  const m = list.find(x => String(x.id) === String(recordId));
+  if (!m) return;
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const rawPhoto = m.photo || (sourceKey === 'users' ? AUTHORIZED_ACCOUNTS[String(m.username || '').trim().toLowerCase()]?.photo : '') || '';
+  const photoSrc = rawPhoto ? safeUrl(rawPhoto, '') : '';
+  const statusCls = String(m.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
+  const modal = document.getElementById('modalRoot');
+  modal.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <section class="modal" style="max-width:560px">
+        <div class="modal-head">
+          <h3>👔 ${sourceKey === 'staff' ? 'Team Management Staff Profile' : 'Management Official Profile'}</h3>
+          <button class="btn light" type="button" id="closeModal">✕ Close</button>
+        </div>
+        <div style="background:linear-gradient(135deg,#081c38 0%,#123564 100%);color:#fff;border-radius:12px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:4px solid var(--gold);margin-bottom:16px">
+          <div style="width:88px;height:88px;border-radius:14px;overflow:hidden;border:3px solid var(--gold);background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:28px;font-weight:900;color:var(--gold);flex-shrink:0">
+            ${photoSrc ? `<img src="${esc(photoSrc)}" alt="${esc(m.fullName)}" style="width:100%;height:100%;object-fit:cover">` : esc(playerInitials(m.fullName))}
+          </div>
+          <div style="flex:1;min-width:180px">
+            <span style="display:inline-block;background:var(--gold);color:var(--navy);font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:5px">${esc(m.role || 'Official')}${m.department ? ` · ${esc(m.department)}` : ''}</span>
+            <h4 style="margin:0;font-size:20px;font-weight:850">${esc(m.fullName)}</h4>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:3px">${sourceKey === 'users' && m.username ? `@${esc(m.username)}` : 'Daystar United FC Technical & Operations'}</div>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:14px">
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Status</span><div style="margin-top:5px"><span class="player-status-pill ${esc(statusCls)}">${esc(m.status || 'Active')}</span></div></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Email</span><b style="font-size:13px;word-break:break-all">${esc(m.email || '—')}</b></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Phone</span><b style="font-size:14px">${esc(m.phone || '—')}</b></div>
+          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">${sourceKey === 'staff' ? 'Start Date' : 'Appointment Date'}</span><b style="font-size:14px">${fmtDate(m.startDate || m.joined)}</b></div>
+        </div>
+        ${m.notes ? `<div class="notice" style="background:#f8fafc;border-color:var(--line);color:var(--ink)"><b>Responsibilities / Notes:</b><br>${esc(m.notes)}</div>` : ''}
+        <div class="form-actions">
+          <button type="button" class="btn light" id="closeMgmtViewBtn">Close</button>
+          ${isAdmin ? `<button type="button" class="btn red" id="editMgmtFromViewBtn">📷 Edit Profile &amp; Photo</button>` : ''}
+        </div>
+      </section>
+    </div>`;
+  const close = () => modal.innerHTML = '';
+  document.getElementById('closeModal').onclick = close;
+  document.getElementById('closeMgmtViewBtn').onclick = close;
+  document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') close(); });
+  const editBtn = document.getElementById('editMgmtFromViewBtn');
+  if (editBtn) editBtn.onclick = () => openForm(sourceKey, m.id);
+};
+
 function superAdminDashboardHTML() {
   const activeMembers = db.members.filter(x => x.status !== 'Inactive').length;
   const activePlayers = db.players.filter(x => x.status === 'Active').length;
@@ -2584,23 +2944,28 @@ function superAdminDashboardHTML() {
         <h3>Executive Actions</h3>
         <span class="muted" style="font-size:10px">Manage any club department</span>
       </div>
-      <div class="quick-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
-        <button class="quick-btn" data-new="contributions"><span>＋</span>Record Contribution</button>
-        <button class="quick-btn" data-goto="sponsors" style="border-color:#0284c7;background:#f0f9ff"><span>🤝</span>Sponsors & Grants</button>
-        <button class="quick-btn" onclick="goToCmsDonations()" style="border-color:#16a34a;background:#f0fdf4"><span>💳</span>Donation & Bank Accounts</button>
-        <button class="quick-btn" data-new="expenses"><span>▤</span>Approve Expense</button>
-        <button class="quick-btn" data-goto="requisitions" style="border-color:#c8001a;background:#fff5f5"><span>📑</span>Requisitions${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length ? ` (${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length})` : ''}</button>
-        <button class="quick-btn" data-new="players"><span>♟</span>Register Player</button>
-        <button class="quick-btn" data-new="matches"><span>⚽</span>Schedule Match</button>
-        <button class="quick-btn" onclick="openCreateAlarmModal()" style="border-color:#d97706;background:#fffbeb"><span>⏰</span>Set Club Alarm</button>
-        <button class="quick-btn" data-goto="chat" style="border-color:#0f766e;background:#f0fdfa"><span>💬</span>Management Chat</button>
-        <button class="quick-btn" onclick="goToCmsMatchCenter()" style="border-color:#0284c7;background:#f0f9ff"><span>⚽</span>Match Center & Fixtures</button>
-        <button class="quick-btn" onclick="goToCmsTeamLogos()" style="border-color:#071d3b;background:#f8fafc"><span>🛡️</span>Teams & Logos Library</button>
-        <button class="quick-btn" onclick="goToCmsSocial()" style="border-color:#1877f2;background:#f0f7ff"><span>🌐</span>Social Media Channels</button>
-        <button class="quick-btn" onclick="goToCmsBulletins()" style="border-color:#e21d2b;background:#fff5f5"><span>📣</span>Front-End Bulletins</button>
-        <button class="quick-btn" id="adminQuickResetPass" style="border-color:#e21d2b;background:#fff9f9"><span>🔑</span>Reset User Password</button>
+      <div class="quick-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
+        <button class="quick-btn accent-navy" data-new="contributions"><span>＋</span>Record Contribution</button>
+        <button class="quick-btn accent-blue" data-goto="sponsors"><span>🤝</span>Sponsors &amp; Grants</button>
+        <button class="quick-btn accent-green" onclick="goToCmsDonations()"><span>💳</span>Donation &amp; Bank Accounts</button>
+        <button class="quick-btn accent-navy" data-new="expenses"><span>▤</span>Approve Expense</button>
+        <button class="quick-btn accent-red" data-goto="requisitions"><span>📑</span>Requisitions${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length ? ` (${(db.requisitions || []).filter(r => r.status === 'Pending Approval').length})` : ''}</button>
+        <button class="quick-btn accent-red" data-new="players"><span>📸</span>Register Player &amp; Photo</button>
+        <button class="quick-btn accent-gold" data-new="users"><span>👔</span>Add Management &amp; Photo</button>
+        <button class="quick-btn accent-navy" data-new="matches"><span>⚽</span>Schedule Match</button>
+        <button class="quick-btn accent-gold" onclick="openCreateAlarmModal()"><span>⏰</span>Set Club Alarm</button>
+        <button class="quick-btn accent-green" data-goto="chat"><span>💬</span>Management Chat</button>
+        <button class="quick-btn accent-blue" onclick="goToCmsMatchCenter()"><span>⚽</span>Match Center &amp; Fixtures</button>
+        <button class="quick-btn accent-navy" onclick="goToCmsTeamLogos()"><span>🛡️</span>Teams &amp; Logos Library</button>
+        <button class="quick-btn accent-blue" onclick="goToCmsSocial()"><span>🌐</span>Social Media Channels</button>
+        <button class="quick-btn accent-red" onclick="goToCmsBulletins()"><span>📣</span>Front-End Bulletins</button>
+        <button class="quick-btn accent-red" id="adminQuickResetPass"><span>🔑</span>Reset User Password</button>
       </div>
     </section>
+
+    ${adminDashboardPlayersSectionHTML()}
+
+    ${adminDashboardManagementSectionHTML()}
 
     ${requisitionApprovalStatusCardHTML(true)}
 
@@ -3292,14 +3657,19 @@ function moduleHTML(key) {
                 : (u.username === 'admin' && curPass === 'password')
                   ? 'Starter password: <code>password</code>'
                   : '<span style="color:#15803d;font-weight:700">Custom password configured</span>';
+            const uPhotoSrc = u.photo ? safeUrl(u.photo, '') : '';
+            const uThumb = uPhotoSrc ? `<img src="${esc(uPhotoSrc)}" alt="${esc(u.fullName)}">` : esc(playerInitials(u.fullName || u.username));
             return `
-              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12px">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-                  <strong>@${esc(u.username)}</strong>
-                  <span class="role-pill ${esc(getRolePermissions(u.role).badgeClass)}">${esc(u.role)}</span>
+              <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;gap:10px;align-items:flex-start">
+                <span class="table-player-thumb" style="width:38px;height:38px">${uThumb}</span>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+                    <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">@${esc(u.username)}</strong>
+                    <span class="role-pill ${esc(getRolePermissions(u.role).badgeClass)}">${esc(u.role)}</span>
+                  </div>
+                  <div class="muted" style="font-size:11px;margin-bottom:4px">${esc(u.fullName)} · ${esc(u.status || 'Active')}</div>
+                  <div style="font-size:11px">${passHint}</div>
                 </div>
-                <div class="muted" style="font-size:11px;margin-bottom:4px">${esc(u.fullName)} · ${esc(u.status || 'Active')}</div>
-                <div style="font-size:11px">${passHint}</div>
               </div>`;
           }).join('')}
         </div>
@@ -3331,6 +3701,14 @@ function statusOptions(key) {
 function fieldValue(key, r, f) {
   const [name, label, type] = f;
   let v = r[name];
+  if (['players', 'staff', 'users'].includes(key) && name === 'fullName') {
+    const fallbackAccPhoto = key === 'users' ? AUTHORIZED_ACCOUNTS[String(r.username || '').trim().toLowerCase()]?.photo : '';
+    const photoSrc = (r.photo || fallbackAccPhoto) ? safeUrl(r.photo || fallbackAccPhoto, '') : '';
+    const thumb = photoSrc
+      ? `<img src="${esc(photoSrc)}" alt="${esc(r.fullName || 'Portrait')}">`
+      : esc(playerInitials(r.fullName || r.username));
+    return `<div class="table-player-cell"><span class="table-player-thumb">${thumb}</span><span><b>${esc(v || '—')}</b></span></div>`;
+  }
   if (name === 'amount' || name === 'paid' || name === 'pledged' || name === 'received' || name === 'budget') return fmtMoney(v);
   if (type === 'date') return fmtDate(v);
   return v === '' || v == null ? '—' : esc(v);
@@ -3595,7 +3973,10 @@ function wireCommon() {
   const adminQuickReset = document.getElementById('adminQuickResetPass');
   if (adminQuickReset) adminQuickReset.addEventListener('click', () => openResetPasswordModal());
   const changeMyPassBtn = document.getElementById('changeMyPassBtn');
-  if (changeMyPassBtn) changeMyPassBtn.addEventListener('click', openChangeMyPasswordModal);
+  if (changeMyPassBtn) changeMyPassBtn.addEventListener('click', () => {
+    setMobileSidebarOpen(false);
+    openChangeMyPasswordModal();
+  });
 }
 
 function wirePage() {
@@ -3731,6 +4112,7 @@ function getMergedUserEntries() {
       role: normalizeRole(u.role),
       department: u.department || '',
       email: u.email || '',
+      photo: u.photo || AUTHORIZED_ACCOUNTS[uname]?.photo || '',
       status: u.status || 'Active'
     });
   });
@@ -3745,6 +4127,7 @@ function getMergedUserEntries() {
         role: normalizeRole(acc.role),
         department: acc.title || '',
         email: acc.email || '',
+        photo: acc.photo || '',
         status: acc.status || 'Active'
       });
     }
@@ -3961,6 +4344,53 @@ function openForm(key, recordId = null) {
   if (!s) return;
   const old = recordId ? db[key].find(r => r.id === recordId) : null;
   editing = { key, recordId };
+  const isAdminUser = normalizeRole(currentUser?.role) === 'Admin';
+  const supportsPhotoUpload = ['players', 'staff', 'users'].includes(key);
+  const rawExistingPhoto = supportsPhotoUpload
+    ? (old?.photo || (key === 'users' && old?.username ? AUTHORIZED_ACCOUNTS[String(old.username).trim().toLowerCase()]?.photo : '') || '')
+    : '';
+  const existingPhoto = rawExistingPhoto ? safeUrl(rawExistingPhoto, '') : '';
+  const photoTitleMap = {
+    players: '📷 Player Profile Picture',
+    staff: '📷 Team Management / Staff Photo',
+    users: '📷 Management Official Portrait'
+  };
+  const photoHintMap = {
+    players: 'Upload a player portrait from your device or paste an image URL. Displayed on the Admin Dashboard and Players Register.',
+    staff: 'Upload a technical or management staff portrait. Displayed on the Admin Dashboard and Team Management Register.',
+    users: 'Upload a management official portrait. Displayed on the Admin Dashboard, Management & Users cards, and active sidebar.'
+  };
+
+  const playerPhotoField = supportsPhotoUpload ? `
+    <div class="player-photo-section">
+      <div class="player-photo-section-head">
+        <strong>${photoTitleMap[key]}</strong>
+        <span class="admin-authority-pill">${isAdminUser ? 'Admin Authority Active' : '🔒 Admin Authority Only'}</span>
+      </div>
+      <div class="player-photo-uploader">
+        <div class="player-photo-preview-frame" id="playerPhotoPreviewFrame">
+          ${existingPhoto
+            ? `<img src="${esc(existingPhoto)}" alt="Profile portrait preview" id="playerPhotoPreviewImg">`
+            : `<span class="player-photo-placeholder" id="playerPhotoPlaceholder">${esc(playerInitials(old?.fullName || 'DF'))}</span>`}
+        </div>
+        <div class="player-photo-controls">
+          <input type="hidden" name="photo" id="playerPhotoValue" value="${esc(existingPhoto)}">
+          ${isAdminUser ? `
+            <div class="player-photo-btn-row">
+              <label class="btn small" for="playerPhotoFile" style="margin:0;cursor:pointer">📁 Choose Picture</label>
+              <input type="file" id="playerPhotoFile" accept="image/*" style="display:none">
+              <button type="button" class="btn light small" id="clearPlayerPhotoBtn" ${existingPhoto ? '' : 'style="display:none"'}>✕ Remove Photo</button>
+            </div>
+            <input type="url" id="playerPhotoUrl" value="${/^https?:\/\//i.test(existingPhoto) ? esc(existingPhoto) : ''}" placeholder="Or paste portrait image URL (https://...)">
+            <small class="hint">${photoHintMap[key]}</small>
+          ` : `
+            <div class="notice" style="margin:0;padding:9px 11px">
+              <b>🔒 Restricted to Admin:</b> Profile pictures are managed exclusively under Admin authority. You can update the remaining record details below.
+            </div>
+          `}
+        </div>
+      </div>
+    </div>` : '';
 
   const fields = s.fields.map(f => {
     const [name, label, type] = f;
@@ -4007,7 +4437,7 @@ function openForm(key, recordId = null) {
         </div>
         <form id="recordForm">
           ${supporterPickerHtml}
-          <div class="form-grid">${fields}${userPasswordField}</div>
+          <div class="form-grid">${playerPhotoField}${fields}${userPasswordField}</div>
           <div class="form-actions">
             <button class="btn light" type="button" id="cancelModal">Cancel</button>
             <button class="btn red" type="submit">Save Record</button>
@@ -4042,6 +4472,59 @@ function openForm(key, recordId = null) {
       const randomDigits = Math.floor(100 + Math.random() * 900);
       document.getElementById('formUserPassword').value = `Daystar!2026#${randomDigits}`;
     };
+  }
+
+  if (supportsPhotoUpload) {
+    const photoHidden = document.getElementById('playerPhotoValue');
+    const photoFile = document.getElementById('playerPhotoFile');
+    const photoUrl = document.getElementById('playerPhotoUrl');
+    const clearPhotoBtn = document.getElementById('clearPlayerPhotoBtn');
+    const previewFrame = document.getElementById('playerPhotoPreviewFrame');
+    const nameInput = document.querySelector('#recordForm input[name="fullName"]');
+
+    const refreshPlayerPhotoPreview = (src) => {
+      const cleanSrc = src ? safeUrl(src, '') : '';
+      if (photoHidden) photoHidden.value = cleanSrc;
+      if (clearPhotoBtn) clearPhotoBtn.style.display = cleanSrc ? '' : 'none';
+      if (previewFrame) {
+        previewFrame.innerHTML = cleanSrc
+          ? `<img src="${esc(cleanSrc)}" alt="Profile portrait preview" id="playerPhotoPreviewImg">`
+          : `<span class="player-photo-placeholder" id="playerPhotoPlaceholder">${esc(playerInitials(nameInput?.value || old?.fullName || 'DF'))}</span>`;
+      }
+    };
+
+    if (nameInput) {
+      nameInput.addEventListener('input', () => {
+        if (!photoHidden?.value) refreshPlayerPhotoPreview('');
+      });
+    }
+    if (isAdminUser && photoFile) {
+      photoFile.addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await readPlayerPhotoAsDataUrl(file, 420);
+          if (photoUrl) photoUrl.value = '';
+          refreshPlayerPhotoPreview(dataUrl);
+          toast('Profile photo ready! Click Save Record to apply.', 'success');
+        } catch (err) {
+          toast(err.message || 'Could not load selected image.', 'error');
+        }
+      });
+    }
+    if (isAdminUser && photoUrl) {
+      photoUrl.addEventListener('input', () => {
+        const val = photoUrl.value.trim();
+        refreshPlayerPhotoPreview(val);
+      });
+    }
+    if (isAdminUser && clearPhotoBtn) {
+      clearPhotoBtn.addEventListener('click', () => {
+        if (photoFile) photoFile.value = '';
+        if (photoUrl) photoUrl.value = '';
+        refreshPlayerPhotoPreview('');
+      });
+    }
   }
 
   document.getElementById('recordForm').addEventListener('submit', async e => {
@@ -4092,6 +4575,9 @@ function openForm(key, recordId = null) {
       if (obj.daystarGoals !== '' && obj.opponentGoals !== '' && obj.status === 'Scheduled') obj.status = 'Played';
     }
     if (key === 'expenses') obj.amount = num(obj.amount);
+    if (supportsPhotoUpload) {
+      obj.photo = isAdminUser ? safeUrl(obj.photo || '', '') : (rawExistingPhoto ? safeUrl(rawExistingPhoto, '') : '');
+    }
 
     if (key === 'users' && isConnectedToBackend && currentUser?.token) {
       const userPayload = {
@@ -4100,7 +4586,8 @@ function openForm(key, recordId = null) {
         email: obj.email || null,
         role: obj.role,
         department: obj.department || null,
-        phone: obj.phone || null
+        phone: obj.phone || null,
+        photo: obj.photo || null
       };
       try {
         if (recordId && /^\d+$/.test(String(recordId))) {
@@ -4149,8 +4636,10 @@ function openForm(key, recordId = null) {
           fullName: obj.fullName,
           role: perm.role,
           title: obj.department || perm.defaultTitle,
-          badgeClass: perm.badgeClass
+          badgeClass: perm.badgeClass,
+          photo: obj.photo || ''
         });
+        updateSidebarUserAvatar();
       }
     } else if (isConnectedToBackend && currentUser?.token) {
       const apiEndpoint = `/${key}`;

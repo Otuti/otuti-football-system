@@ -17,6 +17,7 @@ class Staff extends Model
         'start_date',
         'status',
         'notes',
+        'photo',
     ];
 
     protected $casts = [

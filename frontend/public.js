@@ -1383,6 +1383,47 @@ function renderStandingsPage() {
   renderSharedWidgets(data);
 }
 
+function getPortalPlayerPhoto(playerName, jerseyNumber = '') {
+  try {
+    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+    if (!raw) return '';
+    const db = JSON.parse(raw);
+    const list = Array.isArray(db?.players) ? db.players : [];
+    const targetName = String(playerName || '').trim().toLowerCase();
+    const match = list.find(pl => {
+      if (!pl || !pl.photo) return false;
+      const n = String(pl.fullName || '').trim().toLowerCase();
+      if (targetName && n === targetName) return true;
+      if (jerseyNumber && String(pl.jersey || '') === String(jerseyNumber) && n && targetName && n.includes(targetName.split(' ')[0])) return true;
+      return false;
+    });
+    return match?.photo ? safeUrl(match.photo, '') : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function getPortalStaffPhoto(staffName) {
+  try {
+    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+    if (!raw) return '';
+    const db = JSON.parse(raw);
+    const list = [
+      ...(Array.isArray(db?.staff) ? db.staff : []),
+      ...(Array.isArray(db?.users) ? db.users : [])
+    ];
+    const targetName = String(staffName || '').trim().toLowerCase().replace(/^coach\s+/i, '');
+    const match = list.find(st => {
+      if (!st || !st.photo) return false;
+      const n = String(st.fullName || '').trim().toLowerCase().replace(/^coach\s+/i, '');
+      return targetName && (n === targetName || n.includes(targetName) || targetName.includes(n));
+    });
+    return match?.photo ? safeUrl(match.photo, '') : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 /**
  * 5. Dedicated First Team Squad Page (squad.html)
  */
@@ -1419,10 +1460,12 @@ function renderSquadPage() {
     return `
       <div class="position-group-title">${title}</div>
       <div class="squad-grid" style="margin-bottom:24px">
-        ${list.map(p => `
+        ${list.map(p => {
+          const uploadedPhoto = getPortalPlayerPhoto(p.name, p.number) || (p.photo ? safeUrl(p.photo, '') : '');
+          return `
           <div class="player-full-card" onclick="openPlayerModal('${escapeHtml(p.name)}')" title="Click to view full player profile & stats">
             <div class="player-avatar" style="${p.bg ? `background:${p.bg};` : ''}${p.color ? `color:${p.color};` : ''}">
-              ${escapeHtml(p.initials || 'DF')}
+              ${uploadedPhoto ? `<img src="${escapeHtml(uploadedPhoto)}" alt="${escapeHtml(p.name)}">` : escapeHtml(p.initials || 'DF')}
             </div>
             <b style="display:block;font-size:15px;color:var(--navy);margin-bottom:2px">${escapeHtml(p.name)}</b>
             <span style="display:block;font-size:12px;color:var(--text-muted)">${escapeHtml(p.role)}</span>
@@ -1434,7 +1477,7 @@ function renderSquadPage() {
             <span class="jersey-pill"># ${escapeHtml(p.number)}</span>
             <span class="player-view-cue">View Player Profile →</span>
           </div>
-        `).join('')}
+        `; }).join('')}
       </div>
     `;
   }
@@ -1447,14 +1490,19 @@ function renderSquadPage() {
 
     <div class="position-group-title">👔 Technical Bench & Coaching Staff</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-bottom:30px">
-      ${(sq.technicalStaff || []).map(st => `
-        <div class="squad-card" style="text-align:left;padding:16px;cursor:pointer" onclick="openStaffModal('${escapeHtml(st.name)}')" title="View profile">
-          <b style="font-size:14px;color:var(--navy)">${escapeHtml(st.name)}</b>
-          <span style="font-size:11px;color:var(--red);font-weight:700">${escapeHtml(st.role)}</span>
-          <p style="font-size:11px;color:var(--text-muted);margin-top:6px">Daystar United FC Technical Staff · Ayivu East Base</p>
-          <span style="font-size:10.5px;color:var(--red);font-weight:700;margin-top:6px;display:inline-block">View Profile →</span>
+      ${(sq.technicalStaff || []).map(st => {
+        const stPhoto = getPortalStaffPhoto(st.name) || (st.photo ? safeUrl(st.photo, '') : '');
+        return `
+        <div class="squad-card" style="text-align:left;padding:16px;cursor:pointer;display:flex;gap:12px;align-items:flex-start" onclick="openStaffModal('${escapeHtml(st.name)}')" title="View profile">
+          ${stPhoto ? `<div class="player-avatar" style="width:48px;height:48px;margin:0;flex-shrink:0"><img src="${escapeHtml(stPhoto)}" alt="${escapeHtml(st.name)}"></div>` : ''}
+          <div style="min-width:0;flex:1">
+            <b style="font-size:14px;color:var(--navy)">${escapeHtml(st.name)}</b>
+            <span style="font-size:11px;color:var(--red);font-weight:700">${escapeHtml(st.role)}</span>
+            <p style="font-size:11px;color:var(--text-muted);margin-top:6px">Daystar United FC Technical Staff · Ayivu East Base</p>
+            <span style="font-size:10.5px;color:var(--red);font-weight:700;margin-top:6px;display:inline-block">View Profile →</span>
+          </div>
         </div>
-      `).join('')}
+      `; }).join('')}
     </div>
   `;
 }
@@ -2380,13 +2428,14 @@ function openPlayerModal(playerName) {
     document.body.appendChild(modal);
   }
 
+  const uploadedPhoto = getPortalPlayerPhoto(p.name, p.number) || (p.photo ? safeUrl(p.photo, '') : '');
   modal.innerHTML = `
     <div class="player-modal-card" role="dialog" aria-modal="true">
       <button type="button" class="modal-close-btn" onclick="closePlayerModal()">✕</button>
 
       <div class="player-hero-header">
         <div class="player-avatar-large">
-          ${escapeHtml(p.initials || 'DF')}
+          ${uploadedPhoto ? `<img src="${escapeHtml(uploadedPhoto)}" alt="${escapeHtml(p.name)}">` : escapeHtml(p.initials || 'DF')}
         </div>
         <div class="player-hero-info">
           <span class="jersey-big"># ${escapeHtml(p.number)} · SQUAD NUMBER</span>
@@ -2474,13 +2523,14 @@ function openStaffModal(staffName) {
     document.body.appendChild(modal);
   }
 
+  const stPhoto = getPortalStaffPhoto(staffName);
   modal.innerHTML = `
     <div class="player-modal-card" style="max-width:550px" role="dialog" aria-modal="true">
       <button type="button" class="modal-close-btn" onclick="closePlayerModal()">✕</button>
 
       <div class="player-hero-header">
         <div class="player-avatar-large" style="background:#fee2e2;color:var(--red)">
-          👔
+          ${stPhoto ? `<img src="${escapeHtml(stPhoto)}" alt="${escapeHtml(staffName)}">` : '👔'}
         </div>
         <div class="player-hero-info">
           <span class="jersey-big" style="background:var(--gold);color:var(--navy)">OFFICIAL TECHNICAL BENCH</span>
@@ -2920,6 +2970,12 @@ function initMobileNavigation() {
   const nav = document.getElementById('mainNav');
   if (!toggle || !nav) return;
 
+  const closeNav = () => {
+    nav.classList.remove('open');
+    toggle.classList.remove('active');
+    toggle.setAttribute('aria-expanded', 'false');
+  };
+
   toggle.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpen = nav.classList.toggle('open');
@@ -2927,21 +2983,20 @@ function initMobileNavigation() {
     toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   });
 
-  // Close when clicking any nav link
-  nav.querySelectorAll('.nav-link, .portal-cta').forEach(link => {
-    link.addEventListener('click', () => {
-      nav.classList.remove('open');
-      toggle.classList.remove('active');
-      toggle.setAttribute('aria-expanded', 'false');
-    });
+  // Close when clicking any nav link or CTA button
+  nav.querySelectorAll('.nav-link, .portal-cta, .nav-donate-cta').forEach(link => {
+    link.addEventListener('click', closeNav);
   });
 
-  // Close when tapping outside
+  // Close when tapping outside or pressing Escape
   document.addEventListener('click', (e) => {
     if (nav.classList.contains('open') && !nav.contains(e.target) && !toggle.contains(e.target)) {
-      nav.classList.remove('open');
-      toggle.classList.remove('active');
-      toggle.setAttribute('aria-expanded', 'false');
+      closeNav();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) {
+      closeNav();
     }
   });
 }

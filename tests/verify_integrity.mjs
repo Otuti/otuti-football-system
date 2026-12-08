@@ -39,6 +39,18 @@ assert(publicJs.includes('renderArsenalFixtureCard('), 'public.js must render Ar
 assert(publicJs.includes('renderFullLeagueScheduleFromFixtures('), 'public.js must render full league schedule from CMS/PDF fixtures');
 assert(publicJs.includes('refreshPublicViewFromStorage('), 'public.js must auto-refresh public pages on storage updates');
 assert(publicJs.includes("serviceWorker.register('./sw.js')"), 'public.js must register sw.js');
+assert(publicJs.includes('getPortalPlayerPhoto'), 'public.js must resolve uploaded player portraits from portal DB');
+
+const portalHtml = fs.readFileSync(path.join(frontendDir, 'portal.html'), 'utf8');
+assert(portalHtml.includes('mobileSidebarToggle'), 'portal.html must include mobile sidebar toggle button');
+assert(portalHtml.includes('portalSidebar'), 'portal.html must include portalSidebar drawer id');
+assert(portalHtml.includes('sidebarBackdrop'), 'portal.html must include sidebarBackdrop overlay');
+assert(portalHtml.includes('mobileSidebarClose'), 'portal.html must include mobileSidebarClose button');
+
+assert(appJs.includes('initMobileSidebar'), 'app.js must wire mobile sidebar drawer controls');
+assert(appJs.includes('adminDashboardPlayersSectionHTML'), 'app.js must render player profiles & photos on Admin dashboard');
+assert(appJs.includes('adminDashboardManagementSectionHTML'), 'app.js must render management & staff profiles & photos on Admin dashboard');
+assert(appJs.includes('readPlayerPhotoAsDataUrl'), 'app.js must support resizing uploaded player and management profile photos');
 
 assert(appJs.includes('viewerDashboardHTML'), 'app.js must isolate Viewer role into viewerDashboardHTML');
 assert(appJs.includes('inquiriesHTML'), 'app.js must include Public Inquiries inbox view');
@@ -71,6 +83,17 @@ assert(!academyCtrl.includes("'user' =>"), 'AcademyController must use username/
 
 const articleCtrl = fs.readFileSync(path.join(backendDir, 'app/Http/Controllers/ArticleController.php'), 'utf8');
 assert(!articleCtrl.includes("'user' =>"), 'ArticleController must use username/full_name/user_id on ActivityLog');
+
+const playerCtrl = fs.readFileSync(path.join(backendDir, 'app/Http/Controllers/PlayerController.php'), 'utf8');
+assert(playerCtrl.includes("'photo'"), 'PlayerController must validate player photo field');
+assert(playerCtrl.includes('isAdmin('), 'PlayerController must restrict player photo updates to Admin authority');
+
+const staffCtrl = fs.readFileSync(path.join(backendDir, 'app/Http/Controllers/StaffController.php'), 'utf8');
+assert(staffCtrl.includes("'photo'"), 'StaffController must validate staff photo field');
+assert(staffCtrl.includes('isAdmin()'), 'StaffController must restrict staff photo updates to Admin authority');
+
+const userCtrl = fs.readFileSync(path.join(backendDir, 'app/Http/Controllers/UserController.php'), 'utf8');
+assert(userCtrl.includes("'photo'"), 'UserController must validate and return management user photo field');
 
 const apiRoutes = fs.readFileSync(path.join(backendDir, 'routes/api.php'), 'utf8');
 assert(apiRoutes.includes('/public/supporters'), 'api.php must expose public supporter registration route');
