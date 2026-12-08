@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\ClubProfile;
 use App\Models\MatchFixture;
 use App\Models\Member;
+use App\Models\Player;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,6 +61,13 @@ class PublicController extends Controller
     {
         return response()->json(
             MatchFixture::orderBy('date', 'desc')->get()
+        );
+    }
+
+    public function players(): JsonResponse
+    {
+        return response()->json(
+            Player::orderBy('jersey', 'asc')->get()
         );
     }
 

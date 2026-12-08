@@ -1383,24 +1383,89 @@ function renderStandingsPage() {
   renderSharedWidgets(data);
 }
 
-function getPortalPlayerPhoto(playerName, jerseyNumber = '') {
+function getPortalPlayerRecord(playerName, jerseyNumber = '') {
   try {
     const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
-    if (!raw) return '';
+    if (!raw) return null;
     const db = JSON.parse(raw);
     const list = Array.isArray(db?.players) ? db.players : [];
     const targetName = String(playerName || '').trim().toLowerCase();
-    const match = list.find(pl => {
-      if (!pl || !pl.photo) return false;
+    return list.find(pl => {
+      if (!pl) return false;
       const n = String(pl.fullName || '').trim().toLowerCase();
       if (targetName && n === targetName) return true;
       if (jerseyNumber && String(pl.jersey || '') === String(jerseyNumber) && n && targetName && n.includes(targetName.split(' ')[0])) return true;
       return false;
-    });
-    return match?.photo ? safeUrl(match.photo, '') : '';
+    }) || null;
   } catch (e) {
-    return '';
+    return null;
   }
+}
+
+function getPortalPlayerPhoto(playerName, jerseyNumber = '') {
+  const match = getPortalPlayerRecord(playerName, jerseyNumber);
+  return match?.photo ? safeUrl(match.photo, '') : '';
+}
+
+function getMergedSquadRoster() {
+  const data = getPublicContent();
+  const sq = data.squad || {};
+  let portalPlayers = [];
+  try {
+    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.players) && parsed.players.length) {
+        portalPlayers = parsed.players.filter(p => p && p.status !== 'Released');
+      }
+    }
+  } catch (e) {}
+
+  if (portalPlayers.length) {
+    const toCard = (pl) => {
+      const bioFallback = PLAYER_BIOS[pl.fullName] || {};
+      const parts = String(pl.fullName || 'DF').trim().split(/\s+/).filter(Boolean);
+      const initials = (parts.map(w => w[0]).join('').slice(0, 2) || 'DF').toUpperCase();
+      const dobYear = pl.dob ? Number(String(pl.dob).slice(0, 4)) : 0;
+      const computedAge = dobYear ? Math.max(14, new Date().getFullYear() - dobYear) : (bioFallback.age || '');
+      return {
+        id: pl.id,
+        name: pl.fullName,
+        number: String(pl.jersey || bioFallback.number || '—'),
+        role: pl.roleTitle || bioFallback.role || pl.position || 'First Team Player',
+        position: pl.position || 'Utility',
+        team: pl.team || 'Senior',
+        dob: pl.dob || bioFallback.dob || '',
+        age: computedAge,
+        birthplace: pl.birthplace || bioFallback.birthplace || 'Arua City, West Nile',
+        nationality: pl.nationality || bioFallback.nationality || 'Ugandan',
+        height: pl.height || bioFallback.height || '180 cm',
+        foot: pl.preferredFoot || bioFallback.foot || 'Right',
+        joined: pl.joined || '',
+        previousClubs: pl.previousClubs || 'Daystar Youth Academy',
+        appearances: pl.appearances !== undefined && pl.appearances !== '' ? Number(pl.appearances) : (bioFallback.appearances || 0),
+        goals: pl.goals !== undefined && pl.goals !== '' ? Number(pl.goals) : (bioFallback.goals || 0),
+        assists: pl.assists !== undefined && pl.assists !== '' ? Number(pl.assists) : (bioFallback.assists || 0),
+        cleanSheets: pl.cleanSheets !== undefined && pl.cleanSheets !== '' ? Number(pl.cleanSheets) : (bioFallback.cleanSheets || 0),
+        minutesPlayed: pl.minutesPlayed !== undefined && pl.minutesPlayed !== '' ? Number(pl.minutesPlayed) : 0,
+        quote: pl.quote || '',
+        bio: pl.bio || pl.notes || bioFallback.bio || 'Dedicated first-team player of Daystar United Football Club.',
+        status: pl.status || 'Active',
+        photo: pl.photo ? safeUrl(pl.photo, '') : '',
+        initials,
+        academyGrad: (pl.roleTitle || '').toLowerCase().includes('academy') || (pl.previousClubs || '').toLowerCase().includes('academy') || !!bioFallback.academyGrad
+      };
+    };
+    const sorted = [...portalPlayers].sort((a, b) => (Number(a.jersey) || 999) - (Number(b.jersey) || 999)).map(toCard);
+    return {
+      goalkeepers: sorted.filter(p => p.position === 'Goalkeeper'),
+      defenders: sorted.filter(p => p.position === 'Defender'),
+      midfielders: sorted.filter(p => p.position === 'Midfielder'),
+      forwards: sorted.filter(p => p.position === 'Forward' || !['Goalkeeper', 'Defender', 'Midfielder'].includes(p.position)),
+      technicalStaff: sq.technicalStaff || []
+    };
+  }
+  return sq;
 }
 
 function getPortalStaffPhoto(staffName) {
@@ -1428,11 +1493,10 @@ function getPortalStaffPhoto(staffName) {
  * 5. Dedicated First Team Squad Page (squad.html)
  */
 function renderSquadPage() {
-  const data = getPublicContent();
   const squadMount = document.getElementById('squadFullRosterContainer');
   if (!squadMount) return;
 
-  const sq = data.squad || {};
+  const sq = getMergedSquadRoster();
   const allPlayers = [
     ...(sq.goalkeepers || []),
     ...(sq.defenders || []),
@@ -1444,7 +1508,7 @@ function renderSquadPage() {
   const ageEl = document.getElementById('squadKpiAge');
   if (countEl && allPlayers.length) countEl.textContent = `${allPlayers.length} Players`;
   if (gradsEl && allPlayers.length) {
-    const grads = allPlayers.filter(p => (p.role || '').toLowerCase().includes('academy') || PLAYER_BIOS[p.name]?.academyGrad).length;
+    const grads = allPlayers.filter(p => p.academyGrad || (p.role || '').toLowerCase().includes('academy') || PLAYER_BIOS[p.name]?.academyGrad).length;
     gradsEl.textContent = `${grads} Players 🌱`;
   }
   if (ageEl && allPlayers.length) {
@@ -1505,6 +1569,13 @@ function renderSquadPage() {
       `; }).join('')}
     </div>
   `;
+
+  try {
+    const requestedPlayer = new URLSearchParams(window.location.search).get('player');
+    if (requestedPlayer) {
+      openPlayerModal(requestedPlayer);
+    }
+  } catch (e) {}
 }
 
 /**
@@ -2401,23 +2472,229 @@ const PLAYER_BIOS = {
   }
 };
 
+function switchPublicPlayerTab(tabName, btnEl) {
+  const root = btnEl?.closest('.ars-player-profile');
+  if (!root) return;
+  root.querySelectorAll('.ars-player-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  root.querySelectorAll('[data-tab-panel]').forEach(p => {
+    p.style.display = p.dataset.tabPanel === tabName ? '' : 'none';
+  });
+}
+
+function closePublicArsenalProfile() {
+  const profileMount = document.getElementById('arsPlayerProfileMount');
+  const rosterMount = document.getElementById('squadFullRosterContainer');
+  if (profileMount) {
+    profileMount.style.display = 'none';
+    profileMount.innerHTML = '';
+  }
+  if (rosterMount) rosterMount.style.display = '';
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete('player');
+    window.history.replaceState({}, '', u.pathname + u.search);
+  } catch (e) {}
+}
+
+function buildPublicArsenalProfileHtml(p, allPlayers = [], isInlinePage = false) {
+  const uploadedPhoto = getPortalPlayerPhoto(p.name, p.number) || (p.photo ? safeUrl(p.photo, '') : '');
+  const parts = String(p.name || 'Daystar Player').trim().split(/\s+/).filter(Boolean);
+  const firstName = parts.length > 1 ? parts.slice(0, -1).join(' ') : 'DAYSTAR';
+  const lastName = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || 'PLAYER');
+  const jerseyTxt = p.number && p.number !== '—' ? String(p.number).padStart(2, '0') : 'DF';
+  const idx = allPlayers.findIndex(x => String(x.name || '').toLowerCase() === String(p.name || '').toLowerCase());
+  const prevPlayer = idx > 0 ? allPlayers[idx - 1] : null;
+  const nextPlayer = (idx >= 0 && idx < allPlayers.length - 1) ? allPlayers[idx + 1] : null;
+  const bioParagraphs = String(p.bio || 'Dedicated first-team player of Daystar United Football Club competing in the West Nile Regional League.').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const dobText = p.dob ? `${p.dob}${p.age ? ` (Age ${p.age})` : ''}` : (p.age ? `Age ${p.age}` : '—');
+  const joinedText = p.joined || 'Senior First Team';
+
+  return `
+    ${isInlinePage ? `
+      <div class="ars-player-page-bar">
+        <button type="button" class="ars-back-squad-btn" onclick="closePublicArsenalProfile()">
+          <span>←</span><span>All First Team Players</span>
+        </button>
+        <div style="font-size:12px;color:var(--text-muted);font-weight:700">
+          Daystar United FC · Men's Senior Squad Profile
+        </div>
+      </div>
+    ` : ''}
+    <div class="ars-player-profile">
+      <div class="ars-player-hero">
+        <div class="ars-player-hero-watermark" aria-hidden="true">${escapeHtml(jerseyTxt)}</div>
+        <div class="ars-player-hero-copy">
+          <div class="ars-player-kicker">
+            <span>⚽ ${escapeHtml(String(p.position || p.role || 'First Team').toUpperCase())}</span>
+            <span>·</span>
+            <span>${p.academyGrad ? 'ACADEMY GRADUATE' : 'SENIOR FIRST TEAM'}</span>
+          </div>
+          <div class="ars-player-number-badge">#${escapeHtml(p.number || '—')}</div>
+          <h2 class="ars-player-name-stack">
+            <span class="ars-player-first">${escapeHtml(firstName)}</span>
+            <span class="ars-player-last">${escapeHtml(lastName)}</span>
+          </h2>
+          <div class="ars-player-hero-tags">
+            <span class="ars-player-tag">🇺🇬 ${escapeHtml(p.nationality || 'Ugandan')}</span>
+            <span class="ars-player-tag">🛡️ ${escapeHtml(p.role || 'First Team Player')}</span>
+            <span class="ars-player-tag">📍 ${escapeHtml(p.birthplace || 'Arua City')}</span>
+          </div>
+          ${p.quote ? `<blockquote class="ars-player-quote">“${escapeHtml(p.quote)}”</blockquote>` : ''}
+        </div>
+        <div class="ars-player-hero-portrait">
+          <div class="ars-player-portrait-box">
+            ${uploadedPhoto
+              ? `<img src="${escapeHtml(uploadedPhoto)}" alt="${escapeHtml(p.name)}">`
+              : `<span class="ars-player-portrait-monogram">${escapeHtml(p.initials || 'DF')}</span>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="ars-player-tabs" role="tablist">
+        <button type="button" class="ars-player-tab active" data-tab="profile" onclick="switchPublicPlayerTab('profile', this)">Profile</button>
+        <button type="button" class="ars-player-tab" data-tab="stats" onclick="switchPublicPlayerTab('stats', this)">Stats</button>
+        <button type="button" class="ars-player-tab" data-tab="bio" onclick="switchPublicPlayerTab('bio', this)">Biography</button>
+      </div>
+
+      <div class="ars-player-panel-body">
+        <div data-tab-panel="profile">
+          <div class="ars-player-facts-grid">
+            <div class="ars-player-fact"><span>Born</span><strong>${escapeHtml(dobText)} · ${escapeHtml(p.birthplace || 'Arua City')}</strong></div>
+            <div class="ars-player-fact"><span>Joined</span><strong>${escapeHtml(joinedText)}</strong></div>
+            <div class="ars-player-fact"><span>Position</span><strong>${escapeHtml(p.role || p.position || 'First Team')}</strong></div>
+            <div class="ars-player-fact"><span>Squad Number</span><strong>#${escapeHtml(p.number || '—')}</strong></div>
+            <div class="ars-player-fact"><span>Nationality</span><strong>${escapeHtml(p.nationality || 'Ugandan')}</strong></div>
+            <div class="ars-player-fact"><span>Height</span><strong>${escapeHtml(p.height || '180 cm')}</strong></div>
+            <div class="ars-player-fact"><span>Preferred Foot</span><strong>${escapeHtml(p.foot || 'Right')} Foot</strong></div>
+            <div class="ars-player-fact"><span>Previous Clubs</span><strong>${escapeHtml(p.previousClubs || 'Daystar Youth Academy')}</strong></div>
+          </div>
+
+          <div class="ars-player-stats-grid">
+            <div class="ars-player-stat-box"><span>Appearances</span><b>${p.appearances || 0}</b></div>
+            <div class="ars-player-stat-box accent"><span>Goals</span><b>${p.goals !== undefined ? p.goals : 0}</b></div>
+            <div class="ars-player-stat-box"><span>Assists</span><b>${p.assists !== undefined ? p.assists : 0}</b></div>
+            <div class="ars-player-stat-box gold"><span>Clean Sheets</span><b>${p.cleanSheets !== undefined && p.cleanSheets !== '—' ? p.cleanSheets : 0}</b></div>
+            <div class="ars-player-stat-box"><span>Minutes Played</span><b>${p.minutesPlayed || ((Number(p.appearances) || 0) * 84)}</b></div>
+          </div>
+        </div>
+
+        <div data-tab-panel="stats" style="display:none">
+          <div class="ars-player-stats-grid">
+            <div class="ars-player-stat-box"><span>Appearances</span><b>${p.appearances || 0}</b></div>
+            <div class="ars-player-stat-box accent"><span>Goals</span><b>${p.goals !== undefined ? p.goals : 0}</b></div>
+            <div class="ars-player-stat-box"><span>Assists</span><b>${p.assists !== undefined ? p.assists : 0}</b></div>
+            <div class="ars-player-stat-box gold"><span>Clean Sheets</span><b>${p.cleanSheets !== undefined && p.cleanSheets !== '—' ? p.cleanSheets : 0}</b></div>
+            <div class="ars-player-stat-box"><span>Minutes Played</span><b>${p.minutesPlayed || ((Number(p.appearances) || 0) * 84)}</b></div>
+          </div>
+          <div class="ars-player-bio-copy">
+            <h4>2026/2027 Season Performance</h4>
+            <p>${escapeHtml(p.name)} has made <b>${p.appearances || 0}</b> appearance(s) for Daystar United FC this campaign, contributing <b>${p.goals || 0}</b> goal(s) and <b>${p.assists || 0}</b> assist(s).</p>
+          </div>
+        </div>
+
+        <div data-tab-panel="bio" style="display:none">
+          <div class="ars-player-bio-layout">
+            <div class="ars-player-bio-copy">
+              <h4>Player Biography &amp; Career</h4>
+              ${bioParagraphs.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
+            </div>
+            <div class="ars-player-club-card">
+              <h4>Club Dossier</h4>
+              <p style="font-size:12.5px;color:#334155;line-height:1.6;margin-bottom:10px">
+                <b>Home Ground:</b> Alua Primary School Playground, Oluko Subcounty, Ayivu East, Arua City.<br>
+                <b>Previous Clubs:</b> ${escapeHtml(p.previousClubs || 'Daystar Youth Academy')}<br>
+                <b>Motto:</b> "NEVER GIVE UP"
+              </p>
+              <button type="button" class="hero-btn" onclick="openDonationModal()" style="padding:9px 16px;font-size:12px;width:100%;justify-content:center">
+                💛 Support Daystar United FC
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      ${isInlinePage ? `
+        <div class="ars-player-pager">
+          <div>
+            ${prevPlayer ? `<button type="button" class="ars-back-squad-btn" style="background:#fff;color:var(--navy);border-color:var(--border)" onclick="openPlayerModal('${escapeHtml(prevPlayer.name)}')">← #${escapeHtml(prevPlayer.number)} ${escapeHtml(prevPlayer.name)}</button>` : '<span></span>'}
+          </div>
+          <button type="button" class="ars-back-squad-btn" onclick="closePublicArsenalProfile()">All Squad Players</button>
+          <div>
+            ${nextPlayer ? `<button type="button" class="ars-back-squad-btn" style="background:#fff;color:var(--navy);border-color:var(--border)" onclick="openPlayerModal('${escapeHtml(nextPlayer.name)}')">#${escapeHtml(nextPlayer.number)} ${escapeHtml(nextPlayer.name)} →</button>` : '<span></span>'}
+          </div>
+        </div>
+      ` : ''}
+    </div>`;
+}
+
 function openPlayerModal(playerName) {
-  const p = PLAYER_BIOS[playerName] || {
+  const sq = getMergedSquadRoster();
+  const allPlayers = [
+    ...(sq.goalkeepers || []),
+    ...(sq.defenders || []),
+    ...(sq.midfielders || []),
+    ...(sq.forwards || [])
+  ];
+  const portalRec = getPortalPlayerRecord(playerName);
+  const rosterMatch = allPlayers.find(x => String(x.name || '').trim().toLowerCase() === String(playerName || '').trim().toLowerCase());
+  const bioMatch = PLAYER_BIOS[playerName] || {};
+  const p = rosterMatch || (portalRec ? {
+    name: portalRec.fullName,
+    number: portalRec.jersey || '—',
+    role: portalRec.roleTitle || portalRec.position || 'First Team Player',
+    position: portalRec.position || 'First Team',
+    initials: portalRec.fullName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+    dob: portalRec.dob || '',
+    nationality: portalRec.nationality || 'Ugandan',
+    birthplace: portalRec.birthplace || 'Arua City',
+    height: portalRec.height || '180 cm',
+    foot: portalRec.preferredFoot || 'Right',
+    joined: portalRec.joined || '',
+    previousClubs: portalRec.previousClubs || 'Daystar Youth Academy',
+    appearances: portalRec.appearances || 0,
+    goals: portalRec.goals || 0,
+    assists: portalRec.assists || 0,
+    cleanSheets: portalRec.cleanSheets || 0,
+    minutesPlayed: portalRec.minutesPlayed || 0,
+    quote: portalRec.quote || '',
+    bio: portalRec.bio || portalRec.notes || '',
+    photo: portalRec.photo || ''
+  } : {
     name: playerName,
-    number: 'DFC',
-    role: 'First Team Player',
-    initials: playerName.split(' ').map(n=>n[0]).join('').slice(0,2),
-    age: 23,
-    nationality: 'Ugandan',
-    birthplace: 'West Nile Region, Uganda',
-    height: '180 cm',
-    foot: 'Right',
-    appearances: 10,
-    goals: 2,
-    assists: 2,
-    cleanSheets: 0,
-    bio: 'Dedicated senior player of Daystar United Football Club competing in the West Nile Regional League. Plays with heart, passion, and pride for the Oluko community.'
-  };
+    number: bioMatch.number || 'DFC',
+    role: bioMatch.role || 'First Team Player',
+    position: bioMatch.position || 'First Team',
+    initials: bioMatch.initials || playerName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase(),
+    age: bioMatch.age || 23,
+    dob: bioMatch.dob || '',
+    nationality: bioMatch.nationality || 'Ugandan',
+    birthplace: bioMatch.birthplace || 'West Nile Region, Uganda',
+    height: bioMatch.height || '180 cm',
+    foot: bioMatch.foot || 'Right',
+    joined: bioMatch.joined || 'Senior First Team',
+    previousClubs: bioMatch.previousClubs || 'Daystar Youth Academy',
+    appearances: bioMatch.appearances || 10,
+    goals: bioMatch.goals || 2,
+    assists: bioMatch.assists || 2,
+    cleanSheets: bioMatch.cleanSheets || 0,
+    academyGrad: !!bioMatch.academyGrad,
+    bio: bioMatch.bio || 'Dedicated senior player of Daystar United Football Club competing in the West Nile Regional League. Plays with heart, passion, and pride for the Oluko community.'
+  });
+
+  const inlineMount = document.getElementById('arsPlayerProfileMount');
+  const rosterMount = document.getElementById('squadFullRosterContainer');
+  if (inlineMount && rosterMount) {
+    inlineMount.innerHTML = buildPublicArsenalProfileHtml(p, allPlayers, true);
+    inlineMount.style.display = 'block';
+    rosterMount.style.display = 'none';
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('player', p.name);
+      window.history.replaceState({}, '', u.pathname + u.search);
+    } catch (e) {}
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
 
   let modal = document.getElementById('playerModalBackdrop');
   if (!modal) {
@@ -2428,76 +2705,10 @@ function openPlayerModal(playerName) {
     document.body.appendChild(modal);
   }
 
-  const uploadedPhoto = getPortalPlayerPhoto(p.name, p.number) || (p.photo ? safeUrl(p.photo, '') : '');
   modal.innerHTML = `
-    <div class="player-modal-card" role="dialog" aria-modal="true">
-      <button type="button" class="modal-close-btn" onclick="closePlayerModal()">✕</button>
-
-      <div class="player-hero-header">
-        <div class="player-avatar-large">
-          ${uploadedPhoto ? `<img src="${escapeHtml(uploadedPhoto)}" alt="${escapeHtml(p.name)}">` : escapeHtml(p.initials || 'DF')}
-        </div>
-        <div class="player-hero-info">
-          <span class="jersey-big"># ${escapeHtml(p.number)} · SQUAD NUMBER</span>
-          <h3>${escapeHtml(p.name)}</h3>
-          <p>⚽ ${escapeHtml(p.role)}</p>
-          <div style="font-size:11px;color:var(--gold);margin-top:4px">
-            🇺🇬 ${escapeHtml(p.nationality)} · ${p.academyGrad ? '🌱 Academy Graduate' : '⭐ Senior First Team'}
-          </div>
-        </div>
-      </div>
-
-      <div class="player-stats-strip">
-        <div class="player-stat-col">
-          <small>Appearances</small>
-          <b>${p.appearances || 0}</b>
-        </div>
-        <div class="player-stat-col">
-          <small>Goals</small>
-          <b style="color:var(--red)">${p.goals !== undefined ? p.goals : '—'}</b>
-        </div>
-        <div class="player-stat-col">
-          <small>Assists</small>
-          <b>${p.assists !== undefined ? p.assists : '—'}</b>
-        </div>
-        <div class="player-stat-col">
-          <small>Clean Sheets</small>
-          <b style="color:#16a34a">${p.cleanSheets !== undefined ? p.cleanSheets : '—'}</b>
-        </div>
-      </div>
-
-      <div class="player-bio-body">
-        <div class="player-data-grid">
-          <div class="player-data-row">
-            <span>AGE / DATE OF BIRTH</span>
-            <strong>${p.age || '—'} Yrs (${p.dob || 'Uganda'})</strong>
-          </div>
-          <div class="player-data-row">
-            <span>BIRTHPLACE / HOMETOWN</span>
-            <strong>${escapeHtml(p.birthplace || 'Arua City')}</strong>
-          </div>
-          <div class="player-data-row">
-            <span>HEIGHT / PREFERRED FOOT</span>
-            <strong>${p.height || '180 cm'} · ${p.foot || 'Right'} Foot</strong>
-          </div>
-          <div class="player-data-row">
-            <span>HOME STADIUM / GROUND</span>
-            <strong>Alua Primary Playground</strong>
-          </div>
-        </div>
-
-        <div style="border-top:1px solid var(--border);padding-top:14px">
-          <span style="font-size:11px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:0.5px">Player Biography & Background</span>
-          <p class="player-bio-text">${escapeHtml(p.bio)}</p>
-        </div>
-
-        <div style="margin-top:18px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap">
-          <small style="font-size:11px;color:var(--text-muted)">Motto: <b>"NEVER GIVE UP"</b> · Daystar United FC</small>
-          <button type="button" class="hero-btn" onclick="openDonationModal()" style="padding:8px 16px;font-size:11.5px">
-            💛 Support Daystar FC
-          </button>
-        </div>
-      </div>
+    <div class="player-modal-card" style="max-width:860px;position:relative" role="dialog" aria-modal="true">
+      <button type="button" class="modal-close-btn" onclick="closePlayerModal()" style="z-index:10">✕</button>
+      ${buildPublicArsenalProfileHtml(p, allPlayers, false)}
     </div>
   `;
 

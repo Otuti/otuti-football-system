@@ -50,14 +50,27 @@ const SCHEMAS = {
     fields: [
       ['fullName', 'Player full name', 'text', 1],
       ['playerId', 'Player ID / Registration No.', 'text'],
-      ['jersey', 'Jersey number', 'number'],
+      ['jersey', 'Squad / Jersey number', 'number'],
       ['position', 'Playing position', 'select', ['Goalkeeper', 'Defender', 'Midfielder', 'Forward', 'Utility']],
+      ['roleTitle', 'Specific Role / Tactical Position', 'text'],
       ['team', 'Team / Category', 'select', ['Senior', 'Youth', 'Academy']],
-      ['dob', 'Date of birth', 'date'],
+      ['dob', 'Born (Date of birth)', 'date'],
+      ['birthplace', 'Birthplace / Hometown', 'text'],
+      ['nationality', 'Nationality', 'text'],
+      ['height', 'Height (e.g. 182 cm)', 'text'],
+      ['preferredFoot', 'Preferred Foot', 'select', ['Right', 'Left', 'Both']],
+      ['joined', 'Joined Club (Date)', 'date'],
+      ['previousClubs', 'Previous Clubs', 'text'],
       ['phone', 'Phone / Guardian contact', 'tel'],
-      ['joined', 'Date joined', 'date'],
-      ['status', 'Status', 'select', ['Active', 'Injured', 'Suspended', 'Trial', 'Released']],
-      ['notes', 'Medical / contract notes', 'textarea']
+      ['appearances', 'Appearances (Season)', 'number'],
+      ['goals', 'Goals (Season)', 'number'],
+      ['assists', 'Assists (Season)', 'number'],
+      ['cleanSheets', 'Clean Sheets (Season)', 'number'],
+      ['minutesPlayed', 'Minutes Played', 'number'],
+      ['status', 'Squad Status', 'select', ['Active', 'Injured', 'Suspended', 'Trial', 'Released']],
+      ['quote', 'Highlight Quote / Scout Tagline', 'text'],
+      ['bio', 'Player Biography (Displayed on Public Profile)', 'textarea'],
+      ['notes', 'Medical / contract notes (Internal)', 'textarea']
     ]
   },
   academy: {
@@ -540,6 +553,23 @@ const DEFAULT_ACADEMY_SEED = () => [
   }
 ];
 
+const PLAYERS_SEEDED_KEY = 'daystar_players_seeded_v1';
+const DEFAULT_SENIOR_PLAYERS_SEED = () => [
+  { id: 'pl_1', fullName: 'Alex Koma', playerId: 'DFC-SEN-001', jersey: 1, position: 'Goalkeeper', roleTitle: 'First Choice Goalkeeper', team: 'Senior', dob: '2000-05-14', birthplace: 'Arua City, West Nile', nationality: 'Ugandan', height: '188 cm', preferredFoot: 'Right', joined: '2021-08-01', previousClubs: 'Arua Young Stars', appearances: 14, goals: 0, assists: 1, cleanSheets: 8, minutesPlayed: 1260, status: 'Active', quote: 'Clean sheets start with organization, communication, and total focus until the final whistle.', bio: 'Commanding shot-stopper who leads the West Nile Regional League clean sheet table with 8 shutouts in 14 fixtures. Known for sharp reflexes, vocal box command, and decisive penalty saves that secured crucial away victories.' },
+  { id: 'pl_2', fullName: 'David Andama', playerId: 'DFC-SEN-018', jersey: 18, position: 'Goalkeeper', roleTitle: 'Goalkeeper / Academy Graduate', team: 'Senior', dob: '2003-04-18', birthplace: 'Arua District', nationality: 'Ugandan', height: '185 cm', preferredFoot: 'Right', joined: '2023-02-10', previousClubs: 'Daystar Youth Academy', appearances: 2, goals: 0, assists: 0, cleanSheets: 1, minutesPlayed: 180, status: 'Active', quote: 'Every training session alongside our senior keepers pushes me to be ready when called.', bio: 'Agile young keeper with strong aerial dominance and rapid distribution. Earned a clean sheet in cup competition after graduating through Daystar Youth Academy.' },
+  { id: 'pl_3', fullName: 'Rashid Ezama', playerId: 'DFC-SEN-003', jersey: 3, position: 'Defender', roleTitle: 'Center Back (Vice Captain)', team: 'Senior', dob: '1998-09-17', birthplace: 'Ayivu East, Arua', nationality: 'Ugandan', height: '185 cm', preferredFoot: 'Right', joined: '2019-07-15', previousClubs: 'Oluko Select FC', appearances: 14, goals: 1, assists: 2, cleanSheets: 8, minutesPlayed: 1245, status: 'Active', quote: 'Defending is about brotherhood, anticipation, and protecting our badge on every set piece.', bio: 'Daystar United FC defensive wall and organizing marshal. Renowned for fearless aerial clearances, precise tackling, and leadership in high-pressure derbies.' },
+  { id: 'pl_4', fullName: 'Geoffrey Bada', playerId: 'DFC-SEN-004', jersey: 4, position: 'Defender', roleTitle: 'Center Back / Stopper', team: 'Senior', dob: '2001-01-29', birthplace: 'Oluko Subcounty', nationality: 'Ugandan', height: '184 cm', preferredFoot: 'Right', joined: '2021-07-30', previousClubs: 'Ayivu Central FC', appearances: 13, goals: 1, assists: 0, cleanSheets: 7, minutesPlayed: 1170, status: 'Active', quote: 'Stay composed under pressure, win your duels early, and play forward with purpose.', bio: 'Composed ball-playing defender who excels in one-on-one duels and progressive distribution from the backline. Scored a towering header against Moyo Town Council.' },
+  { id: 'pl_5', fullName: 'Derrick Draniku', playerId: 'DFC-SEN-002', jersey: 2, position: 'Defender', roleTitle: 'Right Back (Academy Graduate)', team: 'Senior', dob: '2005-06-19', birthplace: 'Alua Village, Oluko', nationality: 'Ugandan', height: '175 cm', preferredFoot: 'Right', joined: '2024-01-15', previousClubs: 'Daystar Youth Academy', appearances: 11, goals: 0, assists: 3, cleanSheets: 6, minutesPlayed: 965, status: 'Active', quote: 'Coming up from Alua Primary Playground to the senior XI is a dream every Oluko kid shares.', bio: 'Daystar Youth Football Academy graduate who joined at age 14 from Alua Primary School. Promoted to the senior squad in 2024, Derrick is a tireless overlapping right-back.' },
+  { id: 'pl_6', fullName: 'Innocent Candia', playerId: 'DFC-SEN-005', jersey: 5, position: 'Defender', roleTitle: 'Left Back', team: 'Senior', dob: '2002-12-10', birthplace: 'Ayivu East', nationality: 'Ugandan', height: '178 cm', preferredFoot: 'Left', joined: '2022-03-04', previousClubs: 'Ediofe Youth', appearances: 12, goals: 0, assists: 4, cleanSheets: 6, minutesPlayed: 1050, status: 'Active', quote: 'Discipline out of possession creates the freedom to attack down the left flank.', bio: 'Tenacious left full-back who combines defensive compactness with overlapping attacking runs and dangerous whipped crosses into the penalty area.' },
+  { id: 'pl_7', fullName: 'Emmanuel Drani', playerId: 'DFC-SEN-008', jersey: 8, position: 'Midfielder', roleTitle: 'Central Midfielder / Playmaker', team: 'Senior', dob: '2002-03-11', birthplace: 'Oluko Subcounty', nationality: 'Ugandan', height: '178 cm', preferredFoot: 'Right', joined: '2021-01-20', previousClubs: 'Arua Technical FC', appearances: 14, goals: 6, assists: 9, cleanSheets: 0, minutesPlayed: 1215, status: 'Active', quote: 'Control the tempo in midfield and the whole team plays with confidence.', bio: 'The engine room and midfield architect of Daystar United FC. Dictates rhythm, breaks opposition lines with incisive passes, and delivered the 88th-minute winner against Nebbi Central.' },
+  { id: 'pl_8', fullName: 'Denis Aliga', playerId: 'DFC-SEN-007', jersey: 7, position: 'Midfielder', roleTitle: 'Attacking Winger / Vice Captain', team: 'Senior', dob: '2001-08-22', birthplace: 'Arua City', nationality: 'Ugandan', height: '176 cm', preferredFoot: 'Right', joined: '2020-09-12', previousClubs: 'West Nile Stars', appearances: 14, goals: 8, assists: 6, cleanSheets: 0, minutesPlayed: 1230, status: 'Active', quote: 'Take on your marker with courage and deliver for the teammates arriving in the box.', bio: 'Explosive wide forward and vice captain renowned for direct dribbling, set-piece delivery, and clinical finishing from the right flank.' },
+  { id: 'pl_9', fullName: 'Patrick Anguyo', playerId: 'DFC-SEN-006', jersey: 6, position: 'Midfielder', roleTitle: 'Defensive Midfielder / Anchor', team: 'Senior', dob: '1999-07-04', birthplace: 'Arua City', nationality: 'Ugandan', height: '181 cm', preferredFoot: 'Right', joined: '2020-02-01', previousClubs: 'Oluko United', appearances: 13, goals: 1, assists: 2, cleanSheets: 0, minutesPlayed: 1120, status: 'Active', quote: 'Winning the second ball gives our attackers the platform to shine.', bio: 'Disciplined midfield anchor who shields the back four, disrupts opposition transitions, and recycles possession calmly under pressure.' },
+  { id: 'pl_10', fullName: 'Stephen Mundua', playerId: 'DFC-SEN-016', jersey: 16, position: 'Midfielder', roleTitle: 'Attacking Midfielder', team: 'Senior', dob: '2004-10-15', birthplace: 'Bunyu Parish, Ayivu East', nationality: 'Ugandan', height: '174 cm', preferredFoot: 'Right', joined: '2023-08-18', previousClubs: 'Daystar Youth Academy', appearances: 9, goals: 3, assists: 3, cleanSheets: 0, minutesPlayed: 640, status: 'Active', quote: 'Find pockets of space between the lines and turn defence into attack in two touches.', bio: 'Creative young playmaker with quick footwork and eye for goal from edge-of-the-box combinations.' },
+  { id: 'pl_11', fullName: 'Otuti Ronald', playerId: 'DFC-SEN-010', jersey: 10, position: 'Forward', roleTitle: 'Forward / Club Captain', team: 'Senior', dob: '1999-04-09', birthplace: 'Oluko, Arua City', nationality: 'Ugandan', height: '180 cm', preferredFoot: 'Right', joined: '2015-05-01', previousClubs: 'Daystar Founding Squad', appearances: 14, goals: 11, assists: 5, cleanSheets: 0, minutesPlayed: 1240, status: 'Active', quote: 'Never Give Up — every time we step onto Alua Playground we play for the entire Oluko community.', bio: 'Club Captain, founding talisman, and leading goalscorer of Daystar United FC. Combines relentless pressing, leadership by example, and clinical finishing across regional competitions.' },
+  { id: 'pl_12', fullName: 'Samuel Draniku', playerId: 'DFC-SEN-009', jersey: 9, position: 'Forward', roleTitle: 'Center Forward / Striker', team: 'Senior', dob: '2002-11-03', birthplace: 'Ayivu East', nationality: 'Ugandan', height: '183 cm', preferredFoot: 'Right', joined: '2022-07-11', previousClubs: 'Mvara Youth FC', appearances: 12, goals: 7, assists: 2, cleanSheets: 0, minutesPlayed: 980, status: 'Active', quote: 'Hold up the play, attack the near post, and finish with conviction.', bio: 'Powerful central striker with aerial strength and sharp movement inside the six-yard box.' },
+  { id: 'pl_13', fullName: 'Ronald Otuti Junior', playerId: 'DFC-SEN-019', jersey: 19, position: 'Forward', roleTitle: 'Forward (Academy Scholar)', team: 'Senior', dob: '2005-09-21', birthplace: 'Oluko Subcounty', nationality: 'Ugandan', height: '177 cm', preferredFoot: 'Left', joined: '2024-03-01', previousClubs: 'Daystar Youth Academy', appearances: 8, goals: 4, assists: 2, cleanSheets: 0, minutesPlayed: 510, status: 'Active', quote: 'Learning from senior captains every day motivates me to earn every minute on the pitch.', bio: 'Prodigious young forward who rose through Daystar U-17 and U-20 academy ranks and burst onto the senior stage with 4 vital goals this season.' }
+];
+
 const EMPTY_DB = () => ({
   profile: { ...DEFAULT_PROFILE },
   members: [],
@@ -759,6 +789,11 @@ function loadDB() {
     if (!res.academy || !res.academy.length) {
       res.academy = DEFAULT_ACADEMY_SEED();
     }
+    if ((!res.players || !res.players.length) && !localStorage.getItem(PLAYERS_SEEDED_KEY)) {
+      res.players = DEFAULT_SENIOR_PLAYERS_SEED();
+      localStorage.setItem(PLAYERS_SEEDED_KEY, '1');
+      localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(res));
+    }
     if (!Array.isArray(res.requisitions)) {
       res.requisitions = [];
     }
@@ -800,6 +835,82 @@ function saveDB() {
     return false;
   }
 }
+
+function calcAgeFromDob(dob) {
+  if (!dob) return '';
+  const d = new Date(dob + 'T00:00:00');
+  if (isNaN(d)) return '';
+  const diff = Date.now() - d.getTime();
+  return Math.max(14, Math.floor(diff / (365.25 * 24 * 60 * 60 * 1000)));
+}
+
+function syncPortalPlayersToPublicContent() {
+  try {
+    if (typeof loadPublicContent !== 'function' || typeof savePublicContent !== 'function') return;
+    const content = loadPublicContent();
+    const list = Array.isArray(db.players) ? db.players : [];
+    const activeVisible = list.filter(pl => pl && pl.status !== 'Released');
+    const toPublicCard = (pl) => ({
+      id: pl.id,
+      name: pl.fullName || 'Daystar Player',
+      number: String(pl.jersey || '—'),
+      role: pl.roleTitle || pl.position || 'First Team Player',
+      position: pl.position || 'Utility',
+      team: pl.team || 'Senior',
+      dob: pl.dob || '',
+      age: calcAgeFromDob(pl.dob) || '',
+      birthplace: pl.birthplace || 'Arua City, Uganda',
+      nationality: pl.nationality || 'Ugandan',
+      height: pl.height || '180 cm',
+      foot: pl.preferredFoot || 'Right',
+      joined: pl.joined || '',
+      previousClubs: pl.previousClubs || 'Daystar United FC',
+      appearances: num(pl.appearances),
+      goals: num(pl.goals),
+      assists: num(pl.assists),
+      cleanSheets: num(pl.cleanSheets),
+      minutesPlayed: num(pl.minutesPlayed),
+      quote: pl.quote || '',
+      bio: pl.bio || pl.notes || '',
+      status: pl.status || 'Active',
+      photo: pl.photo ? safeUrl(pl.photo, '') : '',
+      initials: playerInitials(pl.fullName)
+    });
+    const sorted = [...activeVisible].sort((a, b) => (num(a.jersey) || 999) - (num(b.jersey) || 999)).map(toPublicCard);
+    const prevSquad = content.squad || {};
+    const staffCards = (Array.isArray(db.staff) && db.staff.length)
+      ? db.staff.map(st => ({ name: st.fullName, role: st.role || st.department || 'Technical Staff', photo: st.photo ? safeUrl(st.photo, '') : '' }))
+      : (prevSquad.technicalStaff || []);
+
+    content.squad = {
+      ...prevSquad,
+      goalkeepers: sorted.filter(p => p.position === 'Goalkeeper'),
+      defenders: sorted.filter(p => p.position === 'Defender'),
+      midfielders: sorted.filter(p => p.position === 'Midfielder'),
+      forwards: sorted.filter(p => p.position === 'Forward' || !['Goalkeeper', 'Defender', 'Midfielder'].includes(p.position)),
+      technicalStaff: staffCards
+    };
+    savePublicContent(content);
+  } catch (e) {}
+}
+
+window.importDefaultSquadToPlayers = function() {
+  const seeds = DEFAULT_SENIOR_PLAYERS_SEED();
+  const existingNames = new Set((db.players || []).map(p => String(p.fullName || '').trim().toLowerCase()));
+  let added = 0;
+  seeds.forEach(s => {
+    if (!existingNames.has(s.fullName.toLowerCase())) {
+      db.players.push({ ...s, id: id() });
+      added++;
+    }
+  });
+  localStorage.setItem(PLAYERS_SEEDED_KEY, '1');
+  saveDB();
+  syncPortalPlayersToPublicContent();
+  logActivity('create', `Imported ${added} default squad player profiles into Players Register`);
+  toast(`Loaded ${added} senior squad player profile(s) into Admin management.`, 'success');
+  render();
+};
 
 function applyBrandToPortalDOM(profile = db.profile) {
   const p = { ...DEFAULT_PROFILE, ...(profile || {}) };
@@ -1362,6 +1473,11 @@ function mapApiRecordToLocal(key, r) {
     paidTo: r.paid_to ?? r.paidTo,
     approvedBy: r.approved_by ?? r.approvedBy,
     supportType: r.support_type ?? r.supportType,
+    roleTitle: r.role_title ?? r.roleTitle,
+    preferredFoot: r.preferred_foot ?? r.preferredFoot,
+    previousClubs: r.previous_clubs ?? r.previousClubs,
+    cleanSheets: r.clean_sheets ?? r.cleanSheets,
+    minutesPlayed: r.minutes_played ?? r.minutesPlayed,
     photo: r.photo ?? '',
     status: r.status ?? (r.active === false ? 'Suspended' : r.active === true ? 'Active' : undefined)
   };
@@ -1385,7 +1501,12 @@ function mapLocalRecordToApi(key, obj) {
     receivedBy: 'received_by',
     paidTo: 'paid_to',
     approvedBy: 'approved_by',
-    supportType: 'support_type'
+    supportType: 'support_type',
+    roleTitle: 'role_title',
+    preferredFoot: 'preferred_foot',
+    previousClubs: 'previous_clubs',
+    cleanSheets: 'clean_sheets',
+    minutesPlayed: 'minutes_played'
   };
   const out = {};
   Object.entries(obj).forEach(([k, v]) => {
@@ -2597,30 +2718,179 @@ function requisitionApprovalStatusCardHTML(isAdmin) {
     </section>`;
 }
 
+let adminFeaturedPlayerId = '';
+
+window.switchPortalPlayerTab = function(tabName, btnEl) {
+  const root = btnEl?.closest('.ars-player-profile');
+  if (!root) return;
+  root.querySelectorAll('.ars-player-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  root.querySelectorAll('[data-tab-panel]').forEach(p => {
+    p.style.display = p.dataset.tabPanel === tabName ? '' : 'none';
+  });
+};
+
+window.selectAdminFeaturedPlayer = function(playerId) {
+  adminFeaturedPlayerId = String(playerId || '');
+  const mount = document.getElementById('adminArsenalPreviewMount');
+  const pl = (db.players || []).find(p => String(p.id) === adminFeaturedPlayerId) || (db.players || [])[0];
+  if (mount && pl) {
+    mount.innerHTML = renderArsenalPlayerProfileHTML(pl, { showEditBar: true });
+    wireCommon();
+  }
+};
+
+function renderArsenalPlayerProfileHTML(pl, opts = {}) {
+  const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
+  const photoSrc = pl.photo ? safeUrl(pl.photo, '') : '';
+  const initials = playerInitials(pl.fullName);
+  const nameParts = String(pl.fullName || 'Daystar Player').trim().split(/\s+/).filter(Boolean);
+  const firstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : 'DAYSTAR';
+  const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : (nameParts[0] || 'PLAYER');
+  const jerseyTxt = pl.jersey ? String(pl.jersey).padStart(2, '0') : '—';
+  const statusCls = String(pl.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
+  const bioText = pl.bio || pl.notes || `${pl.fullName} represents Daystar United FC with discipline, commitment, and pride at Alua Primary School Playground.`;
+  const bioParagraphs = String(bioText).split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const clubName = db.profile?.clubName || 'Daystar United FC';
+
+  return `
+    <div class="ars-player-profile">
+      <div class="ars-player-hero">
+        <div class="ars-player-hero-watermark" aria-hidden="true">${esc(jerseyTxt)}</div>
+        <div class="ars-player-hero-copy">
+          <div class="ars-player-kicker">
+            <span>⚽ ${esc((pl.position || 'Player').toUpperCase())}</span>
+            <span>·</span>
+            <span>${esc((pl.team || 'Senior').toUpperCase())} FIRST TEAM</span>
+          </div>
+          <div class="ars-player-number-badge">#${esc(pl.jersey || '—')}</div>
+          <h4 class="ars-player-name-stack">
+            <span class="ars-player-first">${esc(firstName)}</span>
+            <span class="ars-player-last">${esc(lastName)}</span>
+          </h4>
+          <div class="ars-player-hero-tags">
+            <span class="ars-player-tag">🇺🇬 ${esc(pl.nationality || 'Ugandan')}</span>
+            <span class="ars-player-tag">🛡️ ${esc(pl.roleTitle || pl.position || 'First Team')}</span>
+            <span class="player-status-pill ${esc(statusCls)}">${esc(pl.status || 'Active')}</span>
+          </div>
+          ${pl.quote ? `<blockquote class="ars-player-quote">“${esc(pl.quote)}”</blockquote>` : ''}
+        </div>
+        <div class="ars-player-hero-portrait">
+          <div class="ars-player-portrait-box">
+            ${photoSrc
+              ? `<img src="${esc(photoSrc)}" alt="${esc(pl.fullName)} portrait">`
+              : `<span class="ars-player-portrait-monogram">${esc(initials)}</span>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="ars-player-tabs" role="tablist">
+        <button type="button" class="ars-player-tab active" data-tab="profile" onclick="switchPortalPlayerTab('profile', this)">Profile</button>
+        <button type="button" class="ars-player-tab" data-tab="stats" onclick="switchPortalPlayerTab('stats', this)">Stats</button>
+        <button type="button" class="ars-player-tab" data-tab="bio" onclick="switchPortalPlayerTab('bio', this)">Biography</button>
+        ${opts.showEditBar && isAdmin ? `
+          <div style="margin-left:auto;display:flex;gap:6px;padding:6px 0">
+            <button type="button" class="btn small" data-edit="players" data-id="${esc(pl.id)}">📷 Edit Photo, Stats &amp; Bio</button>
+            <a href="squad.html?player=${encodeURIComponent(pl.fullName || '')}" target="_blank" rel="noopener" class="btn light small">🌐 Public Profile ↗</a>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="ars-player-panel-body">
+        <div data-tab-panel="profile">
+          <div class="ars-player-facts-grid">
+            <div class="ars-player-fact"><span>Born</span><strong>${pl.dob ? fmtDate(pl.dob) : '—'}${pl.birthplace ? ` · ${esc(pl.birthplace)}` : ''}</strong></div>
+            <div class="ars-player-fact"><span>Joined</span><strong>${pl.joined ? fmtDate(pl.joined) : '—'}</strong></div>
+            <div class="ars-player-fact"><span>Position</span><strong>${esc(pl.roleTitle || pl.position || '—')}</strong></div>
+            <div class="ars-player-fact"><span>Squad Number</span><strong>#${esc(pl.jersey || '—')}</strong></div>
+            <div class="ars-player-fact"><span>Nationality</span><strong>${esc(pl.nationality || 'Ugandan')}</strong></div>
+            <div class="ars-player-fact"><span>Height / Foot</span><strong>${esc(pl.height || '180 cm')} · ${esc(pl.preferredFoot || 'Right')}</strong></div>
+            <div class="ars-player-fact"><span>Previous Clubs</span><strong>${esc(pl.previousClubs || 'Daystar Youth Academy')}</strong></div>
+            <div class="ars-player-fact"><span>Registration ID</span><strong>${esc(pl.playerId || '—')}</strong></div>
+          </div>
+
+          <div class="ars-player-stats-grid">
+            <div class="ars-player-stat-box"><span>Appearances</span><b>${num(pl.appearances)}</b></div>
+            <div class="ars-player-stat-box accent"><span>Goals</span><b>${num(pl.goals)}</b></div>
+            <div class="ars-player-stat-box"><span>Assists</span><b>${num(pl.assists)}</b></div>
+            <div class="ars-player-stat-box gold"><span>Clean Sheets</span><b>${num(pl.cleanSheets)}</b></div>
+            <div class="ars-player-stat-box"><span>Minutes Played</span><b>${num(pl.minutesPlayed).toLocaleString()}</b></div>
+          </div>
+        </div>
+
+        <div data-tab-panel="stats" style="display:none">
+          <div class="ars-player-stats-grid">
+            <div class="ars-player-stat-box"><span>Appearances</span><b>${num(pl.appearances)}</b></div>
+            <div class="ars-player-stat-box accent"><span>Goals</span><b>${num(pl.goals)}</b></div>
+            <div class="ars-player-stat-box"><span>Assists</span><b>${num(pl.assists)}</b></div>
+            <div class="ars-player-stat-box gold"><span>Clean Sheets</span><b>${num(pl.cleanSheets)}</b></div>
+            <div class="ars-player-stat-box"><span>Minutes Played</span><b>${num(pl.minutesPlayed).toLocaleString()}</b></div>
+          </div>
+          <div class="notice" style="background:#f8fafc;border-color:var(--line);color:var(--ink)">
+            <b>Season Output Summary:</b> ${esc(pl.fullName)} has logged <b>${num(pl.appearances)}</b> appearance(s), <b>${num(pl.goals)}</b> goal(s), <b>${num(pl.assists)}</b> assist(s), and <b>${num(pl.minutesPlayed).toLocaleString()}</b> minute(s) for ${esc(clubName)} this campaign.
+          </div>
+        </div>
+
+        <div data-tab-panel="bio" style="display:none">
+          <div class="ars-player-bio-layout">
+            <div class="ars-player-bio-copy">
+              <h4>Player Biography &amp; Career Story</h4>
+              ${bioParagraphs.map(p => `<p>${esc(p)}</p>`).join('')}
+            </div>
+            <div class="ars-player-club-card">
+              <h4>Club Dossier</h4>
+              <div style="display:grid;gap:9px;font-size:12px">
+                <div><span class="muted">Current Club:</span> <b>${esc(clubName)}</b></div>
+                <div><span class="muted">Previous Clubs:</span> <b>${esc(pl.previousClubs || 'Daystar Youth Academy')}</b></div>
+                <div><span class="muted">Contact:</span> <b>${esc(pl.phone || 'Club Secretariat')}</b></div>
+                ${pl.notes ? `<div><span class="muted">Internal Notes:</span><br><span>${esc(pl.notes)}</span></div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
 // 1. Super Admin / CEO Dashboard (Full Oversight + Brand/SEO Identity + Live Alarms)
 function adminDashboardPlayersSectionHTML() {
   const players = Array.isArray(db.players) ? db.players : [];
   const withPhotoCount = players.filter(p => !!p.photo).length;
-  const displayPlayers = [...players]
-    .sort((a, b) => (num(a.jersey) || 999) - (num(b.jersey) || 999))
-    .slice(0, 8);
+  const sortedPlayers = [...players].sort((a, b) => (num(a.jersey) || 999) - (num(b.jersey) || 999));
+  const featured = sortedPlayers.find(p => String(p.id) === String(adminFeaturedPlayerId)) || sortedPlayers[0] || null;
+  if (featured) adminFeaturedPlayerId = String(featured.id);
 
   return `
-    <section class="panel" id="adminPlayersShowcase" style="border-top:3px solid var(--navy)">
+    <section class="panel" id="adminPlayersShowcase" style="border-top:3px solid var(--red)">
       <div class="panel-head">
         <div>
-          <h3>📸 Squad Player Profiles &amp; Official Portraits</h3>
-          <div class="panel-sub">Admin-controlled player register (${players.length} total · ${withPhotoCount} with profile photo). Create profiles with player pictures directly from here.</div>
+          <h3>📸 Squad Player Profiles &amp; Official Portraits (Arsenal Reference Layout)</h3>
+          <div class="panel-sub">Full Admin authority over player photos, bio facts, season stats &amp; public squad sync (${players.length} total · ${withPhotoCount} with photo).</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <span class="admin-authority-pill">Admin Authority</span>
+          ${!players.length ? `<button type="button" class="btn blue small" onclick="importDefaultSquadToPlayers()">📥 Import Default Squad</button>` : ''}
           <button type="button" class="btn red small" data-new="players">＋ Add Player &amp; Photo</button>
-          <button type="button" class="btn light small" data-goto="players">All Players (${players.length}) →</button>
+          <button type="button" class="btn light small" data-goto="players">Full Register (${players.length}) →</button>
         </div>
       </div>
-      ${displayPlayers.length ? `
+
+      ${featured ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:#f8fafc;border:1px solid var(--line);border-radius:9px">
+          <label for="adminPlayerPreviewSelect" style="font-size:11.5px;font-weight:800;color:var(--navy);margin:0">🌟 Live Player Profile Inspector (Synced to Public Squad Page):</label>
+          <select id="adminPlayerPreviewSelect" class="filter" style="min-width:230px;padding:7px 10px;font-size:12px" onchange="selectAdminFeaturedPlayer(this.value)">
+            ${sortedPlayers.map(p => `<option value="${esc(p.id)}" ${String(p.id) === String(featured.id) ? 'selected' : ''}>#${esc(p.jersey || '—')} ${esc(p.fullName)} (${esc(p.position || 'Player')})</option>`).join('')}
+          </select>
+        </div>
+        <div id="adminArsenalPreviewMount" style="margin-bottom:18px">
+          ${renderArsenalPlayerProfileHTML(featured, { showEditBar: true })}
+        </div>
+
+        <div class="panel-head" style="margin-top:4px;margin-bottom:10px">
+          <h4 style="margin:0;font-size:13px;color:var(--navy);font-weight:800">All Squad Player Cards (${sortedPlayers.length})</h4>
+          <a href="squad.html" target="_blank" rel="noopener" class="btn light small">🌐 Open Public Squad Page ↗</a>
+        </div>
         <div class="admin-players-grid">
-          ${displayPlayers.map(pl => {
+          ${sortedPlayers.map(pl => {
             const photoSrc = pl.photo ? safeUrl(pl.photo, '') : '';
             const statusCls = String(pl.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
             const initials = playerInitials(pl.fullName);
@@ -2632,21 +2902,21 @@ function adminDashboardPlayersSectionHTML() {
                   </div>
                   <div class="admin-player-head">
                     <b title="${esc(pl.fullName)}">${esc(pl.fullName || 'Unnamed Player')}</b>
-                    <small>${esc(pl.position || 'Player')} · ${esc(pl.team || 'Senior')}</small>
+                    <small>${esc(pl.roleTitle || pl.position || 'Player')} · ${esc(pl.team || 'Senior')}</small>
                   </div>
                   <span class="admin-player-jersey">#${esc(pl.jersey || '—')}</span>
                 </div>
                 <div class="admin-player-body">
                   <div class="admin-player-meta">
                     <span class="player-status-pill ${esc(statusCls)}">${esc(pl.status || 'Active')}</span>
-                    <span class="muted">${esc(pl.playerId || 'No ID')}</span>
+                    <span class="muted">Apps: <b>${num(pl.appearances)}</b> · G: <b>${num(pl.goals)}</b></span>
                   </div>
                   <div class="muted" style="font-size:10.5px">
-                    ${pl.phone ? `📞 ${esc(pl.phone)}` : '📞 No contact set'} ${pl.joined ? `· Joined ${fmtDate(pl.joined)}` : ''}
+                    ${esc(pl.nationality || 'Ugandan')}${pl.joined ? ` · Joined ${fmtDate(pl.joined)}` : ''}
                   </div>
                 </div>
                 <div class="admin-player-foot">
-                  <button type="button" class="btn light small" onclick="openPortalPlayerProfileModal('${esc(pl.id)}')">👁️ View</button>
+                  <button type="button" class="btn light small" onclick="openPortalPlayerProfileModal('${esc(pl.id)}')">👁️ Profile</button>
                   <button type="button" class="btn small" data-edit="players" data-id="${esc(pl.id)}">📷 Edit / Photo</button>
                 </div>
               </article>`;
@@ -2655,8 +2925,11 @@ function adminDashboardPlayersSectionHTML() {
       ` : `
         <div class="empty-state" style="padding:26px 14px">
           <b>No player profiles registered yet</b>
-          <p class="muted" style="margin:0 0 12px">Add senior or development squad players with official profile pictures under Admin authority to display them here.</p>
-          <button type="button" class="btn red" data-new="players">📸 Register First Player &amp; Photo</button>
+          <p class="muted" style="margin:0 0 12px">Add senior or development squad players with official profile pictures under Admin authority, or import the default first-team squad.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="btn red" data-new="players">📸 Register First Player &amp; Photo</button>
+            <button type="button" class="btn blue" onclick="importDefaultSquadToPlayers()">📥 Import Default First-Team Squad</button>
+          </div>
         </div>
       `}
     </section>`;
@@ -2666,36 +2939,19 @@ window.openPortalPlayerProfileModal = function(playerId) {
   const pl = (db.players || []).find(x => String(x.id) === String(playerId));
   if (!pl) return;
   const isAdmin = normalizeRole(currentUser?.role) === 'Admin';
-  const photoSrc = pl.photo ? safeUrl(pl.photo, '') : '';
-  const statusCls = String(pl.status || 'Active').toLowerCase().replace(/[^a-z]/g, '');
   const modal = document.getElementById('modalRoot');
   modal.innerHTML = `
     <div class="modal-backdrop" id="modalBackdrop">
-      <section class="modal" style="max-width:560px">
-        <div class="modal-head">
-          <h3>⚽ Player Profile</h3>
+      <section class="modal" style="max-width:860px;padding:16px">
+        <div class="modal-head" style="margin-bottom:12px">
+          <h3>⚽ Official Player Profile</h3>
           <button class="btn light" type="button" id="closeModal">✕ Close</button>
         </div>
-        <div style="background:linear-gradient(135deg,#081c38 0%,#123564 100%);color:#fff;border-radius:12px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:4px solid var(--red);margin-bottom:16px">
-          <div style="width:88px;height:88px;border-radius:14px;overflow:hidden;border:3px solid var(--gold);background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:28px;font-weight:900;color:var(--gold);flex-shrink:0">
-            ${photoSrc ? `<img src="${esc(photoSrc)}" alt="${esc(pl.fullName)}" style="width:100%;height:100%;object-fit:cover">` : esc(playerInitials(pl.fullName))}
-          </div>
-          <div style="flex:1;min-width:180px">
-            <span style="display:inline-block;background:var(--red);color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:5px">#${esc(pl.jersey || '—')} · ${esc(pl.team || 'Senior')} Squad</span>
-            <h4 style="margin:0;font-size:20px;font-weight:850">${esc(pl.fullName)}</h4>
-            <div style="font-size:12px;color:#cbd5e1;margin-top:3px">${esc(pl.position || 'Player')} · ID: ${esc(pl.playerId || '—')}</div>
-          </div>
-        </div>
-        <div class="form-grid" style="margin-bottom:14px">
-          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Status</span><div style="margin-top:5px"><span class="player-status-pill ${esc(statusCls)}">${esc(pl.status || 'Active')}</span></div></div>
-          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Date of Birth</span><b style="font-size:14px">${fmtDate(pl.dob)}</b></div>
-          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Phone / Guardian</span><b style="font-size:14px">${esc(pl.phone || '—')}</b></div>
-          <div class="report-box" style="padding:11px"><span class="muted" style="font-size:10px">Date Joined</span><b style="font-size:14px">${fmtDate(pl.joined)}</b></div>
-        </div>
-        ${pl.notes ? `<div class="notice" style="background:#f8fafc;border-color:var(--line);color:var(--ink)"><b>Medical / Contract Notes:</b><br>${esc(pl.notes)}</div>` : ''}
-        <div class="form-actions">
+        ${renderArsenalPlayerProfileHTML(pl, { showEditBar: false })}
+        <div class="form-actions" style="margin-top:14px">
+          <a href="squad.html?player=${encodeURIComponent(pl.fullName || '')}" target="_blank" rel="noopener" class="btn light">🌐 Open Public Profile ↗</a>
           <button type="button" class="btn light" id="closePlayerViewBtn">Close</button>
-          ${isAdmin ? `<button type="button" class="btn red" id="editPlayerFromViewBtn">📷 Edit Profile &amp; Photo</button>` : ''}
+          ${isAdmin ? `<button type="button" class="btn red" id="editPlayerFromViewBtn">📷 Edit Profile, Photo &amp; Stats</button>` : ''}
         </div>
       </section>
     </div>`;
@@ -3722,6 +3978,7 @@ function tableFor(key, rows) {
   if (key === 'contributions') fields = [...s.fields.filter(f => ['date', 'supporter', 'category', 'purpose', 'amount', 'paid', 'status'].includes(f[0]))];
   if (key === 'expenses') fields = [...s.fields.filter(f => ['date', 'category', 'description', 'amount', 'paidTo', 'reference'].includes(f[0]))];
   if (key === 'users') fields = [...s.fields.filter(f => ['fullName', 'username', 'role', 'department', 'email', 'status'].includes(f[0]))];
+  if (key === 'players') fields = [...s.fields.filter(f => ['fullName', 'jersey', 'position', 'team', 'appearances', 'goals', 'status'].includes(f[0]))];
   if (key === 'academy') fields = [...s.fields.filter(f => ['fullName', 'ageCategory', 'position', 'jersey', 'school', 'guardianPhone', 'status'].includes(f[0]))];
 
   const editable = canEdit(key);
@@ -4575,6 +4832,11 @@ function openForm(key, recordId = null) {
       if (obj.daystarGoals !== '' && obj.opponentGoals !== '' && obj.status === 'Scheduled') obj.status = 'Played';
     }
     if (key === 'expenses') obj.amount = num(obj.amount);
+    if (key === 'players') {
+      ['jersey', 'appearances', 'goals', 'assists', 'cleanSheets', 'minutesPlayed'].forEach(nf => {
+        if (obj[nf] !== '' && obj[nf] != null) obj[nf] = num(obj[nf]);
+      });
+    }
     if (supportsPhotoUpload) {
       obj.photo = isAdminUser ? safeUrl(obj.photo || '', '') : (rawExistingPhoto ? safeUrl(rawExistingPhoto, '') : '');
     }
@@ -4663,9 +4925,15 @@ function openForm(key, recordId = null) {
     if (key === 'matches' && typeof syncPortalMatchesToPublicContent === 'function') {
       syncPortalMatchesToPublicContent(true);
     }
+    if ((key === 'players' || key === 'staff') && typeof syncPortalPlayersToPublicContent === 'function') {
+      syncPortalPlayersToPublicContent();
+    }
+    if ((key === 'players' || key === 'staff') && typeof syncPortalPlayersToPublicContent === 'function') {
+      syncPortalPlayersToPublicContent();
+    }
     close();
     render();
-    toast(`${s.singular} ${recordId ? 'updated' : 'saved'} successfully.${key === 'matches' ? ' Public fixtures & league table auto-updated!' : ''}`, 'success');
+    toast(`${s.singular} ${recordId ? 'updated' : 'saved'} successfully.${key === 'matches' ? ' Public fixtures & league table auto-updated!' : (key === 'players' || key === 'staff') ? ' Public Squad & Player Profile synced!' : ''}`, 'success');
   });
 }
 
@@ -4737,6 +5005,9 @@ async function deleteRecord(key, recordId) {
     saveDB();
     if (key === 'matches' && typeof syncPortalMatchesToPublicContent === 'function') {
       syncPortalMatchesToPublicContent(true);
+    }
+    if ((key === 'players' || key === 'staff') && typeof syncPortalPlayersToPublicContent === 'function') {
+      syncPortalPlayersToPublicContent();
     }
     if (key === 'users' && row.username) {
       const uname = String(row.username).trim().toLowerCase();

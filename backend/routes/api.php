@@ -40,6 +40,7 @@ Route::get('/public/articles', [ArticleController::class, 'index']);
 Route::get('/public/articles/{article}', [ArticleController::class, 'show']);
 Route::get('/public/academy', [PublicController::class, 'academy']);
 Route::get('/public/matches', [PublicController::class, 'matches']);
+Route::get('/public/players', [PublicController::class, 'players']);
 Route::post('/public/supporters', [PublicController::class, 'registerSupporter']);
 Route::post('/public/academy-applications', [PublicController::class, 'submitAcademyApplication']);
 Route::post('/public/inquiries', [PublicController::class, 'submitInquiry']);

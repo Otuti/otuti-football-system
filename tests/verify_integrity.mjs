@@ -40,6 +40,8 @@ assert(publicJs.includes('renderFullLeagueScheduleFromFixtures('), 'public.js mu
 assert(publicJs.includes('refreshPublicViewFromStorage('), 'public.js must auto-refresh public pages on storage updates');
 assert(publicJs.includes("serviceWorker.register('./sw.js')"), 'public.js must register sw.js');
 assert(publicJs.includes('getPortalPlayerPhoto'), 'public.js must resolve uploaded player portraits from portal DB');
+assert(publicJs.includes('buildPublicArsenalProfileHtml'), 'public.js must render Arsenal-style player profile view');
+assert(publicJs.includes('getMergedSquadRoster'), 'public.js must merge Admin-managed portal player profiles');
 
 const portalHtml = fs.readFileSync(path.join(frontendDir, 'portal.html'), 'utf8');
 assert(portalHtml.includes('mobileSidebarToggle'), 'portal.html must include mobile sidebar toggle button');
@@ -50,6 +52,8 @@ assert(portalHtml.includes('mobileSidebarClose'), 'portal.html must include mobi
 assert(appJs.includes('initMobileSidebar'), 'app.js must wire mobile sidebar drawer controls');
 assert(appJs.includes('adminDashboardPlayersSectionHTML'), 'app.js must render player profiles & photos on Admin dashboard');
 assert(appJs.includes('adminDashboardManagementSectionHTML'), 'app.js must render management & staff profiles & photos on Admin dashboard');
+assert(appJs.includes('renderArsenalPlayerProfileHTML'), 'app.js must render Arsenal-style player profile preview in Admin dashboard');
+assert(appJs.includes('syncPortalPlayersToPublicContent'), 'app.js must sync Admin player edits live to public squad content');
 assert(appJs.includes('readPlayerPhotoAsDataUrl'), 'app.js must support resizing uploaded player and management profile photos');
 
 assert(appJs.includes('viewerDashboardHTML'), 'app.js must isolate Viewer role into viewerDashboardHTML');
