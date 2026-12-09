@@ -3717,3 +3717,130 @@ body.arsenal-fixtures-page .site-footer {
     padding: 0 12px;
   }
 }
+
+
+/* DAYSTAR UNITED FC — CROSS-BROWSER RESPONSIVE BASELINE */
+:root {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  min-width: 320px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 320px;
+  margin: 0;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+img, picture, video, canvas, iframe, svg {
+  max-width: 100%;
+}
+
+img, video {
+  height: auto;
+}
+
+button, input, select, textarea {
+  max-width: 100%;
+  font: inherit;
+}
+
+button, [role="button"], a {
+  touch-action: manipulation;
+}
+
+input, select, textarea {
+  min-width: 0;
+}
+
+table {
+  max-width: 100%;
+}
+
+pre, code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  html, body {
+    min-width: 320px;
+  }
+
+  img {
+    max-width: 100%;
+  }
+
+  input, select, textarea, button {
+    font-size: 16px;
+  }
+
+  .container, .content, .page-content, .main-content,
+  .dashboard-content, .page-container {
+    max-width: 100%;
+  }
+
+  table {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  h1 {
+    overflow-wrap: anywhere;
+  }
+
+  input, select, textarea {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* DAYSTAR_PUBLIC_CROSS_DEVICE_RESPONSIVE_V1 */
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  width: 100%; max-width: 100%; min-width: 320px;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+img, picture, video, canvas, iframe, svg { max-width: 100%; }
+.container, .section-container, .content-container,
+.page-container, .news-layout, .news-grid {
+  min-width: 0; max-width: 100%;
+}
+.table-wrap, .table-responsive {
+  display: block; width: 100%; max-width: 100%;
+  overflow-x: auto !important; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 768px) {
+  .news-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .container, .section-container, .content-container,
+  .page-container { width: 100%; max-width: 100%; min-width: 0; }
+  .table-wrap, .table-responsive {
+    overflow-x: auto !important; overflow-y: hidden;
+  }
+}

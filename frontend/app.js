@@ -187,7 +187,7 @@ const SCHEMAS = {
     fields: [
       ['fullName', 'Full name', 'text', 1],
       ['username', 'Username / Login ID', 'text', 1],
-      ['role', 'Management role', 'select', ['Admin', 'Secretary', 'Treasurer', 'Team Manager', 'Viewer'], 1],
+      ['role', 'Management role', 'select', ['Admin', 'Chairman', 'Head of Trustees', 'Secretary', 'Treasurer', 'Team Manager', 'Viewer'], 1],
       ['department', 'Department', 'text'],
       ['email', 'Email address', 'email'],
       ['phone', 'Phone number', 'tel'],
@@ -208,6 +208,18 @@ const ROLE_TEMPLATES = {
     badgeClass: 'admin',
     allowedPages: ['dashboard', 'chat', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'requisitions', 'sponsors', 'reports', 'cms', 'audit', 'users', 'settings'],
     canEdit: ['chat', 'profile', 'members', 'inquiries', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'requisitions', 'sponsors', 'cms', 'users', 'settings']
+  },
+  Chairman: {
+    defaultTitle: 'Club Chairman',
+    badgeClass: 'viewer',
+    allowedPages: ['dashboard', 'chat', 'profile', 'members', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'reports'],
+    canEdit: ['chat']
+  },
+  'Head of Trustees': {
+    defaultTitle: 'Head of Trustees',
+    badgeClass: 'viewer',
+    allowedPages: ['dashboard', 'chat', 'profile', 'members', 'players', 'academy', 'staff', 'matches', 'activities', 'contributions', 'expenses', 'sponsors', 'reports'],
+    canEdit: ['chat']
   },
   Treasurer: {
     defaultTitle: 'Club Treasurer / Finance Officer',
@@ -240,6 +252,8 @@ function normalizeRole(role) {
   if (['Admin', 'Super Administrator', 'Club CEO'].includes(raw)) return 'Admin';
   if (['Team Manager', 'Head Coach', 'Manager'].includes(raw)) return 'Team Manager';
   if (raw === 'Treasurer') return 'Treasurer';
+  if (raw === 'Head of Trustees') return 'Head of Trustees';
+  if (raw === 'Chairman') return 'Chairman';
   if (raw === 'Secretary') return 'Secretary';
   if (raw === 'Viewer') return 'Viewer';
   return 'Viewer';
@@ -1156,8 +1170,8 @@ function getUserAccessConfig(user = currentUser) {
     role: perm.role,
     title: user.title || acc?.title || perm.defaultTitle,
     badgeClass: perm.badgeClass,
-    allowedPages: acc && Array.isArray(acc.allowedPages) ? acc.allowedPages : perm.allowedPages,
-    canEdit: acc && Array.isArray(acc.canEdit) ? acc.canEdit : perm.canEdit
+    allowedPages: !user.token && acc && Array.isArray(acc.allowedPages) ? acc.allowedPages : perm.allowedPages,
+    canEdit: !user.token && acc && Array.isArray(acc.canEdit) ? acc.canEdit : perm.canEdit
   };
 }
 
@@ -1179,7 +1193,7 @@ function canEdit(module) {
 // Initialize Application
 async function initApp() {
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(() => {});
   }
   // Check backend health
   try {
@@ -1463,7 +1477,7 @@ async function syncFromBackend() {
   await Promise.all(endpoints.map(async ([key, ep]) => {
     try {
       const rows = await apiRequest(ep);
-      if (Array.isArray(rows) && rows.length) {
+      if (Array.isArray(rows)) {
         db[key] = rows.map(r => mapApiRecordToLocal(key, r));
       }
     } catch (e) { /* Role-restricted endpoints return 403; skip silently */ }
@@ -1497,7 +1511,16 @@ async function syncFromBackend() {
     } catch (err) {
       articleRows = await apiRequest('/public/articles');
     }
-    if (Array.isArray(articleRows) && articleRows.length && typeof loadPublicContent === 'function' && typeof savePublicContent === 'function') {
+    if (Array.isArray(articleRows) && typeof loadPublicContent === 'function' && typeof savePublicContent === 'function') {
+      // Keep a recoverable copy of browser-only stories.
+      try {
+        const existingRaw = localStorage.getItem(PUBLIC_CONTENT_KEY);
+        const backupKey = `${PUBLIC_CONTENT_KEY}_legacy_backup_v1`;
+        if (existingRaw && !localStorage.getItem(backupKey)) {
+          localStorage.setItem(backupKey, existingRaw);
+        }
+      } catch (backupError) {}
+
       const content = loadPublicContent();
       const mappedStories = articleRows.map(mapApiArticleToStory);
       if (!mappedStories.some(s => s.isHero) && mappedStories.length) {
@@ -2509,9 +2532,129 @@ function dashboardHTML() {
     return secretaryDashboardHTML();
   } else if (r === 'Admin') {
     return superAdminDashboardHTML();
+  } else if (r === 'Chairman' || r === 'Head of Trustees') {
+    return oversightDashboardHTML();
   } else {
     return viewerDashboardHTML();
   }
+}
+
+// Read-only dashboard for Chairman and Head of Trustees
+function oversightDashboardHTML() {
+  const rc = resultCounts();
+  const recent = [...db.matches]
+    .filter(x => x.status === 'Played')
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    .slice(0, 5);
+
+  const upcoming = [...db.matches]
+    .filter(x => x.status === 'Scheduled')
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+    .slice(0, 5);
+
+  const outstanding = allOutstanding();
+  const sponsorOutstanding = (db.sponsors || []).reduce(
+    (sum, r) => sum + Math.max(0, num(r.pledged) - num(r.received)), 0
+  );
+
+  return `
+    <div class="page-heading">
+      <div>
+        <h2>Club Oversight Dashboard</h2>
+        <p>Welcome, ${esc(currentUser.fullName)} · ${esc(currentUser.title)} · Read-only oversight</p>
+      </div>
+      <div class="heading-actions">
+        <span class="status-chip"><span class="live-dot warn"></span> Oversight Access</span>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi green">
+        <div class="kpi-label">Total Club Income</div>
+        <div class="kpi-value" style="font-size:20px">${fmtMoney(totalIncome())}</div>
+        <div class="kpi-note">Contributions and sponsor receipts</div>
+      </div>
+      <div class="kpi red">
+        <div class="kpi-label">Total Expenses</div>
+        <div class="kpi-value" style="font-size:20px">${fmtMoney(totalExpenses())}</div>
+        <div class="kpi-note">${(db.expenses || []).length} recorded expense entries</div>
+      </div>
+      <div class="kpi gold">
+        <div class="kpi-label">Recorded Balance</div>
+        <div class="kpi-value" style="font-size:20px">${fmtMoney(balance())}</div>
+        <div class="kpi-note">Income less recorded expenses</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Outstanding Collections</div>
+        <div class="kpi-value" style="font-size:20px">${fmtMoney(outstanding + sponsorOutstanding)}</div>
+        <div class="kpi-note">Member and sponsor commitments</div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Registered Members</div>
+        <div class="kpi-value">${(db.members || []).length}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Squad Players</div>
+        <div class="kpi-value">${(db.players || []).length}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Academy Scholars</div>
+        <div class="kpi-value">${(db.academy || []).length}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Club Activities</div>
+        <div class="kpi-value">${(db.activities || []).length}</div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid" style="grid-template-columns:1fr 1fr">
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Recent Match Results</h3>
+          <button class="btn light small" data-goto="matches">View Matches</button>
+        </div>
+        ${recent.length ? `
+          <div class="match-list">
+            ${recent.map(m => {
+              const g = num(m.daystarGoals), o = num(m.opponentGoals);
+              const cls = g > o ? 'win' : g < o ? 'loss' : '';
+              return `
+                <div class="match-row">
+                  <span>${fmtDate(m.date)}</span>
+                  <div><b>${esc(m.opponent)}</b><small>${esc(m.venue || m.competition || 'Match')}</small></div>
+                  <span class="score ${cls}">${g} - ${o}</span>
+                </div>`;
+            }).join('')}
+          </div>` : '<div class="empty-state">No match results recorded yet.</div>'}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h3>Upcoming Matches</h3>
+          <button class="btn light small" data-goto="activities">View Activities</button>
+        </div>
+        ${upcoming.length ? `
+          <div class="match-list">
+            ${upcoming.map(m => `
+              <div class="match-row" style="grid-template-columns:85px 1fr">
+                <span>${fmtDate(m.date)}</span>
+                <div><b>vs ${esc(m.opponent)}</b><small>${esc(m.venue || 'Alua Playground')} · ${esc(m.competition || 'Fixture')}</small></div>
+              </div>`).join('')}
+          </div>` : '<div class="empty-state">No upcoming matches scheduled.</div>'}
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3>Management and Financial Reports</h3>
+        <button class="btn light small" data-goto="reports">Open Reports</button>
+      </div>
+      <p class="muted">You can review club financial records, operations and management discussions. Editing records, managing user accounts and changing system settings are not available to oversight roles.</p>
+      <p><b>Match record:</b> ${rc.W} wins · ${rc.D} draws · ${rc.L} losses</p>
+    </section>`;
 }
 
 // 5. Read-Only Viewer Dashboard (Zero financial, admin, or audit exposure)
@@ -8530,21 +8673,23 @@ function openStoryModal(storyId = null) {
               syncedToServer = true;
             }
           } catch (apiErr) {
-            toast(`Saved locally, but server sync failed: ${apiErr.message}`, 'error');
+            toast(`Server publication failed: ${apiErr.message}`, 'error');
           }
         }
 
-        const savedLocally = savePublicContent(contentData);
+        if (!syncedToServer) {
+          toast('Story was not published. Please check your connection and try again.', 'error');
+          return;
+        }
+
+        savePublicContent(contentData);
+
         if (isEdit) {
           logActivity('update', `Updated public story: "${title}"`);
-          if (savedLocally || syncedToServer) {
-            toast(syncedToServer ? 'Story updated on live server & public website!' : 'Story updated on local browser!', 'success');
-          }
+          toast('Story updated on the shared server and public website!', 'success');
         } else {
           logActivity('create', `Published new public story: "${title}"`);
-          if (savedLocally || syncedToServer) {
-            toast(syncedToServer ? 'Story published live to server for all devices!' : 'Story published to local browser!', 'success');
-          }
+          toast('Story published to the shared server for all devices!', 'success');
         }
 
         closeModalFn();
@@ -11160,7 +11305,9 @@ function formatChatTime(iso) {
 }
 
 function renderChatMessagesHTML(allMsgs, channelId) {
-  const canModerate = currentUser?.role === 'Admin';
+  const role = normalizeRole(currentUser?.role);
+  const canModerate = role === 'Admin';
+  const oversightOnly = ['Chairman', 'Head of Trustees'].includes(role);
   const editable = canEdit('chat');
   const term = chatSearchTerm.trim().toLowerCase();
   const channelMsgs = allMsgs.filter(m => m.channel === channelId && (!term || String(m.message || '').toLowerCase().includes(term) || String(m.fullName || '').toLowerCase().includes(term)));
@@ -11193,7 +11340,7 @@ function renderChatMessagesHTML(allMsgs, channelId) {
         <div class="chat-msg-actions">
           ${editable ? `<button type="button" class="chat-act-btn" onclick="setChatReply('${esc(m.id)}')">↩ Reply</button>` : ''}
           ${canModerate ? `<button type="button" class="chat-act-btn" onclick="togglePinChatMessage('${esc(m.id)}')">${m.pinned ? 'Unpin' : '📌 Pin'}</button>` : ''}
-          ${(canModerate || isOwn) && editable ? `<button type="button" class="chat-act-btn" style="color:#b91c1c" onclick="deleteChatMessage('${esc(m.id)}')">Delete</button>` : ''}
+          ${(canModerate || (isOwn && !oversightOnly)) && editable ? `<button type="button" class="chat-act-btn" style="color:#b91c1c" onclick="deleteChatMessage('${esc(m.id)}')">Delete</button>` : ''}
         </div>
       </div>
     `;
@@ -11436,6 +11583,11 @@ window.togglePinChatMessage = async function(msgId) {
 };
 
 window.deleteChatMessage = async function(msgId) {
+  const role = normalizeRole(currentUser?.role);
+  if (['Chairman', 'Head of Trustees'].includes(role)) {
+    toast('This role has read-only message access and cannot delete messages.', 'error');
+    return;
+  }
   const all = loadChatMessages();
   const target = all.find(m => String(m.id) === String(msgId));
   if (!target) return;

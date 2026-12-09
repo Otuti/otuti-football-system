@@ -499,6 +499,7 @@ const DEFAULT_PUBLIC_CONTENT = {
 };
 
 let apiStoriesCache = null;
+let apiStoriesLoaded = false;
 let apiPlayersCache = null;
 let apiMatchesCache = null;
 
@@ -519,13 +520,13 @@ function getPublicContent() {
       } catch (storageErr) {}
       return {
         ...DEFAULT_PUBLIC_CONTENT,
-        stories: apiStoriesCache && apiStoriesCache.length ? apiStoriesCache : DEFAULT_PUBLIC_CONTENT.stories,
+        stories: apiStoriesLoaded ? apiStoriesCache : DEFAULT_PUBLIC_CONTENT.stories,
         fixtures: apiMatchesCache && apiMatchesCache.length ? apiMatchesCache : DEFAULT_PUBLIC_CONTENT.fixtures
       };
     }
     const parsed = JSON.parse(raw);
     const localStories = parsed.stories && parsed.stories.length ? normalizeStoriesList(parsed.stories) : DEFAULT_PUBLIC_CONTENT.stories;
-    const stories = (apiStoriesCache && apiStoriesCache.length) ? apiStoriesCache : localStories;
+    const stories = apiStoriesLoaded ? apiStoriesCache : localStories;
     const fixtures = (apiMatchesCache && apiMatchesCache.length) ? apiMatchesCache : (parsed.fixtures || DEFAULT_PUBLIC_CONTENT.fixtures);
     return {
       stories,
@@ -3880,12 +3881,23 @@ function fetchPublicArticlesFromApi() {
   fetch(`${PUBLIC_API_BASE}/public/articles`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     .then(r => (r.ok ? r.json() : null))
     .then(rows => {
-      if (!Array.isArray(rows) || !rows.length) return;
+      if (!Array.isArray(rows)) return;
+
+      // Preserve this browser's existing content before server synchronisation.
+      try {
+        const existingRaw = localStorage.getItem(PUBLIC_CONTENT_KEY);
+        const backupKey = `${PUBLIC_CONTENT_KEY}_legacy_backup_v1`;
+        if (existingRaw && !localStorage.getItem(backupKey)) {
+          localStorage.setItem(backupKey, existingRaw);
+        }
+      } catch (backupError) {}
+
       const mapped = rows.map(mapApiArticleToPublicStory);
       if (!mapped.some(s => s.isHero) && mapped.length) {
         mapped[0].isHero = true;
       }
       apiStoriesCache = mapped;
+      apiStoriesLoaded = true;
       try {
         const current = getPublicContent();
         current.stories = mapped;
@@ -3999,6 +4011,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Register offline-first PWA Service Worker
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => registration.update()).catch(() => {});
   }
 });
