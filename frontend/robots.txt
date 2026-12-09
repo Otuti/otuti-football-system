@@ -60,7 +60,7 @@ Allow: /
 Disallow: /portal.html
 
 # Discovery Feeds & Sitemaps
-Sitemap: https://otuti.github.io/otuti-football-system/sitemap.xml
+Sitemap: https://daystarunitedfc.top/sitemap.xml
 # LLMs Index: llms.txt
 # Full AI Knowledge Base: llms-full.txt
 # RSS News Feed: feed.xml

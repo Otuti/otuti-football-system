@@ -114,6 +114,14 @@ function showPublicToast(message, type = 'info') {
   setTimeout(() => el.remove(), 4000);
 }
 
+const DEFAULT_HERO_IMAGE = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1400&auto=format&fit=crop';
+const BROKEN_HERO_IMAGE_PATTERN = /photo-1508098682722-e99c43a406b2/i;
+
+function normalizeStoryImageUrl(url, fallback = DEFAULT_HERO_IMAGE) {
+  const safe = safeUrl(url, fallback);
+  return BROKEN_HERO_IMAGE_PATTERN.test(safe) ? fallback : safe;
+}
+
 const DEFAULT_PUBLIC_CONTENT = {
   stories: [
     {
@@ -126,7 +134,7 @@ const DEFAULT_PUBLIC_CONTENT = {
       author: 'Daystar Media Team',
       location: 'Alua Primary School Playground, Oluko Subcounty, Arua City',
       title: 'DAYSTAR UNITED GEAR UP FOR CRUNCH REGIONAL DERBY AT ALUA PRIMARY SCHOOL PLAYGROUND THIS SATURDAY',
-      image: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1200&auto=format&fit=crop',
+      image: DEFAULT_HERO_IMAGE,
       excerpt: 'The Stars are putting the finishing touches to intensive training sessions under Coach Otuti Ronald. With momentum surging after their dramatic 2-1 victory over Nebbi Central, Daystar United FC welcome rival contenders Arua Hill Youth FC in a mouthwatering encounter that promises sparks, passion, and electric community support in Ayivu East.',
       paragraphs: [
         "The atmosphere across Oluko Subcounty and the wider Ayivu East Constituency is electric as Daystar United FC complete preparations for Saturday's high-stakes West Nile Regional League fixture against Arua Hill Youth FC at the Alua Primary School Playground.",
@@ -490,19 +498,40 @@ const DEFAULT_PUBLIC_CONTENT = {
   ]
 };
 
+let apiStoriesCache = null;
+let apiPlayersCache = null;
+let apiMatchesCache = null;
+
+function normalizeStoriesList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(s => ({
+    ...s,
+    image: normalizeStoryImageUrl(s?.image, DEFAULT_HERO_IMAGE)
+  }));
+}
+
 function getPublicContent() {
   try {
     const raw = localStorage.getItem(PUBLIC_CONTENT_KEY);
     if (!raw) {
-      localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(DEFAULT_PUBLIC_CONTENT));
-      return DEFAULT_PUBLIC_CONTENT;
+      try {
+        localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(DEFAULT_PUBLIC_CONTENT));
+      } catch (storageErr) {}
+      return {
+        ...DEFAULT_PUBLIC_CONTENT,
+        stories: apiStoriesCache && apiStoriesCache.length ? apiStoriesCache : DEFAULT_PUBLIC_CONTENT.stories,
+        fixtures: apiMatchesCache && apiMatchesCache.length ? apiMatchesCache : DEFAULT_PUBLIC_CONTENT.fixtures
+      };
     }
     const parsed = JSON.parse(raw);
+    const localStories = parsed.stories && parsed.stories.length ? normalizeStoriesList(parsed.stories) : DEFAULT_PUBLIC_CONTENT.stories;
+    const stories = (apiStoriesCache && apiStoriesCache.length) ? apiStoriesCache : localStories;
+    const fixtures = (apiMatchesCache && apiMatchesCache.length) ? apiMatchesCache : (parsed.fixtures || DEFAULT_PUBLIC_CONTENT.fixtures);
     return {
-      stories: parsed.stories && parsed.stories.length ? parsed.stories : DEFAULT_PUBLIC_CONTENT.stories,
+      stories,
       matchCenter: parsed.matchCenter || DEFAULT_PUBLIC_CONTENT.matchCenter,
       latestResult: parsed.latestResult || DEFAULT_PUBLIC_CONTENT.latestResult,
-      fixtures: parsed.fixtures || DEFAULT_PUBLIC_CONTENT.fixtures,
+      fixtures,
       teamLogos: (Array.isArray(parsed.teamLogos) && parsed.teamLogos.length) ? parsed.teamLogos : DEFAULT_PUBLIC_CONTENT.teamLogos,
       venueAdmission: parsed.venueAdmission || DEFAULT_PUBLIC_CONTENT.venueAdmission,
       standings: parsed.standings || DEFAULT_PUBLIC_CONTENT.standings,
@@ -533,6 +562,30 @@ function getPublicContent() {
   }
 }
 
+function applyHeroBannerBackground(heroEl, imageUrl) {
+  if (!heroEl) return;
+  const resolvedImg = normalizeStoryImageUrl(imageUrl, DEFAULT_HERO_IMAGE);
+  const paintBg = (img) => {
+    heroEl.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.42) 0%, rgba(4, 18, 38, 0.94) 100%), url('${img}') center/cover no-repeat, url('assets/daystar-logo.png') center/180px no-repeat #071d3b`;
+  };
+  paintBg(resolvedImg);
+
+  if (resolvedImg && !resolvedImg.startsWith('data:') && resolvedImg !== 'assets/daystar-logo.png' && resolvedImg !== 'assets/daystar-crest.svg') {
+    const probe = new Image();
+    probe.onerror = () => {
+      if (resolvedImg !== DEFAULT_HERO_IMAGE) {
+        const fb = new Image();
+        fb.onerror = () => paintBg('assets/daystar-logo.png');
+        fb.onload = () => paintBg(DEFAULT_HERO_IMAGE);
+        fb.src = DEFAULT_HERO_IMAGE;
+      } else {
+        paintBg('assets/daystar-logo.png');
+      }
+    };
+    probe.src = resolvedImg;
+  }
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -553,8 +606,7 @@ function renderHomePage() {
   const heroStory = data.stories.find(s => s.isHero) || data.stories[0];
   const heroEl = document.getElementById('homeHeroBanner');
   if (heroEl && heroStory) {
-    const heroImg = safeUrl(heroStory.image, 'assets/daystar-crest.svg');
-    heroEl.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroImg}') center/cover no-repeat`;
+    applyHeroBannerBackground(heroEl, heroStory.image);
     heroEl.innerHTML = `
       <div>
         <span class="hero-tag">${escapeHtml(heroStory.tag || 'FEATURED STORY · BREAKING NEWS')}</span>
@@ -565,7 +617,7 @@ function renderHomePage() {
           <span>📍 ${escapeHtml(heroStory.location || 'Alua Primary Playground')}</span>
         </div>
         <p class="hero-excerpt">${escapeHtml(heroStory.excerpt)}</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div class="hero-actions-row">
           <button type="button" class="hero-btn" onclick="openStory('${escapeHtml(heroStory.id)}')">
             <span>Read Full Story</span>
             <span>→</span>
@@ -584,7 +636,7 @@ function renderHomePage() {
     const previewStories = data.stories.slice(0, 4);
     homeNewsGrid.innerHTML = previewStories.map(story => `
       <article class="news-card">
-        <img src="${safeUrl(story.image, 'assets/daystar-crest.svg')}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+        <img src="${normalizeStoryImageUrl(story.image, DEFAULT_HERO_IMAGE)}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
         <div class="news-card-body">
           <div class="news-card-meta">
             <span class="category-badge ${story.badgeClass || 'match'}">${escapeHtml(story.category)}</span>
@@ -635,8 +687,7 @@ function renderNewsPage() {
   const heroStory = data.stories.find(s => s.isHero) || data.stories[0];
   const newsHero = document.getElementById('newsHeroBanner');
   if (newsHero && heroStory) {
-    const heroImg = safeUrl(heroStory.image, 'assets/daystar-crest.svg');
-    newsHero.style.background = `linear-gradient(180deg, rgba(7, 29, 59, 0.4) 0%, rgba(4, 18, 38, 0.95) 100%), url('${heroImg}') center/cover no-repeat`;
+    applyHeroBannerBackground(newsHero, heroStory.image);
     newsHero.innerHTML = `
       <div>
         <span class="hero-tag">${escapeHtml(heroStory.tag || 'BREAKING STORY')}</span>
@@ -647,10 +698,12 @@ function renderNewsPage() {
           <span>📍 ${escapeHtml(heroStory.location || 'Alua Playground')}</span>
         </div>
         <p class="hero-excerpt">${escapeHtml(heroStory.excerpt)}</p>
-        <button type="button" class="hero-btn" onclick="openStory('${escapeHtml(heroStory.id)}')">
-          <span>Read Full Story</span>
-          <span>→</span>
-        </button>
+        <div class="hero-actions-row">
+          <button type="button" class="hero-btn" onclick="openStory('${escapeHtml(heroStory.id)}')">
+            <span>Read Full Story</span>
+            <span>→</span>
+          </button>
+        </div>
       </div>
     `;
   }
@@ -662,7 +715,7 @@ function renderNewsPage() {
       const catSlug = getCategorySlug(story.category);
       return `
         <article class="news-card" data-category="${catSlug}">
-          <img src="${safeUrl(story.image, 'assets/daystar-crest.svg')}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
+          <img src="${normalizeStoryImageUrl(story.image, DEFAULT_HERO_IMAGE)}" alt="${escapeHtml(story.title)}" class="news-card-img" loading="lazy" onerror="this.onerror=null;this.src='assets/daystar-crest.svg'">
           <div class="news-card-body">
             <div class="news-card-meta">
               <span class="category-badge ${story.badgeClass || 'match'}">${escapeHtml(story.category)}</span>
@@ -1385,10 +1438,13 @@ function renderStandingsPage() {
 
 function getPortalPlayerRecord(playerName, jerseyNumber = '') {
   try {
-    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
-    if (!raw) return null;
-    const db = JSON.parse(raw);
-    const list = Array.isArray(db?.players) ? db.players : [];
+    let list = Array.isArray(apiPlayersCache) && apiPlayersCache.length ? apiPlayersCache : [];
+    if (!list.length) {
+      const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+      if (!raw) return null;
+      const db = JSON.parse(raw);
+      list = Array.isArray(db?.players) ? db.players : [];
+    }
     const targetName = String(playerName || '').trim().toLowerCase();
     return list.find(pl => {
       if (!pl) return false;
@@ -1411,15 +1467,19 @@ function getMergedSquadRoster() {
   const data = getPublicContent();
   const sq = data.squad || {};
   let portalPlayers = [];
-  try {
-    const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed?.players) && parsed.players.length) {
-        portalPlayers = parsed.players.filter(p => p && p.status !== 'Released');
+  if (Array.isArray(apiPlayersCache) && apiPlayersCache.length) {
+    portalPlayers = apiPlayersCache.filter(p => p && p.status !== 'Released');
+  } else {
+    try {
+      const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.players) && parsed.players.length) {
+          portalPlayers = parsed.players.filter(p => p && p.status !== 'Released');
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   if (portalPlayers.length) {
     const toCard = (pl) => {
@@ -1964,7 +2024,7 @@ function openStory(storyId) {
   const storyShareUrl = `${baseUrl}#story=${encodeURIComponent(story.id)}`;
   const currentUrl = encodeURIComponent(storyShareUrl);
   const shareText = encodeURIComponent(`⚽ ${story.title} | Daystar United FC: `);
-  const safeStoryImg = safeUrl(story.image, 'assets/daystar-crest.svg');
+  const safeStoryImg = normalizeStoryImageUrl(story.image, DEFAULT_HERO_IMAGE);
 
   if (window.history && window.history.replaceState) {
     window.history.replaceState(null, '', `#story=${encodeURIComponent(story.id)}`);
@@ -3768,9 +3828,32 @@ function syncClubBrandingAcrossDOM(overrideBrand = null) {
   });
 }
 
+function mapApiArticleToPublicStory(a) {
+  const category = a?.category || 'Match Report';
+  let badgeClass = 'match';
+  if (category.includes('Announcement') || category.includes('Club')) badgeClass = 'club';
+  else if (category.includes('Community') || category.includes('Youth')) badgeClass = 'community';
+  else if (category.includes('Squad')) badgeClass = 'squad';
+  const rawBody = String(a?.content || a?.excerpt || '').trim();
+  return {
+    id: String(a.id),
+    isHero: !!a.is_hero,
+    tag: a.is_hero ? `FEATURED STORY · ${String(category).toUpperCase()}` : String(category).toUpperCase(),
+    badgeClass,
+    category,
+    date: a.published_date || (a.created_at ? String(a.created_at).slice(0, 10) : ''),
+    author: a.author || 'Daystar Media Team',
+    location: a.location || 'Alua Primary School Playground, Oluko',
+    title: a.title || '',
+    image: normalizeStoryImageUrl(a.image_url, DEFAULT_HERO_IMAGE),
+    excerpt: a.excerpt || '',
+    paragraphs: rawBody.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+  };
+}
+
 function fetchPublicProfileFromApi() {
   if (!window.location.protocol.startsWith('http')) return;
-  fetch(`${PUBLIC_API_BASE}/public/profile`, { signal: AbortSignal.timeout(1500) })
+  fetch(`${PUBLIC_API_BASE}/public/profile`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     .then(r => (r.ok ? r.json() : null))
     .then(prof => {
       if (!prof || typeof prof !== 'object') return;
@@ -3788,6 +3871,92 @@ function fetchPublicProfileFromApi() {
         localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(current));
       } catch (e) {}
       syncClubBrandingAcrossDOM(mapped);
+    })
+    .catch(() => {});
+}
+
+function fetchPublicArticlesFromApi() {
+  if (!window.location.protocol.startsWith('http')) return;
+  fetch(`${PUBLIC_API_BASE}/public/articles`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(rows => {
+      if (!Array.isArray(rows) || !rows.length) return;
+      const mapped = rows.map(mapApiArticleToPublicStory);
+      if (!mapped.some(s => s.isHero) && mapped.length) {
+        mapped[0].isHero = true;
+      }
+      apiStoriesCache = mapped;
+      try {
+        const current = getPublicContent();
+        current.stories = mapped;
+        localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(current));
+      } catch (e) {}
+      refreshPublicViewFromStorage();
+    })
+    .catch(() => {});
+}
+
+function fetchPublicPlayersFromApi() {
+  if (!window.location.protocol.startsWith('http')) return;
+  fetch(`${PUBLIC_API_BASE}/public/players`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(rows => {
+      if (!Array.isArray(rows) || !rows.length) return;
+      const mapped = rows.map(r => ({
+        ...r,
+        id: r.id != null ? String(r.id) : '',
+        fullName: r.full_name ?? r.fullName ?? '',
+        playerId: r.player_id ?? r.playerId ?? '',
+        roleTitle: r.role_title ?? r.roleTitle ?? '',
+        preferredFoot: r.preferred_foot ?? r.preferredFoot ?? '',
+        previousClubs: r.previous_clubs ?? r.previousClubs ?? '',
+        cleanSheets: r.clean_sheets ?? r.cleanSheets ?? 0,
+        minutesPlayed: r.minutes_played ?? r.minutesPlayed ?? 0,
+        photo: r.photo ?? ''
+      }));
+      apiPlayersCache = mapped;
+      try {
+        const raw = localStorage.getItem(LOCAL_PORTAL_DB_KEY);
+        const existing = raw ? JSON.parse(raw) : {};
+        existing.players = mapped;
+        localStorage.setItem(LOCAL_PORTAL_DB_KEY, JSON.stringify(existing));
+      } catch (e) {}
+      if (document.getElementById('squadFullRosterContainer')) renderSquadPage();
+    })
+    .catch(() => {});
+}
+
+function fetchPublicMatchesFromApi() {
+  if (!window.location.protocol.startsWith('http')) return;
+  fetch(`${PUBLIC_API_BASE}/public/matches`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    .then(r => (r.ok ? r.json() : null))
+    .then(rows => {
+      if (!Array.isArray(rows) || !rows.length) return;
+      const clubName = getPublicContent()?.brandIdentity?.shortName || 'Daystar United FC';
+      const mapped = rows.map(m => {
+        const isHome = m.home_away !== 'Away';
+        const isPlayed = m.status === 'Played' && m.daystar_goals != null && m.opponent_goals != null;
+        const dGoals = isHome ? m.daystar_goals : m.opponent_goals;
+        const oGoals = isHome ? m.opponent_goals : m.daystar_goals;
+        return {
+          id: 'api_m_' + m.id,
+          teamGroup: 'men',
+          isoDate: m.date ? String(m.date).slice(0, 10) : '',
+          time: '16:00',
+          date: m.date ? String(m.date).slice(0, 10) : '',
+          comp: m.competition || 'League Match',
+          homeTeam: isHome ? clubName : (m.opponent || 'Opponent'),
+          awayTeam: isHome ? (m.opponent || 'Opponent') : clubName,
+          venue: m.venue || (isHome ? 'Alua Primary School Playground' : 'Away'),
+          score: isPlayed ? `${dGoals} - ${oGoals}` : '',
+          status: isPlayed ? 'Played' : (m.status || 'Upcoming')
+        };
+      });
+      apiMatchesCache = mapped;
+      if (document.getElementById('fixturesListContainer')) {
+        renderFixturesPage();
+        renderFullLeagueSchedule();
+      }
     })
     .catch(() => {});
 }
@@ -3817,6 +3986,9 @@ window.addEventListener('storage', (e) => {
 document.addEventListener('DOMContentLoaded', () => {
   initMobileNavigation();
   fetchPublicProfileFromApi();
+  fetchPublicArticlesFromApi();
+  fetchPublicPlayersFromApi();
+  fetchPublicMatchesFromApi();
   refreshPublicViewFromStorage();
 
   // Open shared story if deep-linked via #story=<id>

@@ -42,6 +42,13 @@ assert(publicJs.includes("serviceWorker.register('./sw.js')"), 'public.js must r
 assert(publicJs.includes('getPortalPlayerPhoto'), 'public.js must resolve uploaded player portraits from portal DB');
 assert(publicJs.includes('buildPublicArsenalProfileHtml'), 'public.js must render Arsenal-style player profile view');
 assert(publicJs.includes('getMergedSquadRoster'), 'public.js must merge Admin-managed portal player profiles');
+assert(publicJs.includes('fetchPublicArticlesFromApi'), 'public.js must sync published articles & hero photo from API');
+assert(publicJs.includes('fetchPublicPlayersFromApi'), 'public.js must sync player profiles & photos from API');
+assert(publicJs.includes('applyHeroBannerBackground'), 'public.js must apply fallback-safe hero banner background');
+
+const publicStyle = fs.readFileSync(path.join(frontendDir, 'public-style.css'), 'utf8');
+assert(!publicStyle.includes('photo-1508098682722-e99c43a406b2'), 'public-style.css must not use broken Unsplash hero image');
+assert(publicStyle.includes('@media (max-width: 1024px)'), 'public-style.css must include tablet responsive breakpoint');
 
 const portalHtml = fs.readFileSync(path.join(frontendDir, 'portal.html'), 'utf8');
 assert(portalHtml.includes('mobileSidebarToggle'), 'portal.html must include mobile sidebar toggle button');
@@ -55,6 +62,8 @@ assert(appJs.includes('adminDashboardManagementSectionHTML'), 'app.js must rende
 assert(appJs.includes('renderArsenalPlayerProfileHTML'), 'app.js must render Arsenal-style player profile preview in Admin dashboard');
 assert(appJs.includes('syncPortalPlayersToPublicContent'), 'app.js must sync Admin player edits live to public squad content');
 assert(appJs.includes('readPlayerPhotoAsDataUrl'), 'app.js must support resizing uploaded player and management profile photos');
+assert(appJs.includes('readStoryImageAsDataUrl'), 'app.js must resize and compress uploaded story/hero photos');
+assert(appJs.includes('syncAllLocalStoriesToBackend'), 'app.js must support syncing local CMS stories to backend API');
 
 assert(appJs.includes('viewerDashboardHTML'), 'app.js must isolate Viewer role into viewerDashboardHTML');
 assert(appJs.includes('inquiriesHTML'), 'app.js must include Public Inquiries inbox view');

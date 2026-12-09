@@ -739,6 +739,48 @@ function readPlayerPhotoAsDataUrl(file, maxSize = 420) {
     reader.readAsDataURL(file);
   });
 }
+
+function readStoryImageAsDataUrl(file, maxWidth = 960) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error('No file selected.'));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const attempts = [
+            { width: maxWidth, quality: 0.78 },
+            { width: 800, quality: 0.72 },
+            { width: 640, quality: 0.65 },
+            { width: 480, quality: 0.6 }
+          ];
+          let output = '';
+          for (const opt of attempts) {
+            const scale = Math.min(1, opt.width / Math.max(img.width || opt.width, img.height || opt.width));
+            const w = Math.max(1, Math.round((img.width || opt.width) * scale));
+            const h = Math.max(1, Math.round((img.height || opt.width) * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#071d3b';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            output = canvas.toDataURL('image/jpeg', opt.quality);
+            if (output.length <= 58000) break;
+          }
+          resolve(output);
+        } catch (err) {
+          resolve(String(reader.result || ''));
+        }
+      };
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.readAsDataURL(file);
+  });
+}
 function playerInitials(name) {
   const parts = String(name || 'DF').trim().split(/\s+/).filter(Boolean);
   return (parts.map(n => n[0]).join('').slice(0, 2) || 'DF').toUpperCase();
@@ -1448,6 +1490,23 @@ async function syncFromBackend() {
       }, { skipApi: true });
     }
   } catch (e) { /* Non-admin/secretary roles skip silently */ }
+  try {
+    let articleRows = null;
+    try {
+      articleRows = await apiRequest('/articles');
+    } catch (err) {
+      articleRows = await apiRequest('/public/articles');
+    }
+    if (Array.isArray(articleRows) && articleRows.length && typeof loadPublicContent === 'function' && typeof savePublicContent === 'function') {
+      const content = loadPublicContent();
+      const mappedStories = articleRows.map(mapApiArticleToStory);
+      if (!mappedStories.some(s => s.isHero) && mappedStories.length) {
+        mappedStories[0].isHero = true;
+      }
+      content.stories = mappedStories;
+      savePublicContent(content);
+    }
+  } catch (e) { /* Skip silently if articles endpoint unavailable */ }
   saveDB();
 }
 
@@ -3283,7 +3342,7 @@ function superAdminDashboardHTML() {
                 <span class="seo-meter ${titleMeterCls}" id="seoPreviewBadge">${titleLen <= 55 ? 'Concise Width ✓' : 'Too Wide — Shorten'}</span>
               </div>
               <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:2px" id="previewSiteName">${esc(shortName)}</div>
-              <div class="seo-serp-url">${esc(window.location.origin === 'null' ? 'https://otuti.github.io/otuti-football-system/' : window.location.origin + '/')}</div>
+              <div class="seo-serp-url">${esc(window.location.origin === 'null' ? 'https://daystarunitedfc.top/' : window.location.origin + '/')}</div>
               <h4 class="seo-serp-title" id="previewSerpTitle">${esc(seoTitle)}</h4>
               <p class="seo-serp-desc" id="previewSerpDesc">${esc(seoDesc)}</p>
             </div>
@@ -6651,7 +6710,7 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
       author: 'Daystar Media Team',
       location: 'Alua Primary School Playground, Oluko Subcounty, Arua City',
       title: 'DAYSTAR UNITED GEAR UP FOR CRUNCH REGIONAL DERBY AT ALUA PRIMARY SCHOOL PLAYGROUND THIS SATURDAY',
-      image: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1200&auto=format&fit=crop',
+      image: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1400&auto=format&fit=crop',
       excerpt: 'The Stars are putting the finishing touches to intensive training sessions under Coach Otuti Ronald. With momentum surging after their dramatic 2-1 victory over Nebbi Central, Daystar United FC welcome rival contenders Arua Hill Youth FC in a mouthwatering encounter that promises sparks, passion, and electric community support in Ayivu East.',
       paragraphs: [
         "The atmosphere across Oluko Subcounty and the wider Ayivu East Constituency is electric as Daystar United FC complete preparations for Saturday's high-stakes West Nile Regional League fixture against Arua Hill Youth FC at the Alua Primary School Playground.",
@@ -6936,6 +6995,53 @@ const DEFAULT_PUBLIC_CONTENT_SEED = {
   }
 };
 
+const DEFAULT_STORY_HERO_IMAGE = 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1400&auto=format&fit=crop';
+
+function normalizeCmsStoryImage(url) {
+  const safe = safeUrl(url, DEFAULT_STORY_HERO_IMAGE);
+  return /photo-1508098682722-e99c43a406b2/i.test(safe) ? DEFAULT_STORY_HERO_IMAGE : safe;
+}
+
+function mapApiArticleToStory(a) {
+  const category = a?.category || 'Match Report';
+  let badgeClass = 'match';
+  if (category.includes('Announcement') || category.includes('Club')) badgeClass = 'club';
+  else if (category.includes('Community') || category.includes('Youth')) badgeClass = 'community';
+  else if (category.includes('Squad')) badgeClass = 'squad';
+  const rawBody = String(a?.content || a?.excerpt || '').trim();
+  return {
+    id: String(a.id),
+    isHero: !!a.is_hero,
+    tag: a.is_hero ? `FEATURED STORY · ${String(category).toUpperCase()}` : String(category).toUpperCase(),
+    badgeClass,
+    category,
+    date: a.published_date || (a.created_at ? String(a.created_at).slice(0, 10) : ''),
+    author: a.author || 'Daystar Media Team',
+    location: a.location || 'Alua Primary School Playground, Oluko',
+    title: a.title || '',
+    image: normalizeCmsStoryImage(a.image_url),
+    excerpt: a.excerpt || '',
+    paragraphs: rawBody.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+  };
+}
+
+function buildArticleApiPayload(story) {
+  const paragraphs = Array.isArray(story.paragraphs)
+    ? story.paragraphs.filter(Boolean)
+    : [String(story.paragraphs || story.excerpt || '').trim()].filter(Boolean);
+  return {
+    title: String(story.title || 'Daystar United FC Update').slice(0, 255),
+    category: story.category || 'Match Report',
+    author: story.author || 'Daystar Media Team',
+    location: story.location || 'Alua Primary School Playground, Oluko',
+    published_date: story.date || '',
+    is_hero: !!story.isHero,
+    image_url: normalizeCmsStoryImage(story.image),
+    excerpt: story.excerpt || story.title || 'Club news update.',
+    content: paragraphs.join('\n\n') || story.excerpt || story.title || 'Club news update.'
+  };
+}
+
 function loadPublicContent() {
   try {
     const raw = localStorage.getItem(PUBLIC_CONTENT_KEY);
@@ -6944,9 +7050,11 @@ function loadPublicContent() {
       return { ...DEFAULT_PUBLIC_CONTENT_SEED };
     }
     const parsed = JSON.parse(raw);
+    const stories = (parsed.stories && parsed.stories.length ? parsed.stories : DEFAULT_PUBLIC_CONTENT_SEED.stories)
+      .map(s => ({ ...s, image: normalizeCmsStoryImage(s.image) }));
     return {
       ...parsed,
-      stories: parsed.stories && parsed.stories.length ? parsed.stories : DEFAULT_PUBLIC_CONTENT_SEED.stories,
+      stories,
       matchCenter: parsed.matchCenter || DEFAULT_PUBLIC_CONTENT_SEED.matchCenter,
       latestResult: parsed.latestResult || DEFAULT_PUBLIC_CONTENT_SEED.latestResult,
       fixtures: parsed.fixtures && parsed.fixtures.length ? parsed.fixtures : DEFAULT_PUBLIC_CONTENT_SEED.fixtures,
@@ -6982,8 +7090,13 @@ function loadPublicContent() {
 function savePublicContent(data) {
   try {
     localStorage.setItem(PUBLIC_CONTENT_KEY, JSON.stringify(data));
+    return true;
   } catch (e) {
     console.error('Failed to save public content', e);
+    if (typeof toast === 'function') {
+      toast('Browser storage is full — use a smaller image or web URL so changes can be saved locally.', 'error');
+    }
+    return false;
   }
 }
 
@@ -7235,9 +7348,12 @@ function cmsHTML() {
         <div class="panel-head">
           <div>
             <h3>Published Club Articles & Match Reports</h3>
-            <div class="panel-sub">Stories are published instantly to the public website with interactive categories and reading modal.</div>
+            <div class="panel-sub">Stories &amp; hero photos saved here sync to the live server database so every PC and phone sees the same homepage hero banner.</div>
           </div>
-          <button class="btn red" id="openCreateStoryInnerBtn">+ Publish New Story</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${isConnectedToBackend ? '<button type="button" class="btn light" onclick="syncAllLocalStoriesToBackend()">☁️ Sync Local Stories to Server</button>' : ''}
+            <button class="btn red" id="openCreateStoryInnerBtn">+ Publish New Story</button>
+          </div>
         </div>
         <div style="margin-top:14px">
           ${storyRows}
@@ -8259,12 +8375,12 @@ function openStoryModal(storyId = null) {
                 </div>
                 <div>
                   <small style="display:block;margin-bottom:4px;color:var(--muted)">Option B: Image Web URL</small>
-                  <input type="url" id="storyImageUrl" value="${esc(story?.image || 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1200&auto=format&fit=crop')}" required placeholder="https://...">
+                  <input type="text" id="storyImageUrl" value="${esc(normalizeCmsStoryImage(story?.image))}" required placeholder="https://... or uploaded image">
                 </div>
               </div>
               <div class="img-preview-box">
                 <small style="display:block;margin-bottom:6px;font-weight:700;color:var(--muted)">Live Image Preview</small>
-                <img id="storyImagePreview" src="${esc(story?.image || 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1200&auto=format&fit=crop')}" style="max-height:140px;margin:0 auto;border-radius:6px;object-fit:cover;display:block">
+                <img id="storyImagePreview" src="${esc(normalizeCmsStoryImage(story?.image))}" style="max-height:140px;margin:0 auto;border-radius:6px;object-fit:cover;display:block">
               </div>
             </div>
 
@@ -8281,7 +8397,7 @@ function openStoryModal(storyId = null) {
 
           <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px">
             <button type="button" class="btn light" id="cancelCmsModal">Cancel</button>
-            <button type="submit" class="btn red">${isEdit ? 'Save Story Changes' : 'Publish to Public Website'}</button>
+            <button type="submit" class="btn red" id="submitCmsStoryBtn">${isEdit ? 'Save Story Changes' : 'Publish to Public Website'}</button>
           </div>
         </form>
       </section>
@@ -8294,7 +8410,7 @@ function openStoryModal(storyId = null) {
   if (closeBtn) closeBtn.onclick = closeModalFn;
   if (cancelBtn) cancelBtn.onclick = closeModalFn;
 
-  // Live image preview & file reader
+  // Live image preview & compressed file reader
   const imgUrlInput = document.getElementById('storyImageUrl');
   const imgFileInput = document.getElementById('storyImageFile');
   const imgPreview = document.getElementById('storyImagePreview');
@@ -8306,15 +8422,15 @@ function openStoryModal(storyId = null) {
   }
 
   if (imgFileInput && imgPreview && imgUrlInput) {
-    imgFileInput.onchange = (e) => {
+    imgFileInput.onchange = async (e) => {
       const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          imgUrlInput.value = ev.target.result;
-          imgPreview.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
+      if (!file) return;
+      try {
+        const dataUrl = await readStoryImageAsDataUrl(file, 960);
+        imgUrlInput.value = dataUrl;
+        imgPreview.src = dataUrl;
+      } catch (err) {
+        toast(err.message || 'Could not process image file.', 'error');
       }
     };
   }
@@ -8322,73 +8438,125 @@ function openStoryModal(storyId = null) {
   // Handle Form Submit
   const form = document.getElementById('storyModalForm');
   if (form) {
-    form.onsubmit = (e) => {
+    form.onsubmit = async (e) => {
       e.preventDefault();
-      const title = document.getElementById('storyTitle').value.trim();
-      const category = document.getElementById('storyCategory').value;
-      const author = document.getElementById('storyAuthor').value.trim();
-      const location = document.getElementById('storyLocation').value.trim();
-      const date = document.getElementById('storyDate').value.trim();
-      const isHero = document.getElementById('storyIsHero').checked;
-      const image = document.getElementById('storyImageUrl').value.trim();
-      const excerpt = document.getElementById('storyExcerpt').value.trim();
-      const rawBody = document.getElementById('storyParagraphs').value.trim();
-
-      const paragraphs = rawBody.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
-
-      let badgeClass = 'match';
-      if (category.includes('Announcement')) badgeClass = 'club';
-      else if (category.includes('Community')) badgeClass = 'community';
-      else if (category.includes('Squad')) badgeClass = 'squad';
-
-      const contentData = loadPublicContent();
-
-      if (isHero) {
-        // If this story is hero, unset hero flag on all other stories
-        contentData.stories.forEach(s => s.isHero = false);
+      const submitBtn = document.getElementById('submitCmsStoryBtn');
+      const prevBtnText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Publishing...';
       }
 
-      let newStory = null;
-      if (isEdit) {
-        const targetStory = contentData.stories.find(s => s.id === storyId);
-        if (targetStory) {
-          targetStory.title = title;
-          targetStory.category = category;
-          targetStory.badgeClass = badgeClass;
-          targetStory.author = author;
-          targetStory.location = location;
-          targetStory.date = date;
-          targetStory.isHero = isHero;
-          targetStory.image = safeUrl(image, 'assets/daystar-crest.svg');
-          targetStory.excerpt = excerpt;
-          targetStory.paragraphs = paragraphs;
+      try {
+        const title = document.getElementById('storyTitle').value.trim();
+        const category = document.getElementById('storyCategory').value;
+        const author = document.getElementById('storyAuthor').value.trim();
+        const location = document.getElementById('storyLocation').value.trim();
+        const date = document.getElementById('storyDate').value.trim();
+        const isHero = document.getElementById('storyIsHero').checked;
+        const image = document.getElementById('storyImageUrl').value.trim();
+        const excerpt = document.getElementById('storyExcerpt').value.trim();
+        const rawBody = document.getElementById('storyParagraphs').value.trim();
+
+        const paragraphs = rawBody.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+
+        let badgeClass = 'match';
+        if (category.includes('Announcement')) badgeClass = 'club';
+        else if (category.includes('Community')) badgeClass = 'community';
+        else if (category.includes('Squad')) badgeClass = 'squad';
+
+        const contentData = loadPublicContent();
+
+        if (isHero) {
+          // If this story is hero, unset hero flag on all other stories
+          contentData.stories.forEach(s => s.isHero = false);
         }
-        logActivity('update', `Updated public story: "${title}"`);
-        toast('Story updated successfully on the public website!', 'success');
-      } else {
-        newStory = {
-          id: 'story_' + Date.now(),
-          title,
-          category,
-          badgeClass,
-          author,
-          location,
-          date,
-          isHero,
-          image: safeUrl(image, 'assets/daystar-crest.svg'),
-          excerpt,
-          paragraphs
-        };
-        contentData.stories.unshift(newStory);
-        logActivity('create', `Published new public story: "${title}"`);
-        toast('New story published to the public website!', 'success');
-      }
 
-      savePublicContent(contentData);
-      closeModalFn();
-      render();
-      if (!isEdit && newStory) {
-        openSocialBroadcastModal(newStory.id, true);
+        let newStory = null;
+        let savedStory = null;
+        const resolvedImg = normalizeCmsStoryImage(image);
+
+        if (isEdit) {
+          const targetStory = contentData.stories.find(s => s.id === storyId);
+          if (targetStory) {
+            targetStory.title = title;
+            targetStory.category = category;
+            targetStory.badgeClass = badgeClass;
+            targetStory.author = author;
+            targetStory.location = location;
+            targetStory.date = date;
+            targetStory.isHero = isHero;
+            targetStory.image = resolvedImg;
+            targetStory.excerpt = excerpt;
+            targetStory.paragraphs = paragraphs;
+            savedStory = targetStory;
+          }
+        } else {
+          newStory = {
+            id: 'story_' + Date.now(),
+            title,
+            category,
+            badgeClass,
+            author,
+            location,
+            date,
+            isHero,
+            image: resolvedImg,
+            excerpt,
+            paragraphs
+          };
+          contentData.stories.unshift(newStory);
+          savedStory = newStory;
+        }
+
+        let syncedToServer = false;
+        if (savedStory && isConnectedToBackend && currentUser?.token) {
+          const apiPayload = buildArticleApiPayload(savedStory);
+          try {
+            let apiResp = null;
+            if (isEdit && /^\d+$/.test(String(storyId))) {
+              apiResp = await apiRequest(`/articles/${storyId}`, {
+                method: 'PUT',
+                body: JSON.stringify(apiPayload)
+              });
+            } else {
+              apiResp = await apiRequest('/articles', {
+                method: 'POST',
+                body: JSON.stringify(apiPayload)
+              });
+            }
+            if (apiResp && apiResp.id != null) {
+              savedStory.id = String(apiResp.id);
+              syncedToServer = true;
+            }
+          } catch (apiErr) {
+            toast(`Saved locally, but server sync failed: ${apiErr.message}`, 'error');
+          }
+        }
+
+        const savedLocally = savePublicContent(contentData);
+        if (isEdit) {
+          logActivity('update', `Updated public story: "${title}"`);
+          if (savedLocally || syncedToServer) {
+            toast(syncedToServer ? 'Story updated on live server & public website!' : 'Story updated on local browser!', 'success');
+          }
+        } else {
+          logActivity('create', `Published new public story: "${title}"`);
+          if (savedLocally || syncedToServer) {
+            toast(syncedToServer ? 'Story published live to server for all devices!' : 'Story published to local browser!', 'success');
+          }
+        }
+
+        closeModalFn();
+        render();
+        if (!isEdit && newStory) {
+          openSocialBroadcastModal(newStory.id, true);
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevBtnText || (isEdit ? 'Save Story Changes' : 'Publish to Public Website');
+        }
       }
     };
   }
@@ -8661,14 +8829,78 @@ function deleteCmsBulletin(bulletinId) {
   }
 }
 
+// Sync all local stories (including hero photo) up to the Laravel backend database
+async function syncAllLocalStoriesToBackend() {
+  if (!isConnectedToBackend || !currentUser?.token) {
+    toast('Not connected to live backend API.', 'error');
+    return;
+  }
+  const content = loadPublicContent();
+  if (!Array.isArray(content.stories) || !content.stories.length) {
+    toast('No local stories to sync.', 'info');
+    return;
+  }
+
+  let synced = 0;
+  for (const story of content.stories) {
+    const payload = buildArticleApiPayload(story);
+    try {
+      let resp = null;
+      if (/^\d+$/.test(String(story.id))) {
+        resp = await apiRequest(`/articles/${story.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        });
+      } else {
+        resp = await apiRequest('/articles', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      }
+      if (resp && resp.id != null) {
+        story.id = String(resp.id);
+        synced++;
+      }
+    } catch (err) {
+      toast(`Sync stopped on "${story.title}": ${err.message}`, 'error');
+      break;
+    }
+  }
+
+  savePublicContent(content);
+  toast(`Synced ${synced} stor${synced === 1 ? 'y' : 'ies'} (including hero photo) to live server!`, 'success');
+  render();
+}
+
 // Set a story as the Breaking Hero story
-function setHeroStory(storyId) {
+async function setHeroStory(storyId) {
   const content = loadPublicContent();
   const target = content.stories.find(s => s.id === storyId);
   if (!target) return;
 
   content.stories.forEach(s => s.isHero = false);
   target.isHero = true;
+
+  if (isConnectedToBackend && currentUser?.token) {
+    try {
+      if (/^\d+$/.test(String(target.id))) {
+        await apiRequest(`/articles/${target.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ is_hero: true })
+        });
+      } else {
+        const created = await apiRequest('/articles', {
+          method: 'POST',
+          body: JSON.stringify(buildArticleApiPayload(target))
+        });
+        if (created && created.id != null) {
+          target.id = String(created.id);
+        }
+      }
+    } catch (err) {
+      toast(`Updated locally, but server hero sync failed: ${err.message}`, 'error');
+    }
+  }
 
   savePublicContent(content);
   logActivity('update', `Set "${target.title}" as Breaking Hero banner on public site`);
@@ -8677,15 +8909,28 @@ function setHeroStory(storyId) {
 }
 
 // Delete a story with confirmation
-function deleteStory(storyId) {
+async function deleteStory(storyId) {
   const content = loadPublicContent();
   const target = content.stories.find(s => s.id === storyId);
   if (!target) return;
 
   if (confirm(`Are you sure you want to delete the story: "${target.title}" from the public website?`)) {
+    if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(target.id))) {
+      try {
+        await apiRequest(`/articles/${target.id}`, { method: 'DELETE' });
+      } catch (err) {
+        toast(`Could not delete from server: ${err.message}`, 'error');
+      }
+    }
     content.stories = content.stories.filter(s => s.id !== storyId);
     if (target.isHero && content.stories.length > 0) {
       content.stories[0].isHero = true;
+      if (isConnectedToBackend && currentUser?.token && /^\d+$/.test(String(content.stories[0].id))) {
+        apiRequest(`/articles/${content.stories[0].id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ is_hero: true })
+        }).catch(() => {});
+      }
     }
     savePublicContent(content);
     logActivity('delete', `Deleted story from public website: "${target.title}"`);

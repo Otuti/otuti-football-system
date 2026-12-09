@@ -3,7 +3,7 @@
  * Caches core shell pages, stylesheets, scripts, and club crest assets
  * so supporters and officials can browse seamlessly even on low-bandwidth connections.
  */
-const CACHE_NAME = 'daystar-fc-v2.12';
+const CACHE_NAME = 'daystar-fc-v2.14';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -72,8 +72,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for HTML pages so CMS/updates load fresh when online
-  if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+  // Network-first for HTML, JS, CSS, and JSON data so CMS/updates and styles load fresh across all devices
+  const isCodeOrData = /\.(html|js|css|json)$/i.test(url.pathname) || url.pathname === '/';
+  if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html') || isCodeOrData) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -83,12 +84,18 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./404.html')))
+        .catch(() => caches.match(request).then((cached) => {
+          if (cached) return cached;
+          if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+            return caches.match('./404.html');
+          }
+          return new Response('', { status: 503, statusText: 'Offline' });
+        }))
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets (CSS, JS, images)
+  // Stale-while-revalidate for static images and icons
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

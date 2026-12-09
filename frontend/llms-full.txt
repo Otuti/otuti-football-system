@@ -10,7 +10,7 @@
 - **Competition (2026–2027):** Arua District Football Association (ADFA) — Arua City Zone 5th Division (Affiliated to Federation of Uganda Football Associations / FUFA, P.O. Box 1, Arua District)
 - **Secretariat Contact:** info@daystarunitedfc.org | +256 772 123 456
 - **Source Repository:** https://github.com/Otuti/otuti-football-system
-- **Live Portal Path:** https://otuti.github.io/otuti-football-system/
+- **Live Portal Path:** https://daystarunitedfc.top/
 
 ## 2. Arua City Zone 5th Division 2026–2027 — Participating Clubs (9 Teams)
 1. CLOUD 9
